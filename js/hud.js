@@ -110,18 +110,21 @@ function wash(alpha) {
   sctx.fillRect(0, 0, screen.width, screen.height);
 }
 
+// 依操作方式切換提示文字（觸控裝置顯示觸控說法）
+const hint = (keys, touch) => (typeof TOUCH !== 'undefined' && TOUCH.active ? touch : keys);
+
 function drawOverlay() {
   const blink = Math.floor(G.frame / 30) % 2 === 0;
   if (G.state === 'paused') {
     wash(0.6);
     text('暫　停', VW / 2, VH / 2 - 8, 26, MOONLIT, 'center');
-    text('按 P／Esc 繼續', VW / 2, VH / 2 + 18, 9, DIM, 'center', 500);
+    text(hint('按 P／Esc 繼續', '點「暫停」繼續'), VW / 2, VH / 2 + 18, 9, DIM, 'center', 500);
   } else if (G.state === 'gameover') {
     wash(Math.min(0.75, G.stateTimer / 60));
     text('勝敗乃兵家常事', VW / 2, VH / 2 - 18, 24, MOONLIT, 'center');
     text('大俠請重新來過', VW / 2, VH / 2 + 8, 11, EMBER, 'center', 700);
     text(`分數 ${G.score}　銅錢 ${G.emberCount}`, VW / 2, VH / 2 + 28, 9, DIM, 'center', 500);
-    if (G.stateTimer > 60 && blink) text('按 Enter 回到標題', VW / 2, VH / 2 + 46, 9, DIM, 'center', 500);
+    if (G.stateTimer > 60 && blink) text(hint('按 Enter 回到標題', '輕觸畫面回到標題'), VW / 2, VH / 2 + 46, 9, DIM, 'center', 500);
   } else if (G.state === 'clear' && G.stateTimer > 50) {
     wash(Math.min(0.55, (G.stateTimer - 50) / 80));
     text('第一章　楓林晚照', VW / 2, VH / 2 - 40, 12, DIM, 'center', 600);
@@ -129,7 +132,7 @@ function drawOverlay() {
     seal('過', VW / 2 + 82, VH / 2 - 18, 18);
     text(`銅錢 ${G.emberCount} / ${G.totalEmbers}`, VW / 2, VH / 2 + 10, 10, MOONLIT, 'center', 500);
     text(`分數 ${G.score}`, VW / 2, VH / 2 + 26, 10, EMBER, 'center', 700);
-    if (G.stateTimer > 150 && G.time <= 0 && blink) text('按 Enter 回到標題', VW / 2, VH / 2 + 48, 9, DIM, 'center', 500);
+    if (G.stateTimer > 150 && G.time <= 0 && blink) text(hint('按 Enter 回到標題', '輕觸畫面回到標題'), VW / 2, VH / 2 + 48, 9, DIM, 'center', 500);
   }
 }
 
@@ -143,7 +146,12 @@ function drawTitle() {
   text('墨俠行', VW / 2, 78, 54, MOONLIT, 'center', 700, 'rgba(8,10,18,0.85)', TITLE_FONT);
   seal('俠', VW / 2 + 98, 90, 20);
   text('— 第一章　楓林晚照 —', VW / 2, 116, 11, DIM, 'center', 600);
-  if (Math.floor(G.frame / 30) % 2 === 0) text('按 Enter／空白鍵 啟程', VW / 2, 176, 13, EMBER, 'center', 700);
+  if (Math.floor(G.frame / 30) % 2 === 0) text(hint('按 Enter／空白鍵 啟程', '輕觸畫面 啟程'), VW / 2, 176, 13, EMBER, 'center', 700);
+  if (hint(false, true)) {
+    text('左下 ◀ ▶ 移動（可滑動切換）　「躍」輕功（長按跳更高）　「斬」拔刀斬　「疾」疾行', VW / 2, 230, 7.5, MOONLIT, 'center', 600);
+    text('斬殺或踏頂擊退妖邪　頂朱紅方塊得銅錢　右側：暫停／音樂／畫質', VW / 2, 244, 7.5, MOONLIT, 'center', 600);
+    return;
+  }
   text('← →／A D 移動　空白／Z／↑ 輕功（長按跳更高）　X／J 拔刀斬　Shift 疾行', VW / 2, 230, 7.5, MOONLIT, 'center', 600);
   text('斬殺或踏頂擊退妖邪　頂朱紅方塊得銅錢　P 暫停　M 音樂　Q 畫質', VW / 2, 244, 7.5, MOONLIT, 'center', 600);
 }

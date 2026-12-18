@@ -199,6 +199,11 @@ function boot() {
     return;
   }
   resize();
+  // 手機預設流暢畫質（關掉景深與高解析陰影），可用右上「畫」切換
+  if (TOUCH.coarse) {
+    highQuality = false;
+    Render3D.setQuality(false);
+  }
   resetGame();
   requestAnimationFrame(frame);
 }

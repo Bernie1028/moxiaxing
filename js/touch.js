@@ -1,0 +1,190 @@
+'use strict';
+// ===== 手機觸控操作：螢幕虛擬按鈕 → 模擬鍵盤按鍵（Input.down／Input.pressed） =====
+// 左手：方向盤（在上面滑動即可左右切換）；右手：躍、斬、疾。右側上方：暫停、音樂、畫質（避開右上角的命數欄）。
+// 只有觸控裝置（或第一次被觸碰時）才顯示，桌機不受影響。
+
+const TOUCH = {
+  coarse: window.matchMedia ? window.matchMedia('(pointer: coarse)').matches : false,
+  active: false, // 是否顯示觸控按鈕（介面提示文字也依此切換）
+};
+
+const TOUCH_CSS = `
+  body.touch-on, body.touch-on * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  body.touch-on { touch-action: none; }
+  #touch { position: absolute; inset: 0; pointer-events: none; display: none; z-index: 5;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+  body.touch-on #touch { display: block; }
+  .tbtn { position: absolute; pointer-events: auto; touch-action: none; display: flex; align-items: center; justify-content: center;
+    border-radius: 50%; background: rgba(20,16,14,0.38); border: 2px solid rgba(241,232,210,0.45);
+    color: rgba(241,232,210,0.9); font: 700 22px "Songti TC", "Noto Serif TC", serif; box-sizing: border-box; }
+  .tbtn.on { background: rgba(232,160,90,0.55); border-color: rgba(255,230,190,0.9); }
+  #t-dpad { left: calc(14px + env(safe-area-inset-left)); bottom: calc(16px + env(safe-area-inset-bottom));
+    width: 168px; height: 84px; border-radius: 42px; justify-content: space-between; padding: 0 20px; font-size: 26px; }
+  #t-dpad span { opacity: 0.55; }
+  #t-dpad.left span:first-child, #t-dpad.right span:last-child { opacity: 1; color: #ffd9a8; }
+  #t-jump { right: calc(18px + env(safe-area-inset-right)); bottom: calc(22px + env(safe-area-inset-bottom)); width: 84px; height: 84px; }
+  #t-attack { right: calc(112px + env(safe-area-inset-right)); bottom: calc(14px + env(safe-area-inset-bottom)); width: 72px; height: 72px; }
+  #t-run { right: calc(46px + env(safe-area-inset-right)); bottom: calc(118px + env(safe-area-inset-bottom)); width: 58px; height: 58px; font-size: 18px; }
+  .tsmall { right: calc(10px + env(safe-area-inset-right)); width: 44px; height: 44px; font-size: 14px; border-radius: 10px; }
+  #t-pause { top: calc(58px + env(safe-area-inset-top)); }
+  #t-music { top: calc(108px + env(safe-area-inset-top)); }
+  #t-quality { top: calc(158px + env(safe-area-inset-top)); }
+  #t-rotate { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; text-align: center;
+    background: rgba(7,8,13,0.92); color: #f1e8d2; font: 20px "Songti TC", "Noto Serif TC", serif; line-height: 1.8; pointer-events: auto; }
+  @media (orientation: portrait) { body.touch-on #t-rotate { display: flex; } }
+`;
+
+// 按鈕 → 對應的鍵盤按鍵（沿用 core.js 的 KEYS 設定）
+const TOUCH_BUTTONS = [
+  { id: 't-jump', label: '躍', code: 'Space' },
+  { id: 't-attack', label: '斬', code: 'KeyX' },
+  { id: 't-run', label: '疾', code: 'ShiftLeft' },
+  { id: 't-pause', label: '暫停', code: 'KeyP', small: true },
+  { id: 't-music', label: '音', code: 'KeyM', small: true },
+  { id: 't-quality', label: '畫', code: 'KeyQ', small: true },
+];
+
+// 鎖定手指：手指滑出按鈕外仍算同一顆按鈕。指標已失效時瀏覽器會丟例外，不能讓它中斷按鍵處理
+function capture(el, pointerId) {
+  try {
+    el.setPointerCapture(pointerId);
+  } catch (err) {
+    // 指標已不存在（例如極快的點擊），略過鎖定即可
+  }
+}
+
+function pressVirtual(code) {
+  if (!Input.down[code]) Input.pressed[code] = true;
+  Input.down[code] = true;
+}
+
+function releaseVirtual(code) {
+  Input.down[code] = false;
+}
+
+// 一般按鈕：支援多指同時按，任何一指放開前都維持按下
+function bindButton(el, code) {
+  const fingers = new Set();
+  const down = (e) => {
+    e.preventDefault();
+    fingers.add(e.pointerId);
+    el.classList.add('on');
+    pressVirtual(code);
+    capture(el, e.pointerId);
+    initAudio();
+  };
+  const up = (e) => {
+    fingers.delete(e.pointerId);
+    if (fingers.size) return;
+    el.classList.remove('on');
+    releaseVirtual(code);
+  };
+  el.addEventListener('pointerdown', down);
+  el.addEventListener('pointerup', up);
+  el.addEventListener('pointercancel', up);
+}
+
+// 方向盤：依手指在左半或右半決定方向，滑動即可切換，不必抬手
+function bindDpad(el) {
+  const DEAD = 0.1; // 中間不觸發的比例，避免抖動
+  let finger = null;
+  const set = (dir) => {
+    el.classList.toggle('left', dir < 0);
+    el.classList.toggle('right', dir > 0);
+    if (dir < 0) pressVirtual('ArrowLeft'); else releaseVirtual('ArrowLeft');
+    if (dir > 0) pressVirtual('ArrowRight'); else releaseVirtual('ArrowRight');
+  };
+  const dirAt = (e) => {
+    const r = el.getBoundingClientRect();
+    const k = (e.clientX - r.left) / r.width - 0.5;
+    return Math.abs(k) < DEAD ? 0 : Math.sign(k);
+  };
+  el.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    finger = e.pointerId;
+    set(dirAt(e));
+    capture(el, e.pointerId);
+    initAudio();
+  });
+  el.addEventListener('pointermove', (e) => { if (e.pointerId === finger) set(dirAt(e)); });
+  const end = (e) => {
+    if (e.pointerId !== finger) return;
+    finger = null;
+    set(0);
+  };
+  el.addEventListener('pointerup', end);
+  el.addEventListener('pointercancel', end);
+}
+
+// 標題、過關、遊戲結束畫面：輕觸畫面任何地方等同按 Enter
+function bindScreenTap() {
+  document.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'touch') return;
+    enableTouch();
+    if (e.target.closest && e.target.closest('.tbtn')) return;
+    if (G.state === 'title' || G.state === 'gameover' || G.state === 'clear') {
+      pressVirtual('Enter');
+      setTimeout(() => releaseVirtual('Enter'), 50);
+      initAudio();
+      requestLandscapeFullscreen();
+    }
+  });
+}
+
+// Android 可進入全螢幕並鎖定橫向；iPhone 不支援，失敗就略過
+// 注意：main.js 宣告了全域 const screen（介面畫布），這裡必須用 window.screen
+function requestLandscapeFullscreen() {
+  const root = document.documentElement;
+  if (document.fullscreenElement || !root.requestFullscreen) return;
+  root.requestFullscreen({ navigationUI: 'hide' })
+    .then(() => window.screen.orientation && window.screen.orientation.lock && window.screen.orientation.lock('landscape'))
+    .catch(() => {});
+}
+
+function enableTouch() {
+  if (TOUCH.active) return;
+  TOUCH.active = true;
+  document.body.classList.add('touch-on');
+}
+
+function disableTouch() {
+  if (!TOUCH.active) return;
+  TOUCH.active = false;
+  document.body.classList.remove('touch-on');
+}
+
+// ---------- 自動切換：依「最後使用的輸入」決定觸控模式或鍵盤／手把模式 ----------
+const PAD_AXIS = 0.4;
+const PAD_POLL_MS = 250;
+
+function padInUse() {
+  const pads = navigator.getGamepads ? Array.from(navigator.getGamepads() || []) : [];
+  return pads.some((gp) => gp && (gp.buttons.some((b) => b.pressed) || gp.axes.some((a) => Math.abs(a) > PAD_AXIS)));
+}
+
+function watchOtherInputs() {
+  // 實體鍵盤：一按就切回鍵盤模式（觸控按鈕只改 Input，不會觸發 keydown）
+  window.addEventListener('keydown', disableTouch);
+  // 手把：沒有輸入事件，只能定時檢查
+  setInterval(() => { if (TOUCH.active && padInUse()) disableTouch(); }, PAD_POLL_MS);
+}
+
+function buildTouchUI() {
+  const style = document.createElement('style');
+  style.textContent = TOUCH_CSS;
+  document.head.appendChild(style);
+  const root = document.createElement('div');
+  root.id = 'touch';
+  root.innerHTML = '<div id="t-dpad" class="tbtn"><span>◀</span><span>▶</span></div>'
+    + TOUCH_BUTTONS.map((b) => `<div id="${b.id}" class="tbtn${b.small ? ' tsmall' : ''}">${b.label}</div>`).join('')
+    + '<div id="t-rotate">請將手機轉為橫向<br>以獲得最佳遊玩體驗</div>';
+  document.body.appendChild(root);
+  bindDpad(document.getElementById('t-dpad'));
+  TOUCH_BUTTONS.forEach((b) => bindButton(document.getElementById(b.id), b.code));
+  root.addEventListener('contextmenu', (e) => e.preventDefault());
+  bindScreenTap();
+  watchOtherInputs();
+  if (TOUCH.coarse) enableTouch(); // 手機／平板預設觸控模式
+}
+
+buildTouchUI();
