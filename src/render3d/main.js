@@ -77,16 +77,26 @@ function applySize() {
   post.setSize(size.w, size.h);
 }
 
+// 渲染倍率：高畫質最多 2 倍；流暢畫質讓實際渲染寬度至少約 FLUID_MIN_WIDTH 像素，
+// 避免手機（畫面點數小、像素密度高）以 1 倍渲染再被放大而模糊
+const MAX_PIXEL_RATIO = 2;
+const FLUID_MIN_WIDTH = 1800;
+function pixelRatioFor(high) {
+  const dpr = quality.dpr || 1;
+  if (high) return Math.min(dpr, MAX_PIXEL_RATIO);
+  return Math.min(dpr, MAX_PIXEL_RATIO, Math.max(1, FLUID_MIN_WIDTH / size.w));
+}
+
 function resize(w, h, dpr) {
   size = { w, h };
-  quality.pixelRatio = quality.high ? Math.min(dpr, 2) : Math.min(dpr, 1);
   quality.dpr = dpr;
+  quality.pixelRatio = pixelRatioFor(quality.high);
   if (renderer) applySize();
 }
 
 function setQuality(high) {
   quality.high = high;
-  quality.pixelRatio = high ? Math.min(quality.dpr || 1, 2) : 1;
+  quality.pixelRatio = pixelRatioFor(high);
   lighting.setShadowQuality(high);
   post.setQuality(high);
   applySize();
