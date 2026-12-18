@@ -2,9 +2,10 @@
 // ===== 介面（畫在 3D 畫面上方的 2D 透明畫布）：卷軸面板、文字、血條、魔王名號、標題 =====
 const INK = '#2a2622';
 const OUTLINE = '#141218';
-// 介面全部用行書：內嵌的 Zhi Mang Xing（calligraphy.js）；載入前或缺字時退回系統行楷、楷體
-const TITLE_FONT = '"' + CALLI_FONT + '","Xingkai TC","Xingkai SC","STXingkai","華文行楷","HanziPen TC","Libian TC","Kaiti TC","STKaiti","KaiTi",serif';
-const FONT = '"' + CALLI_FONT + '","Xingkai TC","STXingkai","Kaiti TC","STKaiti","BiauKai","DFKai-SB","KaiTi","Songti TC","PMingLiU",serif';
+// 字型（內嵌於 fonts.js）：大字用行書、小字用楷書（好辨識）；載入前或缺字時退回系統字型
+const TITLE_FONT = '"' + CALLI_FONT + '","Xingkai TC","Xingkai SC","STXingkai","華文行楷","Kaiti TC","STKaiti","KaiTi",serif';
+const FONT = '"' + KAI_FONT + '","Kaiti TC","STKaiti","BiauKai","DFKai-SB","KaiTi","Songti TC","PMingLiU",serif';
+const BIG_TEXT = 14; // 字級達此值以上自動改用行書（標題、章節名、暫停、勝敗等）
 
 const U = () => screen.height / VH;
 const PAPER = 'rgba(244,236,218,0.9)';
@@ -13,9 +14,11 @@ const MOONLIT = '#f1e8d2';
 const DIM = '#b9b0a0';
 const EMBER = '#ffcf7a';
 
-function text(str, x, y, size, color = MOONLIT, align = 'left', weight = 700, halo = 'rgba(8,10,18,0.85)', font = FONT) {
+function text(str, x, y, size, color = MOONLIT, align = 'left', weight = 700, halo = 'rgba(8,10,18,0.85)', font = size >= BIG_TEXT ? TITLE_FONT : FONT) {
   const u = U();
-  sctx.font = `${weight} ${size * u}px ${font}`;
+  // 行書不做模擬加粗（筆畫會糊在一起）；楷書維持粗體以便在畫面上辨識
+  const w = font === TITLE_FONT ? 400 : weight;
+  sctx.font = `${w} ${size * u}px ${font}`;
   sctx.textAlign = align;
   sctx.textBaseline = 'middle';
   if (halo) {
@@ -103,7 +106,7 @@ function drawHUD() {
   for (const p of G.popups) {
     const s = Render3D.project(p.x, p.y); // 世界座標經 3D 鏡頭投影到畫面
     sctx.globalAlpha = clamp(p.life / 20, 0, 1);
-    text(p.text, s.x, s.y, 7, p.text === '1UP' ? '#9ff0a0' : EMBER, 'center');
+    text(p.text, s.x, s.y, 8, p.text === '1UP' ? '#9ff0a0' : EMBER, 'center');
     sctx.globalAlpha = 1;
   }
   if (G.state === 'title') { drawTitle(); return; }
@@ -114,13 +117,13 @@ function drawHUD() {
   drawHealthBar(L + 12, 32);
   panel(L + 10, 7, 114, 18);
   coinIcon(L + 21, 16, 5);
-  text(`× ${G.emberCount}`, L + 30, 16.5, 9, INK, 'left', 700, null);
-  text(String(G.score).padStart(6, '0'), L + 118, 16.5, 9, VERMILION, 'right', 700, null);
+  text(`× ${G.emberCount}`, L + 30, 16.5, 10, INK, 'left', 700, null);
+  text(String(G.score).padStart(6, '0'), L + 118, 16.5, 10, VERMILION, 'right', 700, null);
   panel(VW / 2 - 32, 7, 64, 18);
-  text(`時辰 ${Math.ceil(G.time)}`, VW / 2, 16.5, 9, G.time < 60 ? VERMILION : INK, 'center', 700, null);
+  text(`時辰 ${Math.ceil(G.time)}`, VW / 2, 16.5, 10, G.time < 60 ? VERMILION : INK, 'center', 700, null);
   panel(R - 72, 7, 62, 18);
   hatIcon(R - 58, 16.5);
-  text(`× ${Math.max(0, G.lives)}`, R - 46, 16.5, 9, INK, 'left', 700, null);
+  text(`× ${Math.max(0, G.lives)}`, R - 46, 16.5, 10, INK, 'left', 700, null);
   if (G.toast) {
     sctx.globalAlpha = clamp(G.toast.life / 30, 0, 1);
     text(G.toast.text, VW / 2, 62, 16, MOONLIT, 'center', 700);
@@ -172,12 +175,12 @@ function drawTitle() {
   text('— 第一章　楓林晚照 —', VW / 2, 116, 11, DIM, 'center', 600);
   if (Math.floor(G.frame / 30) % 2 === 0) text(hint('按 Enter／空白鍵 啟程', '輕觸畫面 啟程'), VW / 2, 176, 13, EMBER, 'center', 700);
   if (hint(false, true)) {
-    text('左下 ◀ ▶ 點按走、按住疾行（可滑動換向）　「躍」輕功（長按跳更高）　「斬」拔刀斬', VW / 2, 230, 7.5, MOONLIT, 'center', 600);
-    text('斬殺或踏頂擊退妖邪　頂朱紅方塊得銅錢　右上：暫停／音樂／畫質', VW / 2, 244, 7.5, MOONLIT, 'center', 600);
+    text('左下 ◀ ▶ 點按走、按住疾行（可滑動換向）　「躍」輕功（長按跳更高）　「斬」拔刀斬', VW / 2, 200, 8.5, MOONLIT, 'center', 600);
+    text('斬殺或踏頂擊退妖邪　頂朱紅方塊得銅錢　右上：暫停／音樂／畫質', VW / 2, 214, 8.5, MOONLIT, 'center', 600);
     return;
   }
-  text('← →／A D 點按走、按住疾行　空白／Z／↑ 輕功（長按跳更高）　X／J 拔刀斬', VW / 2, 230, 7.5, MOONLIT, 'center', 600);
-  text('斬殺或踏頂擊退妖邪　頂朱紅方塊得銅錢　P 暫停　M 音樂　Q 畫質', VW / 2, 244, 7.5, MOONLIT, 'center', 600);
+  text('← →／A D 點按走、按住疾行　空白／Z／↑ 輕功（長按跳更高）　X／J 拔刀斬', VW / 2, 229, 8.5, MOONLIT, 'center', 600);
+  text('斬殺或踏頂擊退妖邪　頂朱紅方塊得銅錢　P 暫停　M 音樂　Q 畫質', VW / 2, 245, 8.5, MOONLIT, 'center', 600);
 }
 
 // ---------- HUD：血條、登場名號 ----------
@@ -211,6 +214,6 @@ function drawBossTitle() {
   sctx.globalAlpha = a;
   text('饕　餮', VW / 2, 98, 52, MOONLIT, 'center', 700, 'rgba(8,10,18,0.9)', TITLE_FONT);
   seal('凶', VW / 2 + 74, 112, 18);
-  text('山海經・羊身人面　其目在腋下　虎齒人爪', VW / 2, 132, 8.5, DIM, 'center', 600);
+  text('山海經・羊身人面　其目在腋下　虎齒人爪', VW / 2, 132, 9.5, DIM, 'center', 600);
   sctx.globalAlpha = 1;
 }

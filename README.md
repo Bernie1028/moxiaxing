@@ -44,12 +44,15 @@ npm run build
 
 - `legacy-2d/`：改成 3D 之前的 2D 版本備份，同樣可雙擊 `legacy-2d/index.html` 遊玩。
 
-### 行書字型
+### 介面字型
 
-介面文字全部使用內嵌的行書字型 **Zhi Mang Xing**（魏志芒行書，SIL Open Font License 1.1，授權見 `licenses/OFL-ZhiMangXing.txt`），存在 `js/calligraphy.js`，離線也能顯示。原字型只有簡體字，缺的繁體字借用對應的簡體字形。
+介面用兩套內嵌字型（存在 `js/fonts.js`，離線也能顯示，皆為 SIL Open Font License 1.1，授權見 `licenses/`）：
 
-介面新增文字後要重新產生字型子集：先從 Google Fonts 下載 `ZhiMangXing-Regular.ttf`，再執行：
+- **大字用行書**（標題、章節名、暫停、勝敗、魔王名號、「躍」「斬」）：**Zhi Mang Xing**（魏志芒行書）。原字型只有簡體字，缺的繁體字借用對應的簡體字形。
+- **小字用楷書**（分數、時辰、操作說明、小按鈕）：**霞鶩文楷 TC**，繁體字形完整、好辨識。
+
+`js/hud.js` 的 `text()` 依字級自動選字型：14 以上用行書，以下用楷書。介面新增文字後要重新產生字型子集：先從 Google Fonts 下載 `ZhiMangXing-Regular.ttf` 與 `LXGWWenKaiTC-Regular.ttf`，再執行：
 
 ```bash
-python3 -I tools/font/build_calligraphy.py 下載的/ZhiMangXing-Regular.ttf
+python3 -I tools/font/build_fonts.py 下載的/ZhiMangXing-Regular.ttf 下載的/LXGWWenKaiTC-Regular.ttf
 ```

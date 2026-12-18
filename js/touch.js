@@ -17,7 +17,7 @@ const TOUCH_CSS = `
   body.touch-on #touch { display: block; }
   .tbtn { position: absolute; pointer-events: auto; touch-action: none; display: flex; align-items: center; justify-content: center;
     border-radius: 50%; background: rgba(20,16,14,0.38); border: 2px solid rgba(241,232,210,0.45);
-    color: rgba(241,232,210,0.9); font: 400 22px "${CALLI_FONT}", "Xingkai TC", "STXingkai", "Kaiti TC", serif; box-sizing: border-box; }
+    color: rgba(241,232,210,0.9); font: 700 22px "${KAI_FONT}", "Kaiti TC", "STKaiti", serif; box-sizing: border-box; }
   .tbtn.on { background: rgba(232,160,90,0.55); border-color: rgba(255,230,190,0.9); }
   #t-dpad { left: calc(14px + env(safe-area-inset-left)); bottom: calc(16px + env(safe-area-inset-bottom));
     width: 168px; height: 84px; border-radius: 42px; justify-content: space-between; padding: 0 20px; font-size: 26px; }
@@ -27,17 +27,17 @@ const TOUCH_CSS = `
      「躍」在弧的低處（拇指自然停放、最常按），「斬」在弧的上方；兩者都離螢幕邊緣有距離，避免邊緣誤觸 */
   #t-jump { right: calc(100px + env(safe-area-inset-right)); bottom: calc(36px + env(safe-area-inset-bottom)); width: 88px; height: 88px; }
   #t-attack { right: calc(28px + env(safe-area-inset-right)); bottom: calc(107px + env(safe-area-inset-bottom)); width: 82px; height: 82px; }
-  /* 躍、斬：行書（內嵌於 calligraphy.js），字放大到幾乎填滿按鈕 */
-  #t-jump, #t-attack { line-height: 1; padding-bottom: 4px; }
-  #t-jump { font-size: 52px; }
-  #t-attack { font-size: 48px; }
+  /* 躍、斬：行書（內嵌於 fonts.js），字放大到幾乎貼齊按鈕邊緣 */
+  #t-jump, #t-attack { font-family: "${CALLI_FONT}", "Xingkai TC", "STXingkai", "Kaiti TC", serif; font-weight: 400; line-height: 1; padding: 0 0 3px; overflow: hidden; }
+  #t-jump { font-size: 80px; }
+  #t-attack { font-size: 74px; }
   /* 暫停／音樂／畫質：命數欄下方橫排，遠離右手拇指的操作區 */
   .tsmall { top: calc(52px + env(safe-area-inset-top)); width: 40px; height: 40px; font-size: 13px; border-radius: 10px; }
   #t-pause { right: calc(12px + env(safe-area-inset-right)); }
   #t-music { right: calc(58px + env(safe-area-inset-right)); }
   #t-quality { right: calc(104px + env(safe-area-inset-right)); }
   #t-rotate { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; text-align: center;
-    background: rgba(7,8,13,0.92); color: #f1e8d2; font: 26px "${CALLI_FONT}", "Xingkai TC", "STXingkai", "Kaiti TC", serif; line-height: 1.6; pointer-events: auto; }
+    background: rgba(7,8,13,0.92); color: #f1e8d2; font: 26px "${KAI_FONT}", "Kaiti TC", "STKaiti", serif; line-height: 1.6; pointer-events: auto; }
   @media (orientation: portrait) { body.touch-on #t-rotate { display: flex; } }
 `;
 
