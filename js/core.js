@@ -44,6 +44,7 @@ const G = {
   hitstop: 0, // 命中停頓剩餘幀數
   player: null,
   enemies: [],
+  pickups: [], // 回氣丹（health.js）
   embers: [],
   platforms: [],
   particles: [],

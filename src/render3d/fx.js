@@ -164,6 +164,29 @@ export function createBossFx(scene) {
     return m;
   }
 
+  // 震波：多層大型光暈（外圈赤紅、中層橙金、核心白熱）＋往上竄的火柱＋往後拖曳的殘光，隨時間脈動。
+  // 畫在地面正面（FRONT_Z）之前，避免下半部被土坡擋住
+  const SHOCK_Z = 0.85;
+  function shockGlow(glows, s, t) {
+    const cx = s.x + s.w / 2;
+    const cy = s.y + s.h - 6;
+    const beat = 0.85 + 0.15 * Math.sin(t * 0.6 + s.x * 0.05);
+    const back = -Math.sign(s.vx || 1);
+    glows.add(cx, cy - 8, SHOCK_Z, 58 * beat, '255,60,20', 0.6);
+    glows.add(cx, cy - 6, SHOCK_Z, 32 * beat, '255,150,60', 0.85);
+    glows.add(cx, cy - 4, SHOCK_Z, 14, '255,245,210', 1);
+    for (let k = 1; k <= 3; k++) glows.add(cx, cy - 6 - k * 12, SHOCK_Z, 16 - k * 3, '255,120,50', 0.55 - k * 0.12);
+    for (let k = 1; k <= 4; k++) glows.add(cx + back * k * 11, cy - 4, SHOCK_Z, 22 - k * 4, '255,100,40', 0.5 - k * 0.1);
+  }
+
+  // 落地瞬間：腳下爆出一圈大型閃光，向外擴散後淡出
+  function landingFlash(glows, b) {
+    if (!b || b.state !== 'land' || b.t > 24) return;
+    const k = b.t / 24;
+    glows.add(b.x + b.w / 2, arenaGround() - 10, SHOCK_Z, 60 + k * 110, '255,110,40', 0.9 * (1 - k));
+    glows.add(b.x + b.w / 2, arenaGround() - 8, SHOCK_Z, 28 + k * 40, '255,235,190', 1 - k);
+  }
+
   function update(t, glows) {
     const b = G.boss;
     const groundY = wy(arenaGround());
@@ -201,9 +224,10 @@ export function createBossFx(scene) {
         glows.add(s.x + s.w / 2, s.y + s.h / 2, Z.fx, 12, '120,230,160', 0.9);
       } else {
         m.position.set(wx(s.x + s.w / 2), groundY, 0);
-        glows.add(s.x + s.w / 2, s.y + s.h - 4, Z.fx, 7, '255,60,40', 0.5);
+        shockGlow(glows, s, t);
       }
     });
+    landingFlash(glows, b);
     for (let i = G.bossShots.length; i < shotMeshes.length; i++) if (shotMeshes[i]) shotMeshes[i].visible = false;
   }
   return { update };

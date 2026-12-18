@@ -223,6 +223,9 @@ const SFX = {
   bossDie: () => { if (actx) gong(now(), 0.4); tone(110, 2.2, 'sawtooth', 0.2, -80); whoosh(2, 0.2, 1200, 100); },
   parry: () => { tone(2800, 0.25, 'triangle', 0.1, -200); tone(4200, 0.15, 'sine', 0.05); },
   bump: () => tone(420, 0.07, 'triangle', 0.15, -120),
+  // 受傷：短促下滑的悶響；回氣：上揚的清亮雙音
+  hurt: () => { tone(300, 0.18, 'square', 0.12, -220); whoosh(0.12, 0.15, 1800, 500); },
+  heal: () => { tone(1320, 0.12, 'triangle', 0.08, 200); tone(1980, 0.18, 'triangle', 0.06, 200, 0.06); },
   rune: () => { if (actx) zheng(scaleFreq(12, 220), now(), 0.14, sfxBus, 1.2); SFX.ember(); },
   die: () => { if (actx) [12, 10, 8, 7, 5, 3].forEach((d, i) => zheng(scaleFreq(d, 220), now() + i * 0.14, 0.16, sfxBus, 1.4)); },
   checkpoint: () => { if (actx) gliss(now(), 5, 15, 220, sfxBus, 0.1, 0.05); },

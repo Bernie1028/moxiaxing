@@ -83,7 +83,7 @@ function moveBody(b, onCeil) {
 function makePlayer(x, y) {
   return {
     x, y, w: 10, h: PLAYER_H, vx: 0, vy: 0, onGround: false, facing: 1, prevX: x, prevY: y,
-    coyote: 0, jumpBuf: 0, ride: null, anim: 0, combo: 0, inv: 0, prevBottom: y + PLAYER_H, fell: false,
+    coyote: 0, jumpBuf: 0, ride: null, anim: 0, combo: 0, inv: 0, hp: HEALTH.max, hurt: 0, prevBottom: y + PLAYER_H, fell: false,
     attack: 0, attackCd: 0, squash: 0, stretch: 0,
   };
 }
@@ -269,6 +269,8 @@ function attackBox(p) {
 }
 
 function updatePlayer(p, c) {
+  // 受傷硬直：短時間無法操作，只剩擊退
+  if (p.hurt > 0) { p.hurt--; c = HURT_CTRL; }
   if (p.ride) p.x += p.ride.dx;
   if (p.inv > 0) p.inv--;
   p.squash = Math.max(0, p.squash - 0.12);
@@ -340,6 +342,7 @@ function updateEnemies() {
 }
 
 function defeatEnemy(e, flip, dir = 0) {
+  dropPickup(e.x + e.w / 2, e.y + e.h / 2);
   e.dead = 1;
   e.flip = flip || e.type === 'bat';
   e.vy = e.flip ? -3.5 : 0;
@@ -424,7 +427,7 @@ function checkEnemies(p) {
     if (box && overlap(box, e)) { slash(p, e); continue; }
     if (!overlap(p, e)) continue;
     if (p.vy > 0 && p.prevBottom <= e.y + 7) stomp(p, e);
-    else if (p.inv <= 0) { killPlayer(false); return false; }
+    else if (!damagePlayer(DAMAGE.enemy, e.x + e.w / 2)) return false;
   }
   return true;
 }

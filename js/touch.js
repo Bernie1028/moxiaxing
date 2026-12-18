@@ -1,7 +1,7 @@
 'use strict';
 // ===== 手機觸控操作：螢幕虛擬按鈕 → 模擬鍵盤按鍵（Input.down／Input.pressed） =====
 // 左手：方向盤（滑動即可左右切換；點按走、按住自動疾行）；右手：躍、斬。
-// 右側上方：暫停、音樂、畫質（避開右上角的命數欄）。
+// 右上命數欄下方：暫停、音樂、畫質。
 // 只有觸控裝置（或第一次被觸碰時）才顯示，桌機不受影響。
 
 const TOUCH = {
@@ -10,7 +10,6 @@ const TOUCH = {
 };
 
 const TOUCH_CSS = `
-  @font-face { font-family: "${BRUSH_FONT}"; src: url(data:font/woff;base64,${BRUSH_FONT_DATA}) format("woff"); font-display: block; }
   body.touch-on, body.touch-on * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
   body.touch-on { touch-action: none; }
   #touch { position: absolute; inset: 0; pointer-events: none; display: none; z-index: 5;
@@ -18,24 +17,27 @@ const TOUCH_CSS = `
   body.touch-on #touch { display: block; }
   .tbtn { position: absolute; pointer-events: auto; touch-action: none; display: flex; align-items: center; justify-content: center;
     border-radius: 50%; background: rgba(20,16,14,0.38); border: 2px solid rgba(241,232,210,0.45);
-    color: rgba(241,232,210,0.9); font: 700 22px "Songti TC", "Noto Serif TC", serif; box-sizing: border-box; }
+    color: rgba(241,232,210,0.9); font: 400 22px "${CALLI_FONT}", "Xingkai TC", "STXingkai", "Kaiti TC", serif; box-sizing: border-box; }
   .tbtn.on { background: rgba(232,160,90,0.55); border-color: rgba(255,230,190,0.9); }
   #t-dpad { left: calc(14px + env(safe-area-inset-left)); bottom: calc(16px + env(safe-area-inset-bottom));
     width: 168px; height: 84px; border-radius: 42px; justify-content: space-between; padding: 0 20px; font-size: 26px; }
   #t-dpad span { opacity: 0.55; }
   #t-dpad.left span:first-child, #t-dpad.right span:last-child { opacity: 1; color: #ffd9a8; }
-  #t-jump { right: calc(18px + env(safe-area-inset-right)); bottom: calc(22px + env(safe-area-inset-bottom)); width: 84px; height: 84px; }
-  #t-attack { right: calc(112px + env(safe-area-inset-right)); bottom: calc(14px + env(safe-area-inset-bottom)); width: 72px; height: 72px; }
-  /* 躍、斬：毛筆字型（內嵌於 brushfont.js），字放大到幾乎填滿按鈕 */
-  #t-jump, #t-attack { font-family: "${BRUSH_FONT}", "Xingkai TC", "STXingkai", "Kaiti TC", serif; font-weight: 400; line-height: 1; padding-bottom: 4px; }
-  #t-jump { font-size: 50px; }
-  #t-attack { font-size: 42px; }
-  .tsmall { right: calc(10px + env(safe-area-inset-right)); width: 44px; height: 44px; font-size: 14px; border-radius: 10px; }
-  #t-pause { top: calc(58px + env(safe-area-inset-top)); }
-  #t-music { top: calc(108px + env(safe-area-inset-top)); }
-  #t-quality { top: calc(158px + env(safe-area-inset-top)); }
+  /* 右手拇指扇形：以右下角內側為圓心、半徑約 132px 的弧上排列，
+     「躍」在弧的低處（拇指自然停放、最常按），「斬」在弧的上方；兩者都離螢幕邊緣有距離，避免邊緣誤觸 */
+  #t-jump { right: calc(100px + env(safe-area-inset-right)); bottom: calc(36px + env(safe-area-inset-bottom)); width: 88px; height: 88px; }
+  #t-attack { right: calc(28px + env(safe-area-inset-right)); bottom: calc(107px + env(safe-area-inset-bottom)); width: 82px; height: 82px; }
+  /* 躍、斬：行書（內嵌於 calligraphy.js），字放大到幾乎填滿按鈕 */
+  #t-jump, #t-attack { line-height: 1; padding-bottom: 4px; }
+  #t-jump { font-size: 52px; }
+  #t-attack { font-size: 48px; }
+  /* 暫停／音樂／畫質：命數欄下方橫排，遠離右手拇指的操作區 */
+  .tsmall { top: calc(52px + env(safe-area-inset-top)); width: 40px; height: 40px; font-size: 13px; border-radius: 10px; }
+  #t-pause { right: calc(12px + env(safe-area-inset-right)); }
+  #t-music { right: calc(58px + env(safe-area-inset-right)); }
+  #t-quality { right: calc(104px + env(safe-area-inset-right)); }
   #t-rotate { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; text-align: center;
-    background: rgba(7,8,13,0.92); color: #f1e8d2; font: 20px "Songti TC", "Noto Serif TC", serif; line-height: 1.8; pointer-events: auto; }
+    background: rgba(7,8,13,0.92); color: #f1e8d2; font: 26px "${CALLI_FONT}", "Xingkai TC", "STXingkai", "Kaiti TC", serif; line-height: 1.6; pointer-events: auto; }
   @media (orientation: portrait) { body.touch-on #t-rotate { display: flex; } }
 `;
 

@@ -46,6 +46,7 @@ function spawnActors() {
   G.player.inv = G.checkpointReached ? 60 : 0;
   resetBoss();
   G.enemies = level.spawns.map(makeEnemy);
+  G.pickups = [];
   G.platforms = level.platforms.map(makePlatform);
   G.bumps.clear();
   G.time = LEVEL_TIME;
@@ -90,6 +91,7 @@ function updatePlay() {
   updatePlatforms();
   updatePlayer(G.player, c);
   updateEnemies();
+  updatePickups();
   updateBoss();
   updateBossShots();
   checkInteractions();

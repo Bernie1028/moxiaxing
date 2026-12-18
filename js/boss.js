@@ -294,7 +294,9 @@ function checkBossShots(p, box) {
       G.hitstop = Math.max(G.hitstop, 3);
       continue;
     }
-    if (overlap(p, s) && p.inv <= 0) return false;
+    if (!overlap(p, s) || p.inv > 0) continue;
+    s.dead = true;
+    if (!damagePlayer(DAMAGE[s.kind] || DAMAGE.shock, s.x + s.w / 2)) return false;
   }
   return true;
 }
@@ -303,7 +305,7 @@ function checkBossBody(p, box) {
   const b = G.boss;
   if (b.state === 'intro' || b.state === 'dying' || b.state === 'dead') return true;
   const bite = biteBox(b);
-  if (bite && overlap(p, bite) && p.inv <= 0) return false;
+  if (bite && overlap(p, bite) && !damagePlayer(DAMAGE.bite, b.x + b.w / 2)) return false;
   if (box && !p.hitIds.has('boss') && overlap(box, b)) {
     p.hitIds.add('boss');
     damageBoss(b, 1, p.facing);
@@ -318,7 +320,7 @@ function checkBossBody(p, box) {
     SFX.stomp();
     return true;
   }
-  return p.inv > 0;
+  return damagePlayer(DAMAGE.bossBody, b.x + b.w / 2);
 }
 
 // 回傳 false 表示主角被擊倒

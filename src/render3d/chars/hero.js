@@ -1,14 +1,32 @@
-// ===== 3D 主角：斗笠刀客（依 references/主角刀客.jpg，5～6 頭身；卡通渲染、分節骨架動畫） =====
-// 模型面向 +z；依朝向轉成 3/4 側面。單位：1 = 一格（16px），身高約 1.45（含斗笠）。
-// 部件造型在 heroParts.js；這裡負責組裝與動作。
+// ===== 3D 主角：斗笠刀客（依 references/主角刀客.jpg 的服裝；Q 版約 3.5 頭身；卡通渲染、分節骨架動畫） =====
+// 模型面向 +z；依朝向轉成 3/4 側面。單位：1 = 一格（16px），整體放大 SCALE 倍，身高約 1.5（不含斗笠）。
+// 部件造型在 heroParts.js（以 5～6 頭身製作）；這裡壓短四肢與身體、放大頭部，組成 Q 版比例。
 import * as THREE from 'three';
 import { part } from '../toon.js';
 import {
   createMaterials, buildHead, buildHat, buildTorso, buildSkirt, buildLeg, buildArm, buildSword, buildBackSword,
 } from './heroParts.js';
+import { compressY } from './shapes.js';
 
 const YAW = Math.PI / 2 - 0.5;
-const HIP_Y = 0.57;
+// Q 版比例：腿、身體、手臂壓短，頭放大；整體再放大讓角色在畫面上看得清楚（碰撞範圍不變）
+const LEG_K = 0.65;
+const TORSO_K = 0.75;
+const ARM_K = 0.75;
+const HEAD_SCALE = 1.3;
+const SCALE = 1.3;
+const HIP_Y = 0.57 * LEG_K;
+const NECK_TOP = 0.57;
+
+// 壓短四肢、身體並放大頭部（只改造型，關節結構不變）
+function chibify({ hip, legs, torso, head, arms }) {
+  legs.forEach((l) => { compressY(l.thigh, LEG_K); compressY(l.knee, LEG_K); });
+  compressY(hip, LEG_K);
+  compressY(torso, TORSO_K);
+  arms.forEach((a) => { compressY(a.shoulder, ARM_K); compressY(a.elbow, ARM_K); });
+  head.scale.setScalar(HEAD_SCALE);
+  head.position.y = NECK_TOP * TORSO_K + 0.06 * HEAD_SCALE;
+}
 
 export function createHero(scene) {
   const mats = createMaterials();
@@ -38,6 +56,8 @@ export function createHero(scene) {
   torso.add(back);
   const sword = buildSword(mats);
   arms[0].hand.add(sword);
+  chibify({ hip, legs, torso, head, arms });
+  root.scale.setScalar(SCALE);
   scene.add(root);
 
   let yaw = YAW;

@@ -6,6 +6,7 @@ import { createHero } from './chars/hero.js';
 import { createWraith } from './chars/wraith.js';
 import { createCrow } from './chars/crow.js';
 import { createTaotie } from './chars/taotie.js';
+import { createPickups } from './pickups.js';
 
 const Z = { hero: 0.12, enemy: 0.02, boss: -0.15, fx: 0.35 };
 
@@ -60,6 +61,7 @@ export function createActors(scene) {
   const enemies = new Map();
   const glows = createGlows(scene);
   const coins = createCoins(scene);
+  const pickups = createPickups(scene);
   const particles = createParticles(scene);
   const bossFx = createBossFx(scene);
   const clouds = createClouds(scene);
@@ -133,6 +135,7 @@ export function createActors(scene) {
         glows.add(em.x + 4, y, Z.fx, 5, '255,210,120', 0.25);
       }
       particles.update(glows, coins, t);
+      pickups.update(t, glows);
       bossFx.update(t, glows);
       coins.end();
       glows.end();

@@ -1,0 +1,69 @@
+'use strict';
+// ===== 血量（參考元祖洛克人）：28 格血條、受傷擊退＋短暫無敵、回氣丹 =====
+// 掉坑、尖刺仍是一擊斃命；其餘傷害扣血，血量歸零才失去一條命。重生時血量回滿。
+
+const HEALTH = { max: 28, invFrames: 90, stunFrames: 16, knockVx: 1.8, knockVy: -3.2 };
+const DAMAGE = { enemy: 3, bossBody: 6, bite: 8, shock: 4, flame: 4 };
+// 回氣丹：小兵被擊倒時機率掉落；小顆 +4、大顆 +10
+const PICKUP = { smallChance: 0.3, largeChance: 0.08, small: 4, large: 10, life: 420, grav: 0.25, maxFall: 4, size: 8 };
+const HURT_CTRL = { left: false, right: false, jump: false, jumpPressed: false, run: false, attackPressed: false };
+const LOW_HP = 8; // 低於此值血條閃爍警示
+
+// 回傳 true 表示主角仍存活（含無敵中未受傷）
+function damagePlayer(amount, sourceX) {
+  const p = G.player;
+  if (G.state !== 'play' || p.inv > 0) return true;
+  p.hp = Math.max(0, p.hp - amount);
+  if (p.hp <= 0) {
+    killPlayer(false);
+    return false;
+  }
+  const dir = p.x + p.w / 2 < sourceX ? -1 : 1;
+  p.vx = dir * HEALTH.knockVx;
+  p.vy = HEALTH.knockVy;
+  p.inv = HEALTH.invFrames;
+  p.hurt = HEALTH.stunFrames;
+  p.attack = 0;
+  G.shake = Math.max(G.shake, 4);
+  G.hitstop = Math.max(G.hitstop, 4);
+  SFX.hurt();
+  return true;
+}
+
+function healPlayer(amount) {
+  const p = G.player;
+  p.hp = Math.min(HEALTH.max, p.hp + amount);
+  SFX.heal();
+}
+
+function dropPickup(x, y) {
+  const r = Math.random();
+  const big = r < PICKUP.largeChance;
+  if (!big && r >= PICKUP.largeChance + PICKUP.smallChance) return;
+  const s = PICKUP.size;
+  G.pickups.push({ x: x - s / 2, y: y - s, w: s, h: s, vy: -2.4, big, life: PICKUP.life });
+}
+
+function settlePickup(k) {
+  k.vy = Math.min(k.vy + PICKUP.grav, PICKUP.maxFall);
+  k.y += k.vy;
+  const tx = Math.floor((k.x + k.w / 2) / TILE);
+  const ty = Math.floor((k.y + k.h) / TILE);
+  if (k.vy > 0 && solidAt(tx, ty)) {
+    k.y = ty * TILE - k.h;
+    k.vy = 0;
+  }
+}
+
+// 每個邏輯格：回氣丹落地、被撿起或逾時消失
+function updatePickups() {
+  const p = G.player;
+  G.pickups = G.pickups.filter((k) => {
+    settlePickup(k);
+    if (overlap(p, k)) {
+      healPlayer(k.big ? PICKUP.large : PICKUP.small);
+      return false;
+    }
+    return --k.life > 0 && k.y < LH * TILE + 32;
+  });
+}

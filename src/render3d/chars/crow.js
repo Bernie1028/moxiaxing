@@ -6,6 +6,8 @@ import { part, toonMat, collectMaterials, setFlash } from '../toon.js';
 import { taperGeometry } from './shapes.js';
 
 const OUT = 0.016;
+const CROW_HEAD = 1.5; // 頭部放大倍率（約 3.5 頭身）
+const CROW_SCALE = 1.3;
 
 function talisman(mats, len = 0.14) {
   const pivot = new THREE.Group();
@@ -149,6 +151,9 @@ export function createCrow(scene) {
     body.add(tuft);
   }
   const { head, eyes } = buildHead(mats);
+  // Q 版：頭放大、整體放大，畫面上看得清楚（碰撞範圍不變）
+  head.scale.setScalar(CROW_HEAD);
+  head.position.y = 0.2 + 0.06 * CROW_HEAD;
   body.add(head);
   const wings = [buildWing(mats, -1), buildWing(mats, 1)];
   wings.forEach((w) => body.add(w.pivot));
@@ -168,6 +173,7 @@ export function createCrow(scene) {
     hang.add(tf);
     body.add(hang);
   }
+  root.scale.setScalar(CROW_SCALE);
   scene.add(root);
   const materials = collectMaterials(root);
   const markers = eyes.map((obj) => ({ obj, r: 0.09, rgb: '255,210,80', a: 0.8 }));

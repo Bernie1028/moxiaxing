@@ -51,6 +51,22 @@ export function taperGeometry(levels, { seg = 20, power = 2.8, jag = null, cap =
   return geo;
 }
 
+/**
+ * 把骨架節點的「造型網格」沿 y 壓縮成 k 倍（做 Q 版短身），子關節群組只移位、不縮放。
+ * 縮放只套在網格自己身上，關節轉動時不會讓下層部件歪斜變形。
+ */
+export function compressY(group, k) {
+  const meshes = group.children.filter((c) => c.isMesh);
+  const holder = new THREE.Group();
+  holder.scale.y = k;
+  meshes.forEach((m) => {
+    group.remove(m);
+    holder.add(m);
+  });
+  group.children.forEach((c) => { c.position.y *= k; });
+  group.add(holder);
+}
+
 // 破邊用：依段索引產生長短不一的鋸齒（負值往下）
 export function tornJag(seg, depth, teeth, seed) {
   return (i) => {

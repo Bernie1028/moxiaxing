@@ -2,9 +2,9 @@
 // ===== 介面（畫在 3D 畫面上方的 2D 透明畫布）：卷軸面板、文字、血條、魔王名號、標題 =====
 const INK = '#2a2622';
 const OUTLINE = '#141218';
-// 標題用行書（macOS：行楷-繁；Windows：華文行楷），沒有時退回楷體
-const TITLE_FONT = '"Xingkai TC","Xingkai SC","STXingkai","華文行楷","HanziPen TC","Libian TC","Kaiti TC","STKaiti","KaiTi",serif';
-const FONT = '"Kaiti TC","STKaiti","BiauKai","DFKai-SB","KaiTi","Songti TC","PMingLiU",serif';
+// 介面全部用行書：內嵌的 Zhi Mang Xing（calligraphy.js）；載入前或缺字時退回系統行楷、楷體
+const TITLE_FONT = '"' + CALLI_FONT + '","Xingkai TC","Xingkai SC","STXingkai","華文行楷","HanziPen TC","Libian TC","Kaiti TC","STKaiti","KaiTi",serif';
+const FONT = '"' + CALLI_FONT + '","Xingkai TC","STXingkai","Kaiti TC","STKaiti","BiauKai","DFKai-SB","KaiTi","Songti TC","PMingLiU",serif';
 
 const U = () => screen.height / VH;
 const PAPER = 'rgba(244,236,218,0.9)';
@@ -63,6 +63,27 @@ function coinIcon(x, y, r) {
   sctx.fillRect((x - 1.5) * u, (y - 1.5) * u, 3 * u, 3 * u);
 }
 
+// 血條（參考元祖洛克人）：左上直式、一格一格，由下往上填；低血量時閃爍
+const HP_TICK = 2.4; // 每格高度（含間隔）
+function drawHealthBar(x, y) {
+  const p = G.player;
+  if (!p) return;
+  const u = U();
+  const h = HEALTH.max * HP_TICK + 2;
+  sctx.fillStyle = OUTLINE;
+  sctx.fillRect((x - 1) * u, (y - 1) * u, 9 * u, (h + 2) * u);
+  sctx.fillStyle = 'rgba(42,32,38,0.9)';
+  sctx.fillRect(x * u, y * u, 7 * u, h * u);
+  const low = p.hp <= LOW_HP && Math.floor(G.frame / 8) % 2 === 0;
+  sctx.fillStyle = low ? VERMILION : '#f1e8d2';
+  for (let i = 0; i < p.hp; i++) {
+    const ty = y + h - 1 - (i + 1) * HP_TICK;
+    sctx.fillRect((x + 1) * u, (ty + 0.5) * u, 5 * u, (HP_TICK - 0.8) * u);
+  }
+  sctx.fillStyle = 'rgba(232,160,90,0.5)';
+  sctx.fillRect((x + 1) * u, (y + 1) * u, 1 * u, (h - 2) * u);
+}
+
 function hatIcon(x, y) {
   const u = U();
   const tri = (w, top, bottom, color) => {
@@ -90,6 +111,7 @@ function drawHUD() {
   drawBossTitle();
   const L = SAFE.l; // 避開瀏海／動態島
   const R = VW - SAFE.r;
+  drawHealthBar(L + 12, 32);
   panel(L + 10, 7, 114, 18);
   coinIcon(L + 21, 16, 5);
   text(`× ${G.emberCount}`, L + 30, 16.5, 9, INK, 'left', 700, null);
@@ -151,7 +173,7 @@ function drawTitle() {
   if (Math.floor(G.frame / 30) % 2 === 0) text(hint('按 Enter／空白鍵 啟程', '輕觸畫面 啟程'), VW / 2, 176, 13, EMBER, 'center', 700);
   if (hint(false, true)) {
     text('左下 ◀ ▶ 點按走、按住疾行（可滑動換向）　「躍」輕功（長按跳更高）　「斬」拔刀斬', VW / 2, 230, 7.5, MOONLIT, 'center', 600);
-    text('斬殺或踏頂擊退妖邪　頂朱紅方塊得銅錢　右側：暫停／音樂／畫質', VW / 2, 244, 7.5, MOONLIT, 'center', 600);
+    text('斬殺或踏頂擊退妖邪　頂朱紅方塊得銅錢　右上：暫停／音樂／畫質', VW / 2, 244, 7.5, MOONLIT, 'center', 600);
     return;
   }
   text('← →／A D 點按走、按住疾行　空白／Z／↑ 輕功（長按跳更高）　X／J 拔刀斬', VW / 2, 230, 7.5, MOONLIT, 'center', 600);

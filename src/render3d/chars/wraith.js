@@ -6,6 +6,8 @@ import { makeCanvas, smoothTexture } from '../util.js';
 import { taperGeometry, tornJag } from './shapes.js';
 
 const OUT = 0.018;
+const WRAITH_HEAD = 1.45; // 頭部放大倍率（約 3.5 頭身）
+const WRAITH_SCALE = 1.15;
 const v2 = (pts) => pts.map(([x, y]) => new THREE.Vector2(x, y));
 
 // 骷髏臉貼圖（u=0.25 為正面）：深眼窩、倒心鼻孔、上排牙
@@ -181,6 +183,9 @@ export function createWraith(scene) {
   body.add(inner);
   buildChest(mats, body);
   const { head, eyes, hair } = buildHead(mats);
+  // Q 版：頭放大、整體放大，畫面上看得清楚（碰撞範圍不變）
+  head.scale.setScalar(WRAITH_HEAD);
+  head.position.y = 1.02 + 0.13 * WRAITH_HEAD;
   body.add(head);
   const arms = [buildClawArm(mats, -1), buildClawArm(mats, 1)];
   arms.forEach((a) => body.add(a.shoulder));
@@ -190,6 +195,7 @@ export function createWraith(scene) {
     root.add(o);
     return o;
   });
+  root.scale.setScalar(WRAITH_SCALE);
   scene.add(root);
   const materials = collectMaterials(root);
   const markers = [
