@@ -1,0 +1,246 @@
+// ===== 動態特效：光點、3D 銅錢、粒子、魔王預警／封印／飛行物、浮雲平台 =====
+import * as THREE from 'three';
+import { radialGlowTexture, wx, wy, parseColor } from './util.js';
+import { coinFaceTexture, talismanTexture } from './textures.js';
+
+const Z = { fx: 0.35 };
+
+// ---------- 光點（加法混色的小光暈） ----------
+export function createGlows(scene) {
+  const tex = radialGlowTexture();
+  const pool = [];
+  let used = 0;
+  function get() {
+    if (used < pool.length) return pool[used++];
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+    scene.add(s);
+    pool.push(s);
+    used++;
+    return s;
+  }
+  return {
+    begin() { used = 0; },
+    add(px, py, z, rPx, rgb, alpha) {
+      const s = get();
+      const c = parseColor(`rgb(${rgb})`);
+      s.visible = true;
+      s.position.set(wx(px), wy(py), z);
+      const size = (rPx * 2.4) / TILE;
+      s.scale.set(size, size, 1);
+      s.material.color.setRGB(c.r, c.g, c.b);
+      s.material.opacity = Math.min(1, alpha);
+    },
+    // 直接以世界座標（單位：格）加入光點，給 3D 角色身上的眼睛、提燈使用
+    addWorld(x, y, z, r, rgb, alpha) {
+      const s = get();
+      const c = parseColor(`rgb(${rgb})`);
+      s.visible = true;
+      s.position.set(x, y, z);
+      s.scale.set(r * 2.4, r * 2.4, 1);
+      s.material.color.setRGB(c.r, c.g, c.b);
+      s.material.opacity = Math.min(1, alpha);
+    },
+    end() { for (let i = used; i < pool.length; i++) pool[i].visible = false; },
+  };
+}
+
+// ---------- 銅錢（真 3D 圓錢，會旋轉） ----------
+export function createCoins(scene) {
+  const geo = new THREE.CylinderGeometry(0.3, 0.3, 0.07, 20);
+  geo.rotateX(Math.PI / 2);
+  const face = new THREE.MeshLambertMaterial({ map: coinFaceTexture(), alphaTest: 0.5, emissive: '#5a3a08', emissiveIntensity: 1 });
+  const side = new THREE.MeshLambertMaterial({ color: '#c4923a', emissive: '#3a2406' });
+  const mesh = new THREE.InstancedMesh(geo, [side, face, face], 256);
+  mesh.castShadow = true;
+  scene.add(mesh);
+  const m4 = new THREE.Matrix4();
+  const q = new THREE.Quaternion();
+  const e = new THREE.Euler();
+  const v = new THREE.Vector3();
+  const one = new THREE.Vector3(1, 1, 1);
+  let n = 0;
+  return {
+    begin() { n = 0; },
+    add(px, py, spin) {
+      if (n >= 256) return;
+      e.set(0, spin, 0);
+      q.setFromEuler(e);
+      v.set(wx(px), wy(py), 0);
+      m4.compose(v, q, one);
+      mesh.setMatrixAt(n++, m4);
+    },
+    end() {
+      mesh.count = n;
+      mesh.instanceMatrix.needsUpdate = true;
+    },
+  };
+}
+
+// ---------- 粒子（點雲，含每點顏色與透明度） ----------
+export function createParticles(scene) {
+  const MAX = 800;
+  const pos = new Float32Array(MAX * 3);
+  const col = new Float32Array(MAX * 4);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 4));
+  const mat = new THREE.PointsMaterial({ size: 0.16, vertexColors: true, transparent: true, depthWrite: false });
+  const points = new THREE.Points(geo, mat);
+  points.frustumCulled = false;
+  scene.add(points);
+  return {
+    update(glows, coins, t) {
+      let n = 0;
+      for (const p of G.particles) {
+        if (p.kind === 'ember') {
+          coins.add(p.x, p.y, t * 0.3);
+          if (p.glow) glows.add(p.x, p.y, Z.fx, 7, p.glow, 0.6);
+          continue;
+        }
+        if (n >= MAX) break;
+        const a = Math.max(0, Math.min(1, p.life / p.max));
+        const c = parseColor(p.color || '#ffffff');
+        pos[n * 3] = wx(p.x);
+        pos[n * 3 + 1] = wy(p.y);
+        pos[n * 3 + 2] = Z.fx;
+        col.set([c.r, c.g, c.b, a * c.a], n * 4);
+        n++;
+        if (p.kind === 'ring') glows.add(p.x, p.y, Z.fx, 8 + (1 - a) * 16, '255,235,200', a * 0.9);
+        else if (p.glow) glows.add(p.x, p.y, Z.fx, p.kind === 'streak' ? 4 : 5, p.glow, a * 0.7);
+      }
+      geo.setDrawRange(0, n);
+      geo.attributes.position.needsUpdate = true;
+      geo.attributes.color.needsUpdate = true;
+    },
+  };
+}
+
+// ---------- 魔王的預警、封印、飛行物、墨池 ----------
+export function createBossFx(scene) {
+  const red = new THREE.MeshBasicMaterial({ color: '#ff3020', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+  const line = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.22), red);
+  line.rotation.x = -Math.PI / 2;
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.15, 40), red);
+  ring.rotation.x = -Math.PI / 2;
+  const pool = new THREE.Mesh(new THREE.CircleGeometry(1, 32), new THREE.MeshBasicMaterial({ color: '#060508', transparent: true, opacity: 0.9 }));
+  pool.rotation.x = -Math.PI / 2;
+  const barrier = new THREE.Group();
+  const column = new THREE.Mesh(new THREE.PlaneGeometry(0.35, 14), new THREE.MeshBasicMaterial({ color: '#ff2a18', transparent: true, opacity: 0.25, depthWrite: false, blending: THREE.AdditiveBlending }));
+  column.position.y = 7;
+  barrier.add(column);
+  const talisTex = talismanTexture();
+  const talismans = [0, 1, 2, 3].map((k) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 1.25), new THREE.MeshLambertMaterial({ map: talisTex, emissive: '#5a3010', side: THREE.DoubleSide }));
+    m.position.set(0, 3.2 + k * 2.4, 0.1);
+    barrier.add(m);
+    return m;
+  });
+  const flameGeo = new THREE.SphereGeometry(0.32, 12, 10);
+  const flameMat = new THREE.MeshBasicMaterial({ color: '#8ef0b0' });
+  const coneGeo = new THREE.ConeGeometry(0.14, 0.6, 5);
+  const coneMat = new THREE.MeshLambertMaterial({ color: '#2a2430', emissive: '#3a0a06' });
+  const shotMeshes = [];
+  scene.add(line, ring, pool, barrier);
+
+  function shotMesh(i, kind) {
+    let m = shotMeshes[i];
+    if (m && m.userData.kind !== kind) { scene.remove(m); m = null; }
+    if (!m) {
+      if (kind === 'flame') m = new THREE.Mesh(flameGeo, flameMat);
+      else {
+        m = new THREE.Group();
+        for (let k = 0; k < 3; k++) {
+          const c = new THREE.Mesh(coneGeo, coneMat);
+          c.position.set(-0.25 + k * 0.25, 0.3, -0.3 + k * 0.3);
+          c.castShadow = true;
+          m.add(c);
+        }
+      }
+      m.userData.kind = kind;
+      scene.add(m);
+      shotMeshes[i] = m;
+    }
+    m.visible = true;
+    return m;
+  }
+
+  function update(t, glows) {
+    const b = G.boss;
+    const groundY = wy(arenaGround());
+    const pulse = 0.5 + 0.5 * Math.sin(t * 0.5);
+    line.visible = !!b && b.state === 'windCharge';
+    if (line.visible) {
+      const x0 = wx(b.facing > 0 ? b.x + b.w : b.x);
+      const x1 = wx(b.facing > 0 ? arenaRight() : arenaLeft());
+      line.scale.x = Math.abs(x1 - x0);
+      line.position.set((x0 + x1) / 2, groundY + 0.02, 0);
+      red.opacity = 0.35 + pulse * 0.5;
+    }
+    ring.visible = !!b && (b.state === 'windLeap' || b.state === 'leap');
+    if (ring.visible) {
+      ring.position.set(wx(b.targetX), groundY + 0.02, 0);
+      red.opacity = 0.4 + pulse * 0.5;
+    }
+    pool.visible = !!b && b.state === 'intro';
+    if (pool.visible) {
+      const s = Math.min(1, b.t / 40) * 2.6 + 0.4;
+      pool.scale.set(s, s * 0.6, 1);
+      pool.position.set(wx(b.x + b.w / 2), groundY + 0.02, 0);
+    }
+    barrier.visible = !!G.arenaLock;
+    if (barrier.visible) {
+      barrier.position.set(wx(arenaRight()), groundY, 0);
+      talismans.forEach((m, k) => { m.rotation.z = Math.sin(t * 0.03 + k) * 0.08; });
+      column.material.opacity = 0.18 + 0.1 * Math.sin(t * 0.2);
+      glows.add(arenaRight(), arenaGround() - 60, 0.2, 22, '255,60,40', 0.35);
+    }
+    G.bossShots.forEach((s, i) => {
+      const m = shotMesh(i, s.kind);
+      if (s.kind === 'flame') {
+        m.position.set(wx(s.x + s.w / 2), wy(s.y + s.h / 2), Z.fx);
+        glows.add(s.x + s.w / 2, s.y + s.h / 2, Z.fx, 12, '120,230,160', 0.9);
+      } else {
+        m.position.set(wx(s.x + s.w / 2), groundY, 0);
+        glows.add(s.x + s.w / 2, s.y + s.h - 4, Z.fx, 7, '255,60,40', 0.5);
+      }
+    });
+    for (let i = G.bossShots.length; i < shotMeshes.length; i++) if (shotMeshes[i]) shotMeshes[i].visible = false;
+  }
+  return { update };
+}
+
+// ---------- 浮雲平台（數顆球體組成的立體雲） ----------
+export function createClouds(scene) {
+  const geo = new THREE.SphereGeometry(1, 14, 10);
+  const mat = new THREE.MeshLambertMaterial({ color: '#eef0f6', emissive: '#4a5470', emissiveIntensity: 0.6 });
+  const shade = new THREE.MeshLambertMaterial({ color: '#b8c0d4', emissive: '#2a3048' });
+  const puffs = [[0.35, 0.05, 0.42, mat], [0.95, 0.12, 0.55, mat], [1.6, 0.16, 0.6, mat], [2.25, 0.12, 0.55, mat], [2.75, 0.05, 0.4, mat],
+    [0.9, -0.18, 0.45, shade], [1.9, -0.2, 0.5, shade]];
+  const groups = new Map();
+  return {
+    update(alpha, t, glows) {
+      for (const pl of G.platforms) {
+        let g = groups.get(pl);
+        if (!g) {
+          g = new THREE.Group();
+          puffs.forEach(([x, y, r, m]) => {
+            const s = new THREE.Mesh(geo, m);
+            s.position.set(x, y, 0);
+            s.scale.set(r, r * 0.75, r * 1.3);
+            s.castShadow = true;
+            g.add(s);
+          });
+          scene.add(g);
+          groups.set(pl, g);
+        }
+        const x = lerp(pl.prevX, pl.x, alpha);
+        g.position.set(wx(x), wy(pl.y) - 0.45 + Math.sin(t * 0.05 + pl.phase) * 0.04, 0);
+        glows.add(x + pl.w / 2, pl.y + 4, -0.6, 22, '170,200,255', 0.22);
+      }
+      for (const [pl, g] of groups) {
+        if (!G.platforms.includes(pl)) { scene.remove(g); groups.delete(pl); }
+      }
+    },
+  };
+}
+

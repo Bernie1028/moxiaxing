@@ -1,0 +1,184 @@
+'use strict';
+// ===== 介面（畫在 3D 畫面上方的 2D 透明畫布）：卷軸面板、文字、血條、魔王名號、標題 =====
+const INK = '#2a2622';
+const OUTLINE = '#141218';
+// 標題用行書（macOS：行楷-繁；Windows：華文行楷），沒有時退回楷體
+const TITLE_FONT = '"Xingkai TC","Xingkai SC","STXingkai","華文行楷","HanziPen TC","Libian TC","Kaiti TC","STKaiti","KaiTi",serif';
+const FONT = '"Kaiti TC","STKaiti","BiauKai","DFKai-SB","KaiTi","Songti TC","PMingLiU",serif';
+
+const U = () => screen.height / VH;
+const PAPER = 'rgba(244,236,218,0.9)';
+const VERMILION = '#b8432f';
+const MOONLIT = '#f1e8d2';
+const DIM = '#b9b0a0';
+const EMBER = '#ffcf7a';
+
+function text(str, x, y, size, color = MOONLIT, align = 'left', weight = 700, halo = 'rgba(8,10,18,0.85)', font = FONT) {
+  const u = U();
+  sctx.font = `${weight} ${size * u}px ${font}`;
+  sctx.textAlign = align;
+  sctx.textBaseline = 'middle';
+  if (halo) {
+    sctx.lineJoin = 'round';
+    sctx.lineWidth = size * u * 0.22;
+    sctx.strokeStyle = halo;
+    sctx.strokeText(str, x * u, y * u);
+  }
+  sctx.fillStyle = color;
+  sctx.fillText(str, x * u, y * u);
+}
+
+function panel(x, y, w, h) {
+  const u = U();
+  sctx.fillStyle = PAPER;
+  sctx.fillRect(x * u, y * u, w * u, h * u);
+  sctx.fillStyle = INK;
+  sctx.fillRect((x - 2) * u, y * u, 2 * u, h * u);
+  sctx.fillRect((x + w) * u, y * u, 2 * u, h * u);
+  sctx.fillStyle = 'rgba(42,38,34,0.35)';
+  sctx.fillRect(x * u, (y + h - 1) * u, w * u, u);
+}
+
+function seal(ch, x, y, s) {
+  const u = U();
+  sctx.fillStyle = VERMILION;
+  sctx.fillRect((x - s / 2) * u, (y - s / 2) * u, s * u, s * u);
+  sctx.strokeStyle = 'rgba(250,240,225,0.8)';
+  sctx.lineWidth = Math.max(1, u * 0.6);
+  sctx.strokeRect((x - s / 2 + 1.5) * u, (y - s / 2 + 1.5) * u, (s - 3) * u, (s - 3) * u);
+  text(ch, x, y + 0.5, s * 0.62, '#f8efe0', 'center', 700, null);
+}
+
+function coinIcon(x, y, r) {
+  const u = U();
+  sctx.fillStyle = INK;
+  sctx.beginPath();
+  sctx.arc(x * u, y * u, (r + 1) * u, 0, Math.PI * 2);
+  sctx.fill();
+  sctx.fillStyle = '#d9a84a';
+  sctx.beginPath();
+  sctx.arc(x * u, y * u, r * u, 0, Math.PI * 2);
+  sctx.fill();
+  sctx.fillStyle = INK;
+  sctx.fillRect((x - 1.5) * u, (y - 1.5) * u, 3 * u, 3 * u);
+}
+
+function hatIcon(x, y) {
+  const u = U();
+  const tri = (w, top, bottom, color) => {
+    sctx.fillStyle = color;
+    sctx.beginPath();
+    sctx.moveTo((x - w) * u, (y + bottom) * u);
+    sctx.lineTo(x * u, (y + top) * u);
+    sctx.lineTo((x + w) * u, (y + bottom) * u);
+    sctx.closePath();
+    sctx.fill();
+  };
+  tri(8, -5, 3, INK);
+  tri(6, -3.5, 2, '#c9b27a');
+}
+
+function drawHUD() {
+  for (const p of G.popups) {
+    const s = Render3D.project(p.x, p.y); // 世界座標經 3D 鏡頭投影到畫面
+    sctx.globalAlpha = clamp(p.life / 20, 0, 1);
+    text(p.text, s.x, s.y, 7, p.text === '1UP' ? '#9ff0a0' : EMBER, 'center');
+    sctx.globalAlpha = 1;
+  }
+  if (G.state === 'title') { drawTitle(); return; }
+  drawBossBar();
+  drawBossTitle();
+  panel(10, 7, 114, 18);
+  coinIcon(21, 16, 5);
+  text(`× ${G.emberCount}`, 30, 16.5, 9, INK, 'left', 700, null);
+  text(String(G.score).padStart(6, '0'), 118, 16.5, 9, VERMILION, 'right', 700, null);
+  panel(VW / 2 - 32, 7, 64, 18);
+  text(`時辰 ${Math.ceil(G.time)}`, VW / 2, 16.5, 9, G.time < 60 ? VERMILION : INK, 'center', 700, null);
+  panel(VW - 72, 7, 62, 18);
+  hatIcon(VW - 58, 16.5);
+  text(`× ${Math.max(0, G.lives)}`, VW - 46, 16.5, 9, INK, 'left', 700, null);
+  if (G.toast) {
+    sctx.globalAlpha = clamp(G.toast.life / 30, 0, 1);
+    text(G.toast.text, VW / 2, 62, 16, MOONLIT, 'center', 700);
+    sctx.globalAlpha = 1;
+  }
+  drawOverlay();
+}
+
+function wash(alpha) {
+  sctx.fillStyle = `rgba(8,10,18,${alpha})`;
+  sctx.fillRect(0, 0, screen.width, screen.height);
+}
+
+function drawOverlay() {
+  const blink = Math.floor(G.frame / 30) % 2 === 0;
+  if (G.state === 'paused') {
+    wash(0.6);
+    text('暫　停', VW / 2, VH / 2 - 8, 26, MOONLIT, 'center');
+    text('按 P／Esc 繼續', VW / 2, VH / 2 + 18, 9, DIM, 'center', 500);
+  } else if (G.state === 'gameover') {
+    wash(Math.min(0.75, G.stateTimer / 60));
+    text('勝敗乃兵家常事', VW / 2, VH / 2 - 18, 24, MOONLIT, 'center');
+    text('大俠請重新來過', VW / 2, VH / 2 + 8, 11, EMBER, 'center', 700);
+    text(`分數 ${G.score}　銅錢 ${G.emberCount}`, VW / 2, VH / 2 + 28, 9, DIM, 'center', 500);
+    if (G.stateTimer > 60 && blink) text('按 Enter 回到標題', VW / 2, VH / 2 + 46, 9, DIM, 'center', 500);
+  } else if (G.state === 'clear' && G.stateTimer > 50) {
+    wash(Math.min(0.55, (G.stateTimer - 50) / 80));
+    text('第一章　楓林晚照', VW / 2, VH / 2 - 40, 12, DIM, 'center', 600);
+    text('劍 塚 得 劍', VW / 2, VH / 2 - 18, 26, MOONLIT, 'center');
+    seal('過', VW / 2 + 82, VH / 2 - 18, 18);
+    text(`銅錢 ${G.emberCount} / ${G.totalEmbers}`, VW / 2, VH / 2 + 10, 10, MOONLIT, 'center', 500);
+    text(`分數 ${G.score}`, VW / 2, VH / 2 + 26, 10, EMBER, 'center', 700);
+    if (G.stateTimer > 150 && G.time <= 0 && blink) text('按 Enter 回到標題', VW / 2, VH / 2 + 48, 9, DIM, 'center', 500);
+  }
+}
+
+function drawTitle() {
+  const g = sctx.createLinearGradient(0, 0, 0, screen.height);
+  g.addColorStop(0, 'rgba(30,20,16,0.3)');
+  g.addColorStop(0.5, 'rgba(30,20,16,0)');
+  g.addColorStop(1, 'rgba(30,20,16,0.45)');
+  sctx.fillStyle = g;
+  sctx.fillRect(0, 0, screen.width, screen.height);
+  text('墨俠行', VW / 2, 78, 54, MOONLIT, 'center', 700, 'rgba(8,10,18,0.85)', TITLE_FONT);
+  seal('俠', VW / 2 + 98, 90, 20);
+  text('— 第一章　楓林晚照 —', VW / 2, 116, 11, DIM, 'center', 600);
+  if (Math.floor(G.frame / 30) % 2 === 0) text('按 Enter／空白鍵 啟程', VW / 2, 176, 13, EMBER, 'center', 700);
+  text('← →／A D 移動　空白／Z／↑ 輕功（長按跳更高）　X／J 拔刀斬　Shift 疾行', VW / 2, 230, 7.5, MOONLIT, 'center', 600);
+  text('斬殺或踏頂擊退妖邪　頂朱紅方塊得銅錢　P 暫停　M 音樂　Q 畫質', VW / 2, 244, 7.5, MOONLIT, 'center', 600);
+}
+
+// ---------- HUD：血條、登場名號 ----------
+function drawBossBar() {
+  const b = G.boss;
+  if (!b || !G.bossStarted || b.state === 'dead' || b.state === 'dormant') return;
+  const u = U();
+  const x = 140;
+  const y = 250;
+  const w = 200;
+  text('凶獸・饕餮', x, y - 9, 12, MOONLIT, 'left', 700, 'rgba(8,10,18,0.85)', TITLE_FONT);
+  sctx.fillStyle = OUTLINE;
+  sctx.fillRect((x - 2) * u, (y - 2) * u, (w + 4) * u, 9 * u);
+  sctx.fillStyle = '#2a2026';
+  sctx.fillRect(x * u, y * u, w * u, 5 * u);
+  sctx.fillStyle = '#f1e8d2';
+  sctx.fillRect(x * u, y * u, (w * b.hpTrail / BOSS.hp) * u, 5 * u);
+  const enraged = bossEnraged(b) && b.state !== 'dying';
+  const pulse = enraged ? 0.75 + 0.25 * Math.sin(G.frame * 0.25) : 1;
+  sctx.fillStyle = enraged ? `rgba(230,60,40,${pulse.toFixed(2)})` : '#b8432f';
+  sctx.fillRect(x * u, y * u, (w * b.hp / BOSS.hp) * u, 5 * u);
+  sctx.fillStyle = 'rgba(255,255,255,0.25)';
+  sctx.fillRect(x * u, y * u, (w * b.hp / BOSS.hp) * u, u);
+}
+
+function drawBossTitle() {
+  if (G.bossTitle <= 0) return;
+  const elapsed = 230 - G.bossTitle;
+  if (elapsed < 60) return;
+  const a = clamp(Math.min((elapsed - 60) / 25, G.bossTitle / 40), 0, 1);
+  sctx.globalAlpha = a;
+  text('饕　餮', VW / 2, 98, 52, MOONLIT, 'center', 700, 'rgba(8,10,18,0.9)', TITLE_FONT);
+  seal('凶', VW / 2 + 74, 112, 18);
+  text('山海經・羊身人面　其目在腋下　虎齒人爪', VW / 2, 132, 8.5, DIM, 'center', 600);
+  sctx.globalAlpha = 1;
+}

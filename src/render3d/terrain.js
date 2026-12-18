@@ -1,0 +1,202 @@
+// ===== 地形：連續地面擠出成圓角土坡（草頂＋土壁＋草簾）；方塊、木棧板、竹樁 =====
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { earthTexture, detailTexture, blockTextures, grassFringeTexture } from './textures.js';
+
+const FRONT_Z = 0.55;  // 土坡正面位置（角色站在頂面 z = 0 一帶）
+const DEPTH = 2.0;
+const BEVEL = 0.12;
+const BOTTOM = -3;
+const GRASS = new THREE.Color('#86b043');
+const GRASS_DRY = new THREE.Color('#b8b450');
+const EARTH = new THREE.Color('#8a5c3a');
+
+// 每一欄的地面頂端列（沒有地面為 -1）
+function columnTops() {
+  const tops = [];
+  for (let tx = 0; tx < LW; tx++) {
+    let top = -1;
+    for (let ty = 0; ty < LH; ty++) if (level.grid[ty][tx] === '#') { top = ty; break; }
+    tops.push(top);
+  }
+  return tops;
+}
+
+function runs(tops) {
+  const out = [];
+  let start = -1;
+  for (let x = 0; x <= LW; x++) {
+    const has = x < LW && tops[x] >= 0;
+    if (has && start < 0) start = x;
+    if (!has && start >= 0) { out.push([start, x - 1]); start = -1; }
+  }
+  return out;
+}
+
+// 階梯狀外框 → 圓角形狀
+function runShape(tops, x0, x1) {
+  const H = (x) => LH - tops[x];
+  const pts = [[x0, BOTTOM], [x0, H(x0)]];
+  for (let x = x0; x <= x1; x++) {
+    pts.push([x + 1, H(x)]);
+    if (x < x1 && H(x + 1) !== H(x)) pts.push([x + 1, H(x + 1)]);
+  }
+  pts.push([x1 + 1, BOTTOM]);
+  const shape = new THREE.Shape();
+  const n = pts.length;
+  pts.forEach((p, i) => {
+    const prev = pts[(i - 1 + n) % n];
+    const next = pts[(i + 1) % n];
+    const r = p[1] <= BOTTOM ? 0 : 0.16;
+    const lenIn = Math.hypot(p[0] - prev[0], p[1] - prev[1]);
+    const lenOut = Math.hypot(next[0] - p[0], next[1] - p[1]);
+    const rr = Math.min(r, lenIn / 2, lenOut / 2);
+    const a = [p[0] + ((prev[0] - p[0]) / lenIn) * rr, p[1] + ((prev[1] - p[1]) / lenIn) * rr];
+    const b = [p[0] + ((next[0] - p[0]) / lenOut) * rr, p[1] + ((next[1] - p[1]) / lenOut) * rr];
+    if (i === 0) shape.moveTo(a[0], a[1]); else shape.lineTo(a[0], a[1]);
+    shape.quadraticCurveTo(p[0], p[1], b[0], b[1]);
+  });
+  shape.closePath();
+  return shape;
+}
+
+// 側面（含頂面）以頂點色區分：朝上＝草地、其餘＝土壁
+function colorizeSides(geo) {
+  const nrm = geo.attributes.normal;
+  const pos = geo.attributes.position;
+  const colors = new Float32Array(pos.count * 3);
+  const c = new THREE.Color();
+  for (let i = 0; i < pos.count; i++) {
+    const up = nrm.getY(i);
+    const t = THREE.MathUtils.smoothstep(up, 0.35, 0.8);
+    const dry = hash2(Math.floor(pos.getX(i) * 2), 3) * 0.35;
+    c.copy(EARTH).lerp(GRASS.clone().lerp(GRASS_DRY, dry), t);
+    colors.set([c.r, c.g, c.b], i * 3);
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+}
+
+function buildGround(group, tops) {
+  const earth = earthTexture();
+  earth.repeat.set(0.25, 0.25);
+  const detail = detailTexture();
+  detail.repeat.set(0.5, 0.5);
+  const capMat = new THREE.MeshLambertMaterial({ map: earth });
+  const sideMat = new THREE.MeshLambertMaterial({ map: detail, vertexColors: true });
+  for (const [x0, x1] of runs(tops)) {
+    const geo = new THREE.ExtrudeGeometry(runShape(tops, x0, x1), {
+      depth: DEPTH, bevelEnabled: true, bevelThickness: BEVEL, bevelSize: 0.1, bevelOffset: -0.1, bevelSegments: 3, curveSegments: 3,
+    });
+    colorizeSides(geo);
+    const mesh = new THREE.Mesh(geo, [capMat, sideMat]);
+    mesh.position.z = FRONT_Z - DEPTH - BEVEL;
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    group.add(mesh);
+  }
+}
+
+// 崖邊草簾：每一欄頂端前緣垂下一片草
+function buildFringe(group, tops) {
+  const cols = [];
+  tops.forEach((top, x) => { if (top >= 0) cols.push(x); });
+  const mat = new THREE.MeshLambertMaterial({ map: grassFringeTexture(), alphaTest: 0.45, side: THREE.DoubleSide });
+  const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.08, 0.5), mat, cols.length);
+  const m4 = new THREE.Matrix4();
+  cols.forEach((x, i) => {
+    m4.makeTranslation(x + 0.5, LH - tops[x] - 0.2, FRONT_Z + BEVEL + 0.02);
+    mesh.setMatrixAt(i, m4);
+  });
+  mesh.receiveShadow = true;
+  group.add(mesh);
+}
+
+function collectBlocks() {
+  const out = { B: [], rune: [], plank: [], spike: [] };
+  for (let ty = 0; ty < LH; ty++) {
+    for (let tx = 0; tx < LW; tx++) {
+      const c = level.grid[ty][tx];
+      if (c === 'B') out.B.push({ tx, ty });
+      else if (c === '?' || c === 'U') out.rune.push({ tx, ty });
+      else if (c === '=') out.plank.push({ tx, ty });
+      else if (c === '^') out.spike.push({ tx, ty });
+    }
+  }
+  return out;
+}
+
+function instanced(geo, mat, count) {
+  const mesh = new THREE.InstancedMesh(geo, mat, Math.max(1, count));
+  mesh.count = count;
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+const m4 = new THREE.Matrix4();
+const HIDDEN = new THREE.Matrix4().makeScale(0, 0, 0);
+
+export function createTerrain(scene) {
+  const group = new THREE.Group();
+  scene.add(group);
+  const tops = columnTops();
+  buildGround(group, tops);
+  buildFringe(group, tops);
+
+  const tiles = collectBlocks();
+  const t = blockTextures();
+  const cube = new RoundedBoxGeometry(0.98, 0.98, 0.98, 3, 0.1);
+  const brick = instanced(cube, new THREE.MeshLambertMaterial({ map: t.stone }), tiles.B.length);
+  const runeMat = new THREE.MeshLambertMaterial({ map: t.rune, emissive: new THREE.Color('#ffb040'), emissiveMap: t.runeGlow, emissiveIntensity: 0.8 });
+  const rune = instanced(cube, runeMat, tiles.rune.length);
+  const used = instanced(cube, new THREE.MeshLambertMaterial({ map: t.used }), tiles.rune.length);
+  const plank = instanced(new RoundedBoxGeometry(1, 0.28, 1.3, 2, 0.06), new THREE.MeshLambertMaterial({ map: t.plank }), tiles.plank.length);
+  tiles.plank.forEach((p, i) => {
+    m4.makeTranslation(p.tx + 0.5, LH - p.ty - 0.14, -0.2);
+    plank.setMatrixAt(i, m4);
+  });
+  // 竹樁：削尖的竹子，前後兩排
+  const stakeGeo = new THREE.ConeGeometry(0.08, 0.8, 6);
+  const stakes = instanced(stakeGeo, new THREE.MeshLambertMaterial({ color: '#c2b85e', emissive: '#2a2a10' }), tiles.spike.length * 6);
+  tiles.spike.forEach((p, i) => {
+    for (let k = 0; k < 6; k++) {
+      const h = 0.75 + hash2(p.tx, k) * 0.2;
+      m4.compose(
+        new THREE.Vector3(p.tx + 0.2 + (k % 3) * 0.3, LH - p.ty - 1 + h * 0.4, k < 3 ? 0.15 : -0.35),
+        new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, (hash2(k, p.tx) - 0.5) * 0.3)),
+        new THREE.Vector3(1, h, 1),
+      );
+      stakes.setMatrixAt(i * 6 + k, m4);
+    }
+  });
+  group.add(brick, rune, used, plank, stakes);
+
+  function bumpY(tx, ty) {
+    const v = G.bumps.get(tx + ',' + ty);
+    return v ? Math.sin((v / 10) * Math.PI) * 0.3 : 0;
+  }
+
+  function update(time) {
+    tiles.rune.forEach((p, i) => {
+      const c = level.grid[p.ty][p.tx];
+      m4.makeTranslation(p.tx + 0.5, LH - p.ty - 0.5 + bumpY(p.tx, p.ty), 0);
+      rune.setMatrixAt(i, c === '?' ? m4 : HIDDEN);
+      used.setMatrixAt(i, c === 'U' ? m4 : HIDDEN);
+    });
+    tiles.B.forEach((p, i) => {
+      m4.makeTranslation(p.tx + 0.5, LH - p.ty - 0.5 + bumpY(p.tx, p.ty), 0);
+      brick.setMatrixAt(i, m4);
+    });
+    rune.instanceMatrix.needsUpdate = true;
+    used.instanceMatrix.needsUpdate = true;
+    brick.instanceMatrix.needsUpdate = true;
+    runeMat.emissiveIntensity = 0.6 + Math.sin(time * 0.08) * 0.3;
+  }
+
+  function dispose() {
+    scene.remove(group);
+    group.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
+  }
+
+  return { update, dispose, tops, FRONT_Z };
+}

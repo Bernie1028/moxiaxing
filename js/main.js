@@ -1,0 +1,206 @@
+'use strict';
+// ===== 主流程：狀態機、主迴圈；畫面由 Render3D（three.js 真 3D）繪製，介面由 hud.js 疊在上方 =====
+const gl = document.getElementById('gl');
+const screen = document.getElementById('screen'); // 介面用的透明 2D 畫布
+const sctx = screen.getContext('2d');
+const MAX_HUD_W = 1920;
+let highQuality = true;
+
+// ---------- 視窗尺寸：兩張畫布同尺寸、16:9 置中 ----------
+function resize() {
+  const dpr = window.devicePixelRatio || 1;
+  let w = window.innerWidth;
+  let h = (w * 9) / 16;
+  if (h > window.innerHeight) { h = window.innerHeight; w = (h * 16) / 9; }
+  for (const c of [gl, screen]) {
+    c.style.width = `${Math.round(w)}px`;
+    c.style.height = `${Math.round(h)}px`;
+  }
+  const scale = Math.min(dpr, MAX_HUD_W / w);
+  screen.width = Math.round(w * scale);
+  screen.height = Math.round(h * scale);
+  Render3D.resize(Math.round(w), Math.round(h), dpr);
+}
+window.addEventListener('resize', resize);
+
+// ---------- 遊戲流程 ----------
+function setState(s) {
+  G.state = s;
+  G.stateTimer = 0;
+}
+
+function spawnActors() {
+  const pos = G.bossCheckpoint ? level.bossRespawn : G.checkpointReached ? level.checkpoint : level.start;
+  G.player = makePlayer(pos.tx * TILE + 3, (pos.ty + 1) * TILE - PLAYER_H);
+  G.player.inv = G.checkpointReached ? 60 : 0;
+  resetBoss();
+  G.enemies = level.spawns.map(makeEnemy);
+  G.platforms = level.platforms.map(makePlatform);
+  G.bumps.clear();
+  G.time = LEVEL_TIME;
+  G.camX = clamp(G.player.x - VW * 0.4, 0, LW * TILE - VW);
+  G.camY = LH * TILE - VH;
+  G.prevCamX = G.camX;
+  G.hitstop = 0;
+  G.look = 0;
+}
+
+function resetGame() {
+  level = buildLevel();
+  G.score = 0;
+  G.lives = 3;
+  G.emberCount = 0;
+  G.checkpointReached = false;
+  G.goalLit = false;
+  G.bossDefeated = false;
+  G.bossCheckpoint = false;
+  G.embers = level.embers.map(makeEmber);
+  G.totalEmbers = G.embers.length + level.grid.flat().filter((c) => c === '?').length;
+  G.particles = [];
+  G.popups = [];
+  G.toast = null;
+  spawnActors();
+}
+
+function updateCamera() {
+  const p = G.player;
+  G.look = lerp(G.look, p.facing * 28 + p.vx * 6, 0.04);
+  // 魔王戰鎖定鏡頭於場地
+  const target = G.arenaLock ? LW * TILE - VW : p.x + p.w / 2 - VW * 0.45 + G.look;
+  G.camX = clamp(lerp(G.camX, target, 0.1), 0, LW * TILE - VW);
+}
+
+function updatePlay() {
+  if (pausePressed()) { SFX.pause(); setState('paused'); return; }
+  // 命中停頓：整個世界凍結數幀，打擊才有「咬住」的手感
+  if (G.hitstop > 0) { G.hitstop--; return; }
+  // 魔王登場演出期間鎖住操作
+  const c = bossIntroLock() ? EMPTY_CTRL : readControls();
+  updatePlatforms();
+  updatePlayer(G.player, c);
+  updateEnemies();
+  updateBoss();
+  updateBossShots();
+  checkInteractions();
+  updateBumps();
+  if (G.state !== 'play') return;
+  updateCamera();
+  G.time -= STEP;
+  if (G.time <= 0) { G.time = 0; killPlayer(false); }
+}
+
+function updateDying() {
+  const p = G.player;
+  if (!p.fell && G.stateTimer > 20) {
+    p.vy = Math.min(p.vy + 0.3, 7);
+    p.y += p.vy;
+  }
+  if (G.stateTimer < 130) return;
+  if (G.lives <= 0) setState('gameover');
+  else { spawnActors(); setState('play'); }
+}
+
+function updateClear() {
+  const g = level.goal;
+  if (G.stateTimer > 60 && G.time > 0) {
+    const dec = Math.min(G.time, 2);
+    G.time -= dec;
+    G.score += Math.round(dec * 25);
+    if (G.stateTimer % 4 === 0) SFX.tick();
+  }
+  if (G.stateTimer % 40 === 0 && G.stateTimer < 400) {
+    sparkle(g.tx * TILE + 8 + (Math.random() - 0.5) * 120, 60 + Math.random() * 80, 24,
+      ['#ffd27a', '#ff9a6a', '#fff4d8'][Math.floor(Math.random() * 3)], '255,220,160');
+  }
+  updateCamera();
+  if (G.stateTimer > 150 && G.time <= 0 && startPressed()) { resetGame(); setState('title'); }
+}
+
+function updateTitle() {
+  G.camX = 40 + (Math.sin(G.frame * 0.003) * 0.5 + 0.5) * 520;
+  if (startPressed()) {
+    resetGame();
+    setState('play');
+    G.toast = { text: '第一章　楓林晚照', life: 150 };
+  }
+}
+
+function rememberPrevious() {
+  G.prevCamX = G.camX;
+  const p = G.player;
+  p.prevX = p.x;
+  p.prevY = p.y;
+  for (const pl of G.platforms) pl.prevX = pl.x;
+}
+
+function update() {
+  rememberPrevious();
+  pollGamepad();
+  G.frame++;
+  if (wasPressed(KEYS.music)) {
+    G.musicOn = !G.musicOn;
+    G.toast = { text: G.musicOn ? '音樂：開' : '音樂：關', life: 80 };
+  }
+  switch (G.state) {
+    case 'title': updateTitle(); break;
+    case 'play': updatePlay(); break;
+    case 'paused': if (pausePressed()) setState('play'); break;
+    case 'dying': updateDying(); break;
+    case 'clear': updateClear(); break;
+    case 'gameover': if (G.stateTimer > 60 && startPressed()) { resetGame(); setState('title'); } break;
+    default: break;
+  }
+  if (G.state !== 'paused') {
+    G.stateTimer++;
+    updateParticles();
+    if (G.toast && --G.toast.life <= 0) G.toast = null;
+    if (G.bossTitle > 0) G.bossTitle--;
+    G.shake = Math.max(0, G.shake - 0.5);
+  }
+  Input.pressed = Object.create(null);
+}
+
+function toggleQuality() {
+  highQuality = !highQuality;
+  Render3D.setQuality(highQuality);
+  G.toast = { text: highQuality ? '畫質：高（景深＋高解析陰影）' : '畫質：流暢', life: 90 };
+}
+
+// ---------- 繪製：3D 場景 → 介面 ----------
+function render(alpha) {
+  Render3D.render(alpha);
+  sctx.setTransform(1, 0, 0, 1, 0, 0);
+  sctx.clearRect(0, 0, screen.width, screen.height);
+  drawHUD();
+}
+
+// ---------- 主迴圈（固定步長 60Hz，畫面插值） ----------
+let acc = 0;
+let last = performance.now();
+function frame(now) {
+  acc += Math.min(0.1, (now - last) / 1000);
+  last = now;
+  while (acc >= STEP) {
+    if (wasPressed(['KeyQ'])) toggleQuality();
+    update();
+    acc -= STEP;
+  }
+  render(acc / STEP);
+  requestAnimationFrame(frame);
+}
+
+function boot() {
+  try {
+    Render3D.init(gl);
+  } catch (err) {
+    console.error('3D 初始化失敗：', err);
+    document.body.insertAdjacentHTML('beforeend',
+      '<p style="color:#f1e8d2;font:16px serif;position:absolute;top:40%;width:100%;text-align:center">此瀏覽器無法啟用 WebGL，請改用新版 Chrome／Edge／Safari／Firefox。</p>');
+    return;
+  }
+  resize();
+  resetGame();
+  requestAnimationFrame(frame);
+}
+
+boot();

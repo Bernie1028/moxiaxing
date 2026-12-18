@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>墨俠行 — 第一章 楓林晚照</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #07080d; overflow: hidden; }
+    canvas { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: block; }
+    #screen { pointer-events: none; }
+  </style>
+</head>
+<body>
+  <!-- 3D 場景（three.js / WebGL） -->
+  <canvas id="gl"></canvas>
+  <!-- 介面（透明 2D 畫布，疊在上方） -->
+  <canvas id="screen"></canvas>
+  <!-- 一般 script（非 module），雙擊 file:// 即可執行，免伺服器 -->
+  <script src="js/core.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/level.js"></script>
+  <script src="js/entities.js"></script>
+  <script src="js/boss.js"></script>
+  <script src="js/hud.js"></script>
+  <!-- 3D 繪圖：由 src/render3d 以 esbuild 打包（npm run build） -->
+  <script src="dist/render3d.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>

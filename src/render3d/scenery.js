@@ -1,0 +1,242 @@
+// ===== 遠景與氛圍：黃昏天空、夕陽、積雲、空氣感遠山、暖色雲霧、地坪、光束、塵粒、飄落楓葉 =====
+import * as THREE from 'three';
+import { makeCanvas, smoothTexture, radialGlowTexture } from './util.js';
+import { floorTexture, cloudTexture, leafTexture } from './textures.js';
+
+const FLOOR_Y = 0.4;
+export const SUN_DIR = new THREE.Vector3(0.55, 0.32, -0.77).normalize(); // 夕陽在右後方
+
+function skyTexture() {
+  const { c, ctx } = makeCanvas(16, 512);
+  const g = ctx.createLinearGradient(0, 0, 0, 512);
+  g.addColorStop(0, '#3e6cb4');
+  g.addColorStop(0.38, '#7fa4d6');
+  g.addColorStop(0.62, '#e8b8a0');
+  g.addColorStop(0.8, '#f6c88a');
+  g.addColorStop(1, '#ffe0a8');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 16, 512);
+  return smoothTexture(c);
+}
+
+function peakY(x, seed, spacing, hMin, hMax, base) {
+  const i0 = Math.floor(x / spacing);
+  let best = base;
+  for (let i = i0 - 2; i <= i0 + 2; i++) {
+    const cx = i * spacing + hash2(i, seed) * spacing * 0.6;
+    const h = hMin + hash2(i, seed + 1) * (hMax - hMin);
+    const w = spacing * (0.35 + hash2(i, seed + 2) * 0.3);
+    const d = (x - cx) / w;
+    best = Math.min(best, base - h * Math.exp(-d * d * 1.2));
+  }
+  return best + Math.sin(x * 0.05 + seed) * 2;
+}
+
+// 空氣遠近法：越遠越淡、越偏藍紫；山頂受夕陽照亮
+function mountainTexture(o) {
+  const { c, ctx } = makeCanvas(2048, 256);
+  const g = ctx.createLinearGradient(0, o.base - o.hMax, 0, 256);
+  g.addColorStop(0, o.top);
+  g.addColorStop(1, o.bottom);
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.moveTo(0, 256);
+  for (let x = 0; x <= 2048; x += 2) ctx.lineTo(x, peakY(x, o.seed, o.spacing, o.hMin, o.hMax, o.base));
+  ctx.lineTo(2048, 256);
+  ctx.fill();
+  ctx.strokeStyle = o.rim;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  for (let x = 0; x <= 2048; x += 2) ctx.lineTo(x + 2, peakY(x, o.seed, o.spacing, o.hMin, o.hMax, o.base) + 1.5);
+  ctx.stroke();
+  if (o.trees) {
+    for (let i = 0; i < 500; i++) {
+      const x = hash2(i, o.seed + 9) * 2048;
+      const y = peakY(x, o.seed, o.spacing, o.hMin, o.hMax, o.base) + 6 + hash2(o.seed, i) * 40;
+      ctx.fillStyle = o.trees[i % o.trees.length];
+      ctx.globalAlpha = 0.5;
+      ctx.beginPath();
+      ctx.arc(x, y, 3 + hash2(i, 3) * 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+  if (o.pagodas) {
+    for (const px of o.pagodas) {
+      const py = peakY(px, o.seed, o.spacing, o.hMin, o.hMax, o.base) + 4;
+      ctx.fillStyle = o.pagodaColor;
+      for (let k = 0; k < 5; k++) {
+        const w = 14 - k * 2.4;
+        ctx.fillRect(px - w / 2, py - k * 8 - 6, w, 6);
+        ctx.fillRect(px - w / 2 - 4, py - k * 8 - 7, w + 8, 1.5);
+      }
+    }
+  }
+  return smoothTexture(c);
+}
+
+function mistTexture(rgb, alpha) {
+  const { c, ctx } = makeCanvas(4, 128);
+  const g = ctx.createLinearGradient(0, 0, 0, 128);
+  g.addColorStop(0, `rgba(${rgb},0)`);
+  g.addColorStop(0.55, `rgba(${rgb},${alpha})`);
+  g.addColorStop(1, `rgba(${rgb},${alpha})`);
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 4, 128);
+  return smoothTexture(c);
+}
+
+function backdrop(tex, w, h, x, y, z, extra = {}) {
+  const m = new THREE.Mesh(
+    new THREE.PlaneGeometry(w, h),
+    new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, fog: false, ...extra }),
+  );
+  m.position.set(x, y, z);
+  return m;
+}
+
+// 光束：從夕陽方向斜射下來的半透明光片
+function godRayTexture() {
+  const { c, ctx } = makeCanvas(64, 256);
+  const g = ctx.createLinearGradient(0, 0, 0, 256);
+  g.addColorStop(0, 'rgba(255,230,180,0.9)');
+  g.addColorStop(1, 'rgba(255,200,140,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 64, 256);
+  const h = ctx.createLinearGradient(0, 0, 64, 0);
+  h.addColorStop(0, 'rgba(0,0,0,1)');
+  h.addColorStop(0.5, 'rgba(0,0,0,0)');
+  h.addColorStop(1, 'rgba(0,0,0,1)');
+  ctx.globalCompositeOperation = 'destination-out';
+  ctx.fillStyle = h;
+  ctx.fillRect(0, 0, 64, 256);
+  return smoothTexture(c);
+}
+
+function makeGodRays(group) {
+  const tex = godRayTexture();
+  const rays = [];
+  for (let i = 0; i < 9; i++) {
+    const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, side: THREE.DoubleSide, opacity: 0.1 });
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(2.5 + hash2(i, 81) * 4, 34), mat);
+    m.userData = { offset: -40 + i * 11 + hash2(81, i) * 6, z: -6 - hash2(i, 82) * 22, phase: hash2(i, 83) * 6 };
+    m.rotation.z = 0.55;
+    group.add(m);
+    rays.push(m);
+  }
+  return (t, camX) => {
+    rays.forEach((m) => {
+      const u = m.userData;
+      m.position.set(camX + u.offset, 12, u.z);
+      m.material.opacity = 0.07 + 0.05 * Math.sin(t * 0.01 + u.phase);
+    });
+  };
+}
+
+// 飄浮塵粒（光中閃爍）與飄落楓葉：以鏡頭為中心循環分布
+function makeDrift(group) {
+  const dustN = 120;
+  const dustPos = new Float32Array(dustN * 3);
+  const dustGeo = new THREE.BufferGeometry();
+  dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
+  const dust = new THREE.Points(dustGeo, new THREE.PointsMaterial({
+    color: '#fff0c8', size: 0.12, map: radialGlowTexture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.8,
+  }));
+  dust.frustumCulled = false;
+  group.add(dust);
+
+  const leafN = 70;
+  const leafGeo = new THREE.PlaneGeometry(0.28, 0.28);
+  const leafMat = new THREE.MeshLambertMaterial({ map: leafTexture(), alphaTest: 0.4, side: THREE.DoubleSide });
+  const leaves = new THREE.InstancedMesh(leafGeo, leafMat, leafN);
+  const palette = ['#d8402a', '#e8783a', '#f0b04a', '#e8c850'];
+  const c = new THREE.Color();
+  for (let i = 0; i < leafN; i++) leaves.setColorAt(i, c.set(palette[i % palette.length]));
+  leaves.frustumCulled = false;
+  group.add(leaves);
+  const m4 = new THREE.Matrix4();
+  const q = new THREE.Quaternion();
+  const e = new THREE.Euler();
+  const v = new THREE.Vector3();
+  const one = new THREE.Vector3(1, 1, 1);
+  const span = 46;
+  const wrap = (val, left) => left + ((((val - left) % span) + span) % span);
+  return (t, camX) => {
+    const left = camX - span / 2;
+    for (let i = 0; i < dustN; i++) {
+      dustPos[i * 3] = wrap(hash2(i, 91) * span + Math.sin(t * 0.004 + i) * 2, left);
+      dustPos[i * 3 + 1] = 3 + hash2(91, i) * 11 + Math.sin(t * 0.009 + i * 1.3) * 0.6;
+      dustPos[i * 3 + 2] = -8 + hash2(i, 92) * 12;
+    }
+    dustGeo.attributes.position.needsUpdate = true;
+    for (let i = 0; i < leafN; i++) {
+      const fall = (t * (0.012 + hash2(i, 94) * 0.01) + hash2(94, i) * 20) % 20;
+      const x = wrap(hash2(i, 93) * span - fall * 1.4 + Math.sin(t * 0.02 + i) * 0.8, left);
+      v.set(x, 18 - fall, -6 + hash2(i, 95) * 12);
+      e.set(t * 0.03 + i, t * 0.05 + i * 2, Math.sin(t * 0.04 + i));
+      q.setFromEuler(e);
+      m4.compose(v, q, one);
+      leaves.setMatrixAt(i, m4);
+    }
+    leaves.instanceMatrix.needsUpdate = true;
+  };
+}
+
+export function createScenery(scene) {
+  scene.background = skyTexture();
+  const group = new THREE.Group();
+  scene.add(group);
+  const cx = LW / 2;
+
+  // 夕陽
+  const sun = new THREE.Group();
+  sun.add(new THREE.Mesh(new THREE.CircleGeometry(9, 48), new THREE.MeshBasicMaterial({ color: '#fff4d8', fog: false })));
+  const sunGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: radialGlowTexture(), color: '#ffc880', transparent: true, opacity: 0.85, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }));
+  sunGlow.scale.set(120, 120, 1);
+  sun.add(sunGlow);
+  group.add(sun);
+
+  // 積雲（緩慢漂移）
+  const clouds = [0, 1, 2, 3, 4].map((k) => {
+    const m = backdrop(cloudTexture(100 + k), 120, 45, 0, 40 + hash2(k, 1) * 25, -290 + k * 6);
+    m.userData.base = -120 + k * 110;
+    group.add(m);
+    return m;
+  });
+
+  const far = { seed: 11, spacing: 130, hMin: 70, hMax: 150, base: 230, top: '#6a74b0', bottom: 'rgba(214,170,170,0.9)', rim: 'rgba(255,214,170,0.35)', pagodas: [700, 1500], pagodaColor: '#7884b8' };
+  const mid = { seed: 23, spacing: 100, hMin: 50, hMax: 115, base: 238, top: '#4e5e8e', bottom: 'rgba(190,160,150,0.95)', rim: 'rgba(255,200,150,0.3)', trees: ['#8a6a8a', '#9a7a7a'] };
+  const hills = { seed: 37, spacing: 150, hMin: 25, hMax: 70, base: 244, top: '#3e6248', bottom: '#7a7a48', rim: 'rgba(255,190,110,0.3)', trees: ['#c8582a', '#e09040', '#d8b040', '#6a8a3a'] };
+  group.add(backdrop(mountainTexture(far), 820, 110, cx, 30, -230));
+  group.add(backdrop(mistTexture('255,226,200', 0.7), 820, 40, cx, 6, -205));
+  group.add(backdrop(mountainTexture(mid), 560, 70, cx, 16, -150));
+  group.add(backdrop(mistTexture('255,230,205', 0.6), 560, 26, cx, 2, -130));
+  group.add(backdrop(mountainTexture(hills), 440, 36, cx, 7, -95));
+  group.add(backdrop(mistTexture('250,236,210', 0.45), 440, 14, cx, 2, -82));
+
+  const floorTex = floorTexture();
+  floorTex.repeat.set(150, 60);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(600, 230), new THREE.MeshLambertMaterial({ map: floorTex }));
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.set(cx, FLOOR_Y, -116.5);
+  floor.receiveShadow = true;
+  group.add(floor);
+  const ravine = new THREE.Mesh(new THREE.PlaneGeometry(600, 60), new THREE.MeshLambertMaterial({ map: floorTex, color: '#6a5a40' }));
+  ravine.rotation.x = -Math.PI / 2;
+  ravine.position.set(cx, -1.2, -16);
+  ravine.receiveShadow = true;
+  group.add(ravine);
+
+  const updateRays = makeGodRays(group);
+  const updateDrift = makeDrift(group);
+
+  return {
+    update(t, camera) {
+      const camX = camera.position.x;
+      sun.position.set(camX * 0.94 + 70, 22, -300);
+      clouds.forEach((m, k) => { m.position.x = camX * 0.9 + m.userData.base + ((t * 0.01 * (1 + k * 0.2)) % 80); });
+      updateRays(t, camX);
+      updateDrift(t, camX);
+    },
+  };
+}
