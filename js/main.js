@@ -6,12 +6,23 @@ const sctx = screen.getContext('2d');
 const MAX_HUD_W = 1920;
 let highQuality = true;
 
-// ---------- 視窗尺寸：兩張畫布同尺寸、16:9 置中 ----------
+// ---------- 視窗尺寸：兩張畫布同尺寸、置中；寬螢幕時加寬可視範圍以填滿畫面 ----------
+// 讀取瀏海／動態島的安全邊距（CSS env 只能透過元素樣式取得）
+const safeProbe = document.createElement('div');
+safeProbe.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;'
+  + 'padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)';
+document.body.appendChild(safeProbe);
+
 function resize() {
   const dpr = window.devicePixelRatio || 1;
+  VW = Math.round(clamp((VH * window.innerWidth) / window.innerHeight, VW_MIN, VW_MAX));
   let w = window.innerWidth;
-  let h = (w * 9) / 16;
-  if (h > window.innerHeight) { h = window.innerHeight; w = (h * 16) / 9; }
+  let h = (w * VH) / VW;
+  if (h > window.innerHeight) { h = window.innerHeight; w = (h * VW) / VH; }
+  const css = getComputedStyle(safeProbe);
+  const toInternal = VW / w;
+  SAFE.l = (parseFloat(css.paddingLeft) || 0) * toInternal;
+  SAFE.r = (parseFloat(css.paddingRight) || 0) * toInternal;
   for (const c of [gl, screen]) {
     c.style.width = `${Math.round(w)}px`;
     c.style.height = `${Math.round(h)}px`;

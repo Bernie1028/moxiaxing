@@ -69,6 +69,9 @@ function render(alpha) {
 }
 
 function applySize() {
+  // 可視寬度隨螢幕比例改變（VW），鏡頭比例跟著更新；高度固定，所以只會左右看得更多
+  cam.camera.aspect = size.w / size.h;
+  cam.camera.updateProjectionMatrix();
   renderer.setPixelRatio(quality.pixelRatio);
   renderer.setSize(size.w, size.h, false);
   post.setSize(size.w, size.h);

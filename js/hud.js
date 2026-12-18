@@ -88,15 +88,17 @@ function drawHUD() {
   if (G.state === 'title') { drawTitle(); return; }
   drawBossBar();
   drawBossTitle();
-  panel(10, 7, 114, 18);
-  coinIcon(21, 16, 5);
-  text(`× ${G.emberCount}`, 30, 16.5, 9, INK, 'left', 700, null);
-  text(String(G.score).padStart(6, '0'), 118, 16.5, 9, VERMILION, 'right', 700, null);
+  const L = SAFE.l; // 避開瀏海／動態島
+  const R = VW - SAFE.r;
+  panel(L + 10, 7, 114, 18);
+  coinIcon(L + 21, 16, 5);
+  text(`× ${G.emberCount}`, L + 30, 16.5, 9, INK, 'left', 700, null);
+  text(String(G.score).padStart(6, '0'), L + 118, 16.5, 9, VERMILION, 'right', 700, null);
   panel(VW / 2 - 32, 7, 64, 18);
   text(`時辰 ${Math.ceil(G.time)}`, VW / 2, 16.5, 9, G.time < 60 ? VERMILION : INK, 'center', 700, null);
-  panel(VW - 72, 7, 62, 18);
-  hatIcon(VW - 58, 16.5);
-  text(`× ${Math.max(0, G.lives)}`, VW - 46, 16.5, 9, INK, 'left', 700, null);
+  panel(R - 72, 7, 62, 18);
+  hatIcon(R - 58, 16.5);
+  text(`× ${Math.max(0, G.lives)}`, R - 46, 16.5, 9, INK, 'left', 700, null);
   if (G.toast) {
     sctx.globalAlpha = clamp(G.toast.life / 30, 0, 1);
     text(G.toast.text, VW / 2, 62, 16, MOONLIT, 'center', 700);
@@ -161,9 +163,9 @@ function drawBossBar() {
   const b = G.boss;
   if (!b || !G.bossStarted || b.state === 'dead' || b.state === 'dormant') return;
   const u = U();
-  const x = 140;
-  const y = 250;
   const w = 200;
+  const x = (VW - w) / 2; // 依畫面寬度置中
+  const y = 250;
   text('凶獸・饕餮', x, y - 9, 12, MOONLIT, 'left', 700, 'rgba(8,10,18,0.85)', TITLE_FONT);
   sctx.fillStyle = OUTLINE;
   sctx.fillRect((x - 2) * u, (y - 2) * u, (w + 4) * u, 9 * u);
