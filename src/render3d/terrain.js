@@ -169,6 +169,9 @@ export function createTerrain(scene) {
       stakes.setMatrixAt(i * 6 + k, m4);
     }
   });
+  // 方塊每格都會改變顯示（符文→已用、彈跳），引擎算出的範圍會過時，
+  // 可能把畫面內的方塊當成看不見而略過，造成「看不到但會擋人」；這幾組一律繪製
+  [brick, rune, used].forEach((m) => { m.frustumCulled = false; });
   group.add(brick, rune, used, plank, stakes);
 
   function bumpY(tx, ty) {
