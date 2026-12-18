@@ -66,15 +66,18 @@ const G = {
 const Input = {
   down: Object.create(null),
   pressed: Object.create(null),
-  pad: { left: false, right: false, jump: false, run: false, attack: false, start: false },
+  pad: { left: false, right: false, jump: false, attack: false, start: false },
   padPressed: { jump: false, attack: false, start: false },
+  holdFrames: 0, // 方向鍵持續按住的格數（點按走、按住疾行）
 };
+
+// 方向按住超過這個格數（約 0.35 秒）就自動疾行；鍵盤、手把、觸控共用
+const RUN_HOLD_FRAMES = 21;
 
 const KEYS = {
   left: ['ArrowLeft', 'KeyA'],
   right: ['ArrowRight', 'KeyD'],
   jump: ['Space', 'KeyZ', 'ArrowUp', 'KeyW', 'KeyK'],
-  run: ['ShiftLeft', 'ShiftRight'],
   attack: ['KeyX', 'KeyJ', 'KeyC'],
   start: ['Enter', 'NumpadEnter', 'Space'],
   pause: ['KeyP', 'Escape'],
@@ -97,7 +100,7 @@ const wasPressed = (list) => list.some((k) => Input.pressed[k]);
 function pollGamepad() {
   const pads = navigator.getGamepads ? Array.from(navigator.getGamepads() || []) : [];
   const gp = pads.find(Boolean);
-  const pad = { left: false, right: false, jump: false, run: false, attack: false, start: false };
+  const pad = { left: false, right: false, jump: false, attack: false, start: false };
   if (gp) {
     const btn = (i) => !!(gp.buttons[i] && gp.buttons[i].pressed);
     const ax = gp.axes[0] || 0;
@@ -105,7 +108,6 @@ function pollGamepad() {
     pad.right = ax > 0.4 || btn(15);
     pad.jump = btn(0) || btn(1);
     pad.attack = btn(2);
-    pad.run = btn(3) || btn(5) || btn(7);
     pad.start = btn(9);
     if (pad.jump || pad.start) initAudio();
   }
@@ -117,6 +119,12 @@ function pollGamepad() {
   Input.pad = pad;
 }
 
+// 每個邏輯格呼叫一次：記錄方向鍵連續按住多久（換方向不中斷，放開才歸零）
+function trackDirectionHold() {
+  const held = isDown(KEYS.left) || isDown(KEYS.right) || Input.pad.left || Input.pad.right;
+  Input.holdFrames = held ? Input.holdFrames + 1 : 0;
+}
+
 function readControls() {
   const p = Input.pad;
   return {
@@ -124,7 +132,7 @@ function readControls() {
     right: isDown(KEYS.right) || p.right,
     jump: isDown(KEYS.jump) || p.jump,
     jumpPressed: wasPressed(KEYS.jump) || Input.padPressed.jump,
-    run: isDown(KEYS.run) || p.run,
+    run: Input.holdFrames >= RUN_HOLD_FRAMES,
     attackPressed: wasPressed(KEYS.attack) || Input.padPressed.attack,
   };
 }

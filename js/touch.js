@@ -1,6 +1,7 @@
 'use strict';
 // ===== 手機觸控操作：螢幕虛擬按鈕 → 模擬鍵盤按鍵（Input.down／Input.pressed） =====
-// 左手：方向盤（在上面滑動即可左右切換）；右手：躍、斬、疾。右側上方：暫停、音樂、畫質（避開右上角的命數欄）。
+// 左手：方向盤（滑動即可左右切換；點按走、按住自動疾行）；右手：躍、斬。
+// 右側上方：暫停、音樂、畫質（避開右上角的命數欄）。
 // 只有觸控裝置（或第一次被觸碰時）才顯示，桌機不受影響。
 
 const TOUCH = {
@@ -9,6 +10,7 @@ const TOUCH = {
 };
 
 const TOUCH_CSS = `
+  @font-face { font-family: "${BRUSH_FONT}"; src: url(data:font/woff;base64,${BRUSH_FONT_DATA}) format("woff"); font-display: block; }
   body.touch-on, body.touch-on * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
   body.touch-on { touch-action: none; }
   #touch { position: absolute; inset: 0; pointer-events: none; display: none; z-index: 5;
@@ -24,7 +26,10 @@ const TOUCH_CSS = `
   #t-dpad.left span:first-child, #t-dpad.right span:last-child { opacity: 1; color: #ffd9a8; }
   #t-jump { right: calc(18px + env(safe-area-inset-right)); bottom: calc(22px + env(safe-area-inset-bottom)); width: 84px; height: 84px; }
   #t-attack { right: calc(112px + env(safe-area-inset-right)); bottom: calc(14px + env(safe-area-inset-bottom)); width: 72px; height: 72px; }
-  #t-run { right: calc(46px + env(safe-area-inset-right)); bottom: calc(118px + env(safe-area-inset-bottom)); width: 58px; height: 58px; font-size: 18px; }
+  /* 躍、斬：毛筆字型（內嵌於 brushfont.js），字放大到幾乎填滿按鈕 */
+  #t-jump, #t-attack { font-family: "${BRUSH_FONT}", "Xingkai TC", "STXingkai", "Kaiti TC", serif; font-weight: 400; line-height: 1; padding-bottom: 4px; }
+  #t-jump { font-size: 50px; }
+  #t-attack { font-size: 42px; }
   .tsmall { right: calc(10px + env(safe-area-inset-right)); width: 44px; height: 44px; font-size: 14px; border-radius: 10px; }
   #t-pause { top: calc(58px + env(safe-area-inset-top)); }
   #t-music { top: calc(108px + env(safe-area-inset-top)); }
@@ -38,7 +43,6 @@ const TOUCH_CSS = `
 const TOUCH_BUTTONS = [
   { id: 't-jump', label: '躍', code: 'Space' },
   { id: 't-attack', label: '斬', code: 'KeyX' },
-  { id: 't-run', label: '疾', code: 'ShiftLeft' },
   { id: 't-pause', label: '暫停', code: 'KeyP', small: true },
   { id: 't-music', label: '音', code: 'KeyM', small: true },
   { id: 't-quality', label: '畫', code: 'KeyQ', small: true },
@@ -84,7 +88,8 @@ function bindButton(el, code) {
   el.addEventListener('pointercancel', up);
 }
 
-// 方向盤：依手指在左半或右半決定方向，滑動即可切換，不必抬手
+// 方向盤：依手指在左半或右半決定方向，滑動即可切換，不必抬手。
+// 點按走、按住自動疾行的判斷在 core.js（鍵盤、手把、觸控共用）
 function bindDpad(el) {
   const DEAD = 0.1; // 中間不觸發的比例，避免抖動
   let finger = null;

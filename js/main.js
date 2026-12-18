@@ -147,6 +147,7 @@ function rememberPrevious() {
 function update() {
   rememberPrevious();
   pollGamepad();
+  trackDirectionHold();
   G.frame++;
   if (wasPressed(KEYS.music)) {
     G.musicOn = !G.musicOn;

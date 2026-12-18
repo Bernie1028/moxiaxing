@@ -7,11 +7,47 @@ const PITCH = THREE.MathUtils.degToRad(9);
 // 讓 z = 0（遊戲平面）的可見寬度剛好等於原本 2D 的 480px（30 格）
 const DIST = (VH / TILE) / (2 * Math.tan(THREE.MathUtils.degToRad(FOV / 2)));
 
+// 鏡頭拉近倍率：畫面只顯示遊戲邏輯可視範圍（VW×VH）的 1/ZOOM，角色與物件看起來更大
+const ZOOM = 1.25;
+const ARENA_PULLBACK = 1.1; // 魔王戰略為拉遠
+const FOLLOW_X = 0.12; // 左右跟隨的平滑程度
+const FOLLOW_Y = 0.08; // 上下跟隨的平滑程度
+const PLAYER_AHEAD = 0.05; // 取景中心略偏角色前方（與 2D 鏡頭一致）
+const PLAYER_BELOW_CENTER = 0.15; // 角色略低於畫面中央，頭上留多一點空間
+
 export function createCamera() {
   const camera = new THREE.PerspectiveCamera(FOV, 16 / 9, 0.5, 900);
   const closeup = { mix: 0, x: 0, y: 0, dist: DIST };
   const focus = new THREE.Vector3();
   let debug = null; // 除錯：臨時把鏡頭推近到指定位置
+  const follow = { x: null, y: null }; // 平滑後的取景中心（2D 像素座標）
+  const smooth = (prev, target, k) => (prev === null ? target : lerp(prev, target, k));
+
+  // 水平取景中心：拉近後畫面比遊戲邏輯的可視範圍窄，所以直接跟著角色（略偏前方）；
+  // 標題畫面與魔王戰鎖定時沿用 2D 鏡頭
+  function targetX(cam2D) {
+    const p = G.player;
+    if (G.state === 'title' || G.arenaLock || !p) return cam2D + VW / 2;
+    return p.x + p.w / 2 + VW * PLAYER_AHEAD + (G.look || 0);
+  }
+
+  // 拉近後的取景中心：跟著角色移動，並限制在關卡範圍內（不露出關卡外）
+  let lastPlayer = null;
+  function framing(cam2D, pull) {
+    const halfH = (VH * pull) / (2 * ZOOM);
+    const halfW = halfH * camera.aspect;
+    const p = G.player;
+    // 開場或重生（角色換新）時直接對準，不從舊位置慢慢滑過來
+    if (p !== lastPlayer && G.state !== 'title') {
+      follow.x = null;
+      follow.y = null;
+      lastPlayer = p;
+    }
+    const wantY = p && G.state !== 'title' ? p.y + p.h / 2 - halfH * PLAYER_BELOW_CENTER : G.camY + VH / 2;
+    follow.x = smooth(follow.x, clamp(targetX(cam2D), halfW, LW * TILE - halfW), FOLLOW_X);
+    follow.y = smooth(follow.y, clamp(wantY, halfH, LH * TILE - halfH), FOLLOW_Y);
+    return { x: follow.x / TILE, y: wy(follow.y) };
+  }
 
   function bossCloseup() {
     const b = G.boss;
@@ -24,15 +60,15 @@ export function createCamera() {
 
   function update(alpha) {
     const cam2D = lerp(G.prevCamX, G.camX, alpha);
-    const baseX = (cam2D + VW / 2) / TILE;
-    const baseY = wy(G.camY + VH / 2);
+    const pull = G.arenaLock ? ARENA_PULLBACK : 1;
+    const { x: baseX, y: baseY } = framing(cam2D, pull);
     const target = debug || bossCloseup();
     closeup.mix = lerp(closeup.mix, target ? 1 : 0, 0.05);
     if (target) Object.assign(closeup, { x: target.x, y: target.y, dist: target.dist });
     const m = closeup.mix;
     const x = lerp(baseX, closeup.x, m);
     const y = lerp(baseY, closeup.y, m);
-    const baseDist = G.arenaLock ? DIST * 1.1 : DIST;
+    const baseDist = (DIST * pull) / ZOOM;
     const dist = lerp(baseDist, closeup.dist, m);
     const shake = G.shake > 0 ? G.shake * 0.045 : 0;
     const sx = (G.frame % 2 ? 1 : -1) * shake;

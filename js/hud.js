@@ -150,11 +150,11 @@ function drawTitle() {
   text('— 第一章　楓林晚照 —', VW / 2, 116, 11, DIM, 'center', 600);
   if (Math.floor(G.frame / 30) % 2 === 0) text(hint('按 Enter／空白鍵 啟程', '輕觸畫面 啟程'), VW / 2, 176, 13, EMBER, 'center', 700);
   if (hint(false, true)) {
-    text('左下 ◀ ▶ 移動（可滑動切換）　「躍」輕功（長按跳更高）　「斬」拔刀斬　「疾」疾行', VW / 2, 230, 7.5, MOONLIT, 'center', 600);
+    text('左下 ◀ ▶ 點按走、按住疾行（可滑動換向）　「躍」輕功（長按跳更高）　「斬」拔刀斬', VW / 2, 230, 7.5, MOONLIT, 'center', 600);
     text('斬殺或踏頂擊退妖邪　頂朱紅方塊得銅錢　右側：暫停／音樂／畫質', VW / 2, 244, 7.5, MOONLIT, 'center', 600);
     return;
   }
-  text('← →／A D 移動　空白／Z／↑ 輕功（長按跳更高）　X／J 拔刀斬　Shift 疾行', VW / 2, 230, 7.5, MOONLIT, 'center', 600);
+  text('← →／A D 點按走、按住疾行　空白／Z／↑ 輕功（長按跳更高）　X／J 拔刀斬', VW / 2, 230, 7.5, MOONLIT, 'center', 600);
   text('斬殺或踏頂擊退妖邪　頂朱紅方塊得銅錢　P 暫停　M 音樂　Q 畫質', VW / 2, 244, 7.5, MOONLIT, 'center', 600);
 }
 
