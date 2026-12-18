@@ -42,6 +42,8 @@ npm run build
 
 打包結果在 `dist/render3d.js`（`index.html` 載入的就是它）。開發時可用 `npm run watch` 自動重新打包。
 
+`npm run build` 也會依檔案內容為 `index.html` 裡的程式檔加上版本號（`?v=…`），避免瀏覽器和手機快取到舊版。只改了 `js/` 時，提交前執行 `npm run stamp` 更新版本號即可。
+
 - `legacy-2d/`：改成 3D 之前的 2D 版本備份，同樣可雙擊 `legacy-2d/index.html` 遊玩。
 
 ### 介面字型

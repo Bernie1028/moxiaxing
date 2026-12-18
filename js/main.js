@@ -98,7 +98,9 @@ function updatePlay() {
   updateBumps();
   if (G.state !== 'play') return;
   updateCamera();
-  G.time -= STEP;
+  // 魔王登場與擊破演出期間玩家無法操作，時辰暫停
+  const cinematic = G.boss && (G.boss.state === 'intro' || G.boss.state === 'dying');
+  if (!cinematic) G.time -= STEP;
   if (G.time <= 0) { G.time = 0; killPlayer(false); }
 }
 
@@ -125,8 +127,10 @@ function updateClear() {
     sparkle(g.tx * TILE + 8 + (Math.random() - 0.5) * 120, 60 + Math.random() * 80, 24,
       ['#ffd27a', '#ff9a6a', '#fff4d8'][Math.floor(Math.random() * 3)], '255,220,160');
   }
+  // 跳著碰到終點時繼續落地，不定格在空中
+  updatePlayer(G.player, EMPTY_CTRL);
   updateCamera();
-  if (G.stateTimer > 150 && G.time <= 0 && startPressed()) { resetGame(); setState('title'); }
+  if (G.stateTimer > 150 && G.time <= 0 && startPressed()) setState('title');
 }
 
 function updateTitle() {
@@ -147,11 +151,15 @@ function rememberPrevious() {
 }
 
 function update() {
+  // 命中停頓期間按下的鍵要保留到停頓結束，否則停頓中按跳或斬會被吃掉
+  const frozen = G.state === 'play' && G.hitstop > 0;
+  Input.keepPresses = frozen;
   rememberPrevious();
   pollGamepad();
   trackDirectionHold();
   G.frame++;
   if (wasPressed(KEYS.music)) {
+    KEYS.music.forEach((k) => { delete Input.pressed[k]; });
     G.musicOn = !G.musicOn;
     G.toast = { text: G.musicOn ? '音樂：開' : '音樂：關', life: 80 };
   }
@@ -161,7 +169,8 @@ function update() {
     case 'paused': if (pausePressed()) setState('play'); break;
     case 'dying': updateDying(); break;
     case 'clear': updateClear(); break;
-    case 'gameover': if (G.stateTimer > 60 && startPressed()) { resetGame(); setState('title'); } break;
+    // 回標題不重建關卡：開始新遊戲時才重建（避免重複建立 3D 地形）
+    case 'gameover': if (G.stateTimer > 60 && startPressed()) setState('title'); break;
     default: break;
   }
   if (G.state !== 'paused') {
@@ -171,8 +180,17 @@ function update() {
     if (G.bossTitle > 0) G.bossTitle--;
     G.shake = Math.max(0, G.shake - 0.5);
   }
-  Input.pressed = Object.create(null);
+  if (!frozen) Input.pressed = Object.create(null);
 }
+
+// 切到背景（換分頁、切 App、來電）時自動暫停，回來不會措手不及
+function autoPause() {
+  if (G.state !== 'play') return;
+  SFX.pause();
+  setState('paused');
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) autoPause(); });
+window.addEventListener('blur', autoPause);
 
 function toggleQuality() {
   highQuality = !highQuality;
@@ -195,7 +213,7 @@ function frame(now) {
   acc += Math.min(0.1, (now - last) / 1000);
   last = now;
   while (acc >= STEP) {
-    if (wasPressed(['KeyQ'])) toggleQuality();
+    if (wasPressed(['KeyQ'])) { delete Input.pressed.KeyQ; toggleQuality(); }
     update();
     acc -= STEP;
   }

@@ -19,7 +19,10 @@ function makeReverb(seconds = 2.8, decay = 2.6) {
 }
 
 function initAudio() {
-  if (actx) return;
+  if (actx) {
+    if (actx.state === 'suspended') actx.resume().catch(() => {});
+    return;
+  }
   const Ctx = window.AudioContext || window.webkitAudioContext;
   if (!Ctx) return;
   try {

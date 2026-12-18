@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { earthTexture, detailTexture, blockTextures, grassFringeTexture } from './textures.js';
+import { disposeTree } from './util.js';
 
 const FRONT_Z = 0.55;  // 土坡正面位置（角色站在頂面 z = 0 一帶）
 const DEPTH = 2.0;
@@ -198,7 +199,7 @@ export function createTerrain(scene) {
 
   function dispose() {
     scene.remove(group);
-    group.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
+    disposeTree(group);
   }
 
   return { update, dispose, tops, FRONT_Z };

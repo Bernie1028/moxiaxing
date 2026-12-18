@@ -51,6 +51,7 @@ export function createCoins(scene) {
   const face = new THREE.MeshLambertMaterial({ map: coinFaceTexture(), alphaTest: 0.5, emissive: '#5a3a08', emissiveIntensity: 1 });
   const side = new THREE.MeshLambertMaterial({ color: '#c4923a', emissive: '#3a2406' });
   const mesh = new THREE.InstancedMesh(geo, [side, face, face], 256);
+  mesh.frustumCulled = false; // 位置每格都在變，引擎算出的可見範圍會過時
   mesh.castShadow = true;
   scene.add(mesh);
   const m4 = new THREE.Matrix4();

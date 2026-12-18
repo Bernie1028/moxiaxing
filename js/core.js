@@ -112,10 +112,11 @@ function pollGamepad() {
     pad.start = btn(9);
     if (pad.jump || pad.start) initAudio();
   }
+  const keep = Input.keepPresses ? Input.padPressed : {};
   Input.padPressed = {
-    jump: pad.jump && !Input.pad.jump,
-    attack: pad.attack && !Input.pad.attack,
-    start: pad.start && !Input.pad.start,
+    jump: (pad.jump && !Input.pad.jump) || !!keep.jump,
+    attack: (pad.attack && !Input.pad.attack) || !!keep.attack,
+    start: (pad.start && !Input.pad.start) || !!keep.start,
   };
   Input.pad = pad;
 }

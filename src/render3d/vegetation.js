@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { grassBladeTexture, flowerTexture } from './textures.js';
 import { addWind } from './toon.js';
+import { disposeTree } from './util.js';
 
 const FLOOR_Y = 0.4;
 const AUTUMN = ['#d2452a', '#e06a2c', '#e8903a', '#f0b84a', '#e8cf5a', '#c8402a', '#8aa040'];
@@ -171,7 +172,7 @@ export function createVegetation(scene, tops) {
   return {
     dispose() {
       scene.remove(group);
-      group.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
+      disposeTree(group);
     },
   };
 }

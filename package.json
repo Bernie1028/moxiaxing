@@ -4,8 +4,9 @@
   "private": true,
   "description": "墨俠行：HD-2D 水墨武俠動作遊戲（three.js 真 3D 繪圖，打包後雙擊 index.html 即可遊玩）",
   "scripts": {
-    "build": "esbuild src/render3d/main.js --bundle --format=iife --minify --target=es2020 --outfile=dist/render3d.js",
-    "watch": "esbuild src/render3d/main.js --bundle --format=iife --target=es2020 --outfile=dist/render3d.js --watch"
+    "build": "esbuild src/render3d/main.js --bundle --format=iife --minify --target=es2020 --outfile=dist/render3d.js && node tools/stamp-version.js",
+    "watch": "esbuild src/render3d/main.js --bundle --format=iife --target=es2020 --outfile=dist/render3d.js --watch",
+    "stamp": "node tools/stamp-version.js"
   },
   "devDependencies": {
     "esbuild": "^0.28.2",

@@ -34,6 +34,19 @@ function solidInColumn(tx, y0, y1) {
   return false;
 }
 
+// 只與單一方塊重疊 CORNER_SLIP 像素以內、旁邊有空位時，回傳把角色推開的位移量；否則回傳 0
+const CORNER_SLIP = 4;
+function cornerNudge(b, hit, ty, c0, c1) {
+  for (let tx = c0; tx <= c1; tx++) if (tx !== hit && solidAt(tx, ty)) return 0;
+  const left = hit * TILE;
+  const right = left + TILE;
+  const fromLeft = b.x + b.w - left;
+  const fromRight = right - b.x;
+  if (fromLeft <= CORNER_SLIP && !solidAt(Math.floor((left - b.w) / TILE), ty)) return -fromLeft;
+  if (fromRight <= CORNER_SLIP && !solidAt(Math.floor((right + b.w - 0.01) / TILE), ty)) return fromRight;
+  return 0;
+}
+
 function moveBody(b, onCeil) {
   b.hitWall = 0;
   b.x += b.vx;
@@ -71,7 +84,10 @@ function moveBody(b, onCeil) {
       if (!solidAt(tx, ty)) continue;
       if (hit < 0 || Math.abs(tx * TILE + 8 - center) < Math.abs(hit * TILE + 8 - center)) hit = tx;
     }
-    if (hit >= 0) {
+    const nudge = hit >= 0 ? cornerNudge(b, hit, ty, c0, c1) : 0;
+    if (nudge) {
+      b.x += nudge;
+    } else if (hit >= 0) {
       b.y = (ty + 1) * TILE;
       b.vy = 0;
       if (onCeil) onCeil(hit, ty);

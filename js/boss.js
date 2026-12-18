@@ -110,7 +110,7 @@ const BOSS_STATES = {
     // 吸入：把前方的主角往嘴裡拉（走路能勉強抵抗，跑步或跳開較安全）
     const dx = m.x - (p.x + p.w / 2);
     if (Math.sign(dx) === -b.facing && Math.abs(dx) < 260 && b.t > 12) {
-      p.x += Math.sign(dx) * timing(b, 'pull');
+      pullPlayer(p, Math.sign(dx) * timing(b, 'pull'));
     }
     if (b.t % 2 === 0) {
       const side = b.facing;
@@ -248,6 +248,13 @@ function updateBossShots() {
   G.bossShots = G.bossShots.filter((s) => !s.dead && s.life > 0 && s.x > arenaLeft() - 20 && s.x < arenaRight() + 20);
 }
 
+// 吸力推移主角：不穿過地形，也不離開魔王場地
+function pullPlayer(p, dx) {
+  const nx = clamp(p.x + dx, arenaLeft(), arenaRight() - p.w);
+  const edge = dx > 0 ? nx + p.w - 0.01 : nx;
+  if (!solidInColumn(Math.floor(edge / TILE), p.y, p.y + p.h - 0.01)) p.x = nx;
+}
+
 // ---------- 碰撞：斬擊、踩背、接觸、飛行物 ----------
 function damageBoss(b, dmg, dir) {
   if (b.inv > 0 || b.state === 'dying' || b.state === 'intro') return;
@@ -326,7 +333,9 @@ function checkBossBody(p, box) {
 // 回傳 false 表示主角被擊倒
 function checkBossInteractions(p) {
   if (!bossActive()) return true;
+  // 場地兩側都封住：避免踩魔王頭彈起後跳上左側石柱、躲到畫面外
   if (p.x + p.w > arenaRight()) { p.x = arenaRight() - p.w; p.vx = Math.min(0, p.vx); }
+  if (p.x < arenaLeft()) { p.x = arenaLeft(); p.vx = Math.max(0, p.vx); }
   const box = attackBox(p);
   if (!checkBossShots(p, box) || !checkBossBody(p, box)) {
     killPlayer(false);

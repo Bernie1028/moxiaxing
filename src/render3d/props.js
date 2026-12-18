@@ -1,6 +1,7 @@
 // ===== 場景道具：紅燈籠、石燈籠、驛站旗、劍塚；並登記點光源 =====
 import * as THREE from 'three';
 import { signTexture } from './textures.js';
+import { disposeTree } from './util.js';
 
 const PROP_Z = -0.9;
 const mat = (color, extra = {}) => new THREE.MeshLambertMaterial({ color, ...extra });
@@ -148,6 +149,9 @@ export function createProps(scene) {
   return {
     lights,
     update: (t) => items.forEach((it) => it.update(t)),
-    dispose: () => scene.remove(group),
+    dispose: () => {
+      scene.remove(group);
+      disposeTree(group);
+    },
   };
 }

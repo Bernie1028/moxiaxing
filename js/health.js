@@ -18,8 +18,10 @@ function damagePlayer(amount, sourceX) {
     killPlayer(false);
     return false;
   }
-  const dir = p.x + p.w / 2 < sourceX ? -1 : 1;
+  const dir = knockDirection(p, sourceX);
   p.vx = dir * HEALTH.knockVx;
+  p.jumpBuf = 0;
+  p.coyote = 0;
   p.vy = HEALTH.knockVy;
   p.inv = HEALTH.invFrames;
   p.hurt = HEALTH.stunFrames;
@@ -28,6 +30,15 @@ function damagePlayer(amount, sourceX) {
   G.hitstop = Math.max(G.hitstop, 4);
   SFX.hurt();
   return true;
+}
+
+// 擊退方向：遠離傷害來源；若那一側被牆或魔王場地邊界擋住，改往反方向（無敵中穿過敵人脫困）
+function knockDirection(p, sourceX) {
+  const dir = p.x + p.w / 2 < sourceX ? -1 : 1;
+  const ahead = dir > 0 ? p.x + p.w + 4 : p.x - 4;
+  const wall = solidInColumn(Math.floor(ahead / TILE), p.y, p.y + p.h - 0.01);
+  const arenaEdge = bossActive() && (ahead > arenaRight() || ahead < arenaLeft());
+  return wall || arenaEdge ? -dir : dir;
 }
 
 function healPlayer(amount) {
@@ -45,13 +56,29 @@ function dropPickup(x, y) {
 }
 
 function settlePickup(k) {
+  if (k.ride) {
+    k.x += k.ride.dx;
+    const onTop = k.x + k.w > k.ride.x && k.x < k.ride.x + k.ride.w;
+    if (onTop) { k.y = k.ride.y - k.h; return; }
+    k.ride = null;
+  }
+  const prevBottom = k.y + k.h;
   k.vy = Math.min(k.vy + PICKUP.grav, PICKUP.maxFall);
   k.y += k.vy;
+  if (k.vy <= 0) return;
   const tx = Math.floor((k.x + k.w / 2) / TILE);
   const ty = Math.floor((k.y + k.h) / TILE);
-  if (k.vy > 0 && solidAt(tx, ty)) {
+  const t = tileAt(tx, ty);
+  if (isSolid(t) || (t === '=' && prevBottom <= ty * TILE + 0.01)) {
     k.y = ty * TILE - k.h;
     k.vy = 0;
+    return;
+  }
+  const pl = G.platforms.find((q) => k.x + k.w > q.x && k.x < q.x + q.w && prevBottom <= q.y + 0.01 && k.y + k.h >= q.y);
+  if (pl) {
+    k.y = pl.y - k.h;
+    k.vy = 0;
+    k.ride = pl;
   }
 }
 

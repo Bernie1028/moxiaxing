@@ -68,7 +68,12 @@ function releaseVirtual(code) {
   Input.down[code] = false;
 }
 
-// 一般按鈕：支援多指同時按，任何一指放開前都維持按下
+// 所有觸控控制項的「全部放開」：切到背景、失焦、系統手勢打斷時呼叫，避免按鍵卡住
+const touchResets = [];
+function resetAllTouch() { touchResets.forEach((fn) => fn()); }
+
+// 一般按鈕：支援多指同時按，任何一指放開前都維持按下。
+// 失去鎖定（lostpointercapture）也視同放開，避免漏收 pointerup 時永遠卡在按下狀態
 function bindButton(el, code) {
   const fingers = new Set();
   const down = (e) => {
@@ -81,46 +86,64 @@ function bindButton(el, code) {
   };
   const up = (e) => {
     fingers.delete(e.pointerId);
+    if (e.type === 'pointerup') initAudio(); // iOS 部分版本要在放開手勢中才能喚醒音效
     if (fingers.size) return;
     el.classList.remove('on');
     releaseVirtual(code);
   };
   el.addEventListener('pointerdown', down);
-  el.addEventListener('pointerup', up);
-  el.addEventListener('pointercancel', up);
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((t) => el.addEventListener(t, up));
+  touchResets.push(() => {
+    fingers.clear();
+    el.classList.remove('on');
+    releaseVirtual(code);
+  });
 }
 
 // 方向盤：依手指在左半或右半決定方向，滑動即可切換，不必抬手。
+// 多指時以最後按下的手指為準；那一指放開後改由還按著的手指接手。
 // 點按走、按住自動疾行的判斷在 core.js（鍵盤、手把、觸控共用）
 function bindDpad(el) {
   const DEAD = 0.1; // 中間不觸發的比例，避免抖動
-  let finger = null;
+  const fingers = new Map(); // pointerId → 最後的 clientX（依按下順序）
   const set = (dir) => {
     el.classList.toggle('left', dir < 0);
     el.classList.toggle('right', dir > 0);
     if (dir < 0) pressVirtual('ArrowLeft'); else releaseVirtual('ArrowLeft');
     if (dir > 0) pressVirtual('ArrowRight'); else releaseVirtual('ArrowRight');
   };
-  const dirAt = (e) => {
+  const dirAt = (x) => {
     const r = el.getBoundingClientRect();
-    const k = (e.clientX - r.left) / r.width - 0.5;
+    const k = (x - r.left) / r.width - 0.5;
     return Math.abs(k) < DEAD ? 0 : Math.sign(k);
+  };
+  const refresh = () => {
+    const xs = [...fingers.values()];
+    set(xs.length ? dirAt(xs[xs.length - 1]) : 0);
   };
   el.addEventListener('pointerdown', (e) => {
     e.preventDefault();
-    finger = e.pointerId;
-    set(dirAt(e));
+    fingers.delete(e.pointerId);
+    fingers.set(e.pointerId, e.clientX);
+    refresh();
     capture(el, e.pointerId);
     initAudio();
   });
-  el.addEventListener('pointermove', (e) => { if (e.pointerId === finger) set(dirAt(e)); });
+  el.addEventListener('pointermove', (e) => {
+    if (!fingers.has(e.pointerId)) return;
+    fingers.set(e.pointerId, e.clientX);
+    refresh();
+  });
   const end = (e) => {
-    if (e.pointerId !== finger) return;
-    finger = null;
-    set(0);
+    if (!fingers.delete(e.pointerId)) return;
+    if (e.type === 'pointerup') initAudio();
+    refresh();
   };
-  el.addEventListener('pointerup', end);
-  el.addEventListener('pointercancel', end);
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((t) => el.addEventListener(t, end));
+  touchResets.push(() => {
+    fingers.clear();
+    set(0);
+  });
 }
 
 // 標題、過關、遊戲結束畫面：輕觸畫面任何地方等同按 Enter
@@ -190,6 +213,8 @@ function buildTouchUI() {
   TOUCH_BUTTONS.forEach((b) => bindButton(document.getElementById(b.id), b.code));
   root.addEventListener('contextmenu', (e) => e.preventDefault());
   bindScreenTap();
+  window.addEventListener('blur', resetAllTouch);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) resetAllTouch(); });
   watchOtherInputs();
   if (TOUCH.coarse) enableTouch(); // 手機／平板預設觸控模式
 }
