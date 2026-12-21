@@ -90,11 +90,15 @@ function buildModel(gltf, scene) {
       play(name);
       const act = actions[name];
       // 斬與倒地直接對時間軸（和遊戲邏輯的出招格數同步）；其餘照時間播放，走跑依速度調整快慢
-      if (name === 'Attack') act.time = (p.attack / ATTACK.total) * act.getClip().duration;
-      if (name === 'Dead') act.time = Math.min(act.getClip().duration, dyingT / DEAD_FPS);
       act.timeScale = name === 'Run' || name === 'Walk' ? 0.6 + Math.abs(p.vx) * 0.45 : 1;
-      mixer.update(name === 'Attack' || name === 'Dead' ? 0 : dt);
-      if (name === 'Attack' || name === 'Dead') mixer.update(0);
+      // 先照實際經過時間更新（交叉淡化的權重才會推進），斬與倒地再把時間軸對回遊戲邏輯的格數重新套用
+      mixer.update(dt);
+      const synced = name === 'Attack' ? (p.attack / ATTACK.total) : name === 'Dead' ? Math.min(1, dyingT / DEAD_FPS / act.getClip().duration) : -1;
+      if (synced >= 0) {
+        act.paused = false;
+        act.time = synced * act.getClip().duration;
+        mixer.update(0);
+      }
       sword.forEach((o) => { o.visible = !!p.attack; });
       if (backHilt) backHilt.visible = !p.attack;
       const sqx = 1 + 0.16 * p.squash - 0.1 * p.stretch;
