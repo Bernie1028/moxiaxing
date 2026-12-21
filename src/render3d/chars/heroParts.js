@@ -2,7 +2,7 @@
 // 模型面向 +z、角色右手在 -x；單位 1 = 一格（16px）。各 build 函式回傳可動畫的節點。
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { part, toonMat } from '../toon.js';
+import { part, toonMat, heroRimUniforms } from '../toon.js';
 import { makeCanvas, smoothTexture } from '../util.js';
 import { taperGeometry, tornJag } from './shapes.js';
 
@@ -35,29 +35,32 @@ function tornLathe(pts, seg, depth, teeth, seed) {
   return geo;
 }
 
+// 主角配色：深靛衣袍＋朱紅腰帶作為識別色，和秋色背景（橘、黃、褐）拉開冷暖對比；
+// 斗笠略壓暗，視覺重心回到人身上；全身用較強的暖色輪廓光（heroRimUniforms）
 export function createMaterials() {
   const ds = { side: THREE.DoubleSide };
+  const mat = (color, extra = {}) => toonMat(color, extra, heroRimUniforms);
   return {
-    skin: toonMat('#c99a78'),
-    face: toonMat('#ffffff', { map: faceTexture() }),
-    hair: toonMat('#1b1a1e'),
-    robe: toonMat('#2c3446', ds),
-    robeDark: toonMat('#262a33', ds),
-    inner: toonMat('#a29f96', ds),
-    sash: toonMat('#4d5a70', ds),
-    rope: toonMat('#9a7c58'),
-    pants: toonMat('#27282d'),
-    wrap: toonMat('#b8ae98'),
-    leather: toonMat('#5e4130'),
-    sandal: toonMat('#6a4a32'),
-    hat: toonMat('#c7a266', ds),
-    hatDark: toonMat('#9c7c48', ds),
-    cloth: toonMat('#a8967a', ds),
-    steel: toonMat('#8e96a0'),
-    scabbard: toonMat('#4a2e22'),
-    iron: toonMat('#5c5f66'),
-    hilt: toonMat('#3a2c24'),
-    blade: toonMat('#e0e6ee', { emissive: new THREE.Color('#5a6a80'), emissiveIntensity: 0.45 }),
+    skin: mat('#c99a78'),
+    face: mat('#ffffff', { map: faceTexture() }),
+    hair: mat('#1b1a1e'),
+    robe: mat('#2a3a66', ds),
+    robeDark: mat('#232a40', ds),
+    inner: mat('#a29f96', ds),
+    sash: mat('#b8432f', ds),
+    rope: mat('#9a7c58'),
+    pants: mat('#25283a'),
+    wrap: mat('#b8ae98'),
+    leather: mat('#5e4130'),
+    sandal: mat('#6a4a32'),
+    hat: mat('#b48e54', ds),
+    hatDark: mat('#866636', ds),
+    cloth: mat('#a8967a', ds),
+    steel: mat('#8e96a0'),
+    scabbard: mat('#4a2e22'),
+    iron: mat('#5c5f66'),
+    hilt: mat('#3a2c24'),
+    blade: mat('#e0e6ee', { emissive: new THREE.Color('#5a6a80'), emissiveIntensity: 0.45 }),
   };
 }
 

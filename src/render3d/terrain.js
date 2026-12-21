@@ -97,6 +97,43 @@ function buildGround(group, tops) {
   }
 }
 
+// 坑洞深淵：每個坑的後方豎一面崖壁，從坑緣高度往下由土色漸暗到墨黑。
+// 遮住坑後方的地坪，坑看起來深不見底，不會被誤認成可以跳下去的低地
+const ABYSS_BOTTOM = BOTTOM - 10;
+const ABYSS_OVERLAP = 0.3; // 左右多伸入土坡，避免和土坡之間露縫
+const ABYSS_Z = -1.4; // 在遠景地坪前緣（z = -1.5）之前，地坪邊不會從崖壁前露出一條線
+function abyssTexture() {
+  const c = document.createElement('canvas');
+  c.width = 4;
+  c.height = 128;
+  const ctx = c.getContext('2d');
+  const g = ctx.createLinearGradient(0, 0, 0, 128);
+  g.addColorStop(0, '#4a2e1e');
+  g.addColorStop(0.1, '#1e130e');
+  g.addColorStop(0.35, '#070405');
+  g.addColorStop(1, '#000000');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 4, 128);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function buildAbyss(group, tops) {
+  const mat = new THREE.MeshBasicMaterial({ map: abyssTexture() });
+  const list = runs(tops);
+  for (let i = 0; i + 1 < list.length; i++) {
+    const left = list[i][1];
+    const right = list[i + 1][0];
+    const top = Math.min(LH - tops[left], LH - tops[right]) - 0.15;
+    const w = right - left - 1 + ABYSS_OVERLAP * 2;
+    const h = top - ABYSS_BOTTOM;
+    const wall = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+    wall.position.set(left + 1 - ABYSS_OVERLAP + w / 2, ABYSS_BOTTOM + h / 2, ABYSS_Z);
+    group.add(wall);
+  }
+}
+
 // 崖邊草簾：每一欄頂端前緣垂下一片草
 function buildFringe(group, tops) {
   const cols = [];
@@ -142,6 +179,7 @@ export function createTerrain(scene) {
   scene.add(group);
   const tops = columnTops();
   buildGround(group, tops);
+  buildAbyss(group, tops);
   buildFringe(group, tops);
 
   const tiles = collectBlocks();

@@ -23,10 +23,16 @@ export const rimUniforms = {
   uRimStrength: { value: 0.45 },
 };
 
-function addRim(material) {
+// 主角專用的輪廓光：更亮、更暖，讓深色衣服的主角在秋色背景裡一眼就找得到
+export const heroRimUniforms = {
+  uRimColor: { value: new THREE.Color('#ffd9a0') },
+  uRimStrength: { value: 0.85 },
+};
+
+function addRim(material, rim = rimUniforms) {
   material.onBeforeCompile = (shader) => {
-    shader.uniforms.uRimColor = rimUniforms.uRimColor;
-    shader.uniforms.uRimStrength = rimUniforms.uRimStrength;
+    shader.uniforms.uRimColor = rim.uRimColor;
+    shader.uniforms.uRimStrength = rim.uRimStrength;
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform vec3 uRimColor;\nuniform float uRimStrength;')
       .replace('#include <opaque_fragment>', `
@@ -38,8 +44,8 @@ function addRim(material) {
   return material;
 }
 
-export function toonMat(color, extra = {}) {
-  return addRim(new THREE.MeshToonMaterial({ color, gradientMap: gradientMap(), ...extra }));
+export function toonMat(color, extra = {}, rim = rimUniforms) {
+  return addRim(new THREE.MeshToonMaterial({ color, gradientMap: gradientMap(), ...extra }), rim);
 }
 
 // 描邊：只畫背面，並在「螢幕空間」沿法線方向外推固定像素寬，形成一圈墨色輪廓。

@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { radialGlowTexture, wx, wy, parseColor, makeCanvas, smoothTexture } from './util.js';
 import { coinFaceTexture, talismanTexture } from './textures.js';
+import { outlineMat } from './toon.js';
 
 const Z = { fx: 0.35 };
 
@@ -45,15 +46,22 @@ export function createGlows(scene) {
 }
 
 // ---------- 銅錢（真 3D 圓錢，會旋轉） ----------
+const COIN_MAX = 256;
+const COIN_OUTLINE = 0.016;
 export function createCoins(scene) {
   const geo = new THREE.CylinderGeometry(0.3, 0.3, 0.07, 20);
   geo.rotateX(Math.PI / 2);
   const face = new THREE.MeshLambertMaterial({ map: coinFaceTexture(), alphaTest: 0.5, emissive: '#5a3a08', emissiveIntensity: 1 });
   const side = new THREE.MeshLambertMaterial({ color: '#c4923a', emissive: '#3a2406' });
-  const mesh = new THREE.InstancedMesh(geo, [side, face, face], 256);
+  const mesh = new THREE.InstancedMesh(geo, [side, face, face], COIN_MAX);
   mesh.frustumCulled = false; // 位置每格都在變，引擎算出的可見範圍會過時
   mesh.castShadow = true;
   scene.add(mesh);
+  // 墨色描邊：銅錢疊在金黃、橘紅樹冠前也能一眼分辨
+  const outline = new THREE.InstancedMesh(geo, outlineMat(COIN_OUTLINE, '#2e2016'), COIN_MAX);
+  outline.frustumCulled = false;
+  outline.instanceMatrix = mesh.instanceMatrix; // 與銅錢共用同一組位置
+  scene.add(outline);
   const m4 = new THREE.Matrix4();
   const q = new THREE.Quaternion();
   const e = new THREE.Euler();
@@ -63,7 +71,7 @@ export function createCoins(scene) {
   return {
     begin() { n = 0; },
     add(px, py, spin) {
-      if (n >= 256) return;
+      if (n >= COIN_MAX) return;
       e.set(0, spin, 0);
       q.setFromEuler(e);
       v.set(wx(px), wy(py), 0);
@@ -72,6 +80,7 @@ export function createCoins(scene) {
     },
     end() {
       mesh.count = n;
+      outline.count = n;
       mesh.instanceMatrix.needsUpdate = true;
     },
   };
@@ -85,7 +94,15 @@ export function createParticles(scene) {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   geo.setAttribute('color', new THREE.BufferAttribute(col, 4));
+  const sizes = new Float32Array(MAX);
+  geo.setAttribute('psize', new THREE.BufferAttribute(sizes, 1));
   const mat = new THREE.PointsMaterial({ size: 0.16, vertexColors: true, transparent: true, depthWrite: false });
+  // 每個粒子自己的大小：墨點有大有小，命中潑墨與吸氣氣流才看得出來
+  mat.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute float psize;')
+      .replace('gl_PointSize = size;', 'gl_PointSize = size * psize;');
+  };
   const points = new THREE.Points(geo, mat);
   points.frustumCulled = false;
   scene.add(points);
@@ -105,6 +122,7 @@ export function createParticles(scene) {
         pos[n * 3 + 1] = wy(p.y);
         pos[n * 3 + 2] = Z.fx;
         col.set([c.r, c.g, c.b, a * c.a], n * 4);
+        sizes[n] = Math.max(p.size || 0, PARTICLE_BASE_SIZE) / PARTICLE_BASE_SIZE; // 2 以下維持原本大小
         n++;
         if (p.kind === 'ring') glows.add(p.x, p.y, Z.fx, 8 + (1 - a) * 16, '255,235,200', a * 0.9);
         else if (p.glow) glows.add(p.x, p.y, Z.fx, p.kind === 'streak' ? 4 : 5, p.glow, a * 0.7);
@@ -112,11 +130,13 @@ export function createParticles(scene) {
       geo.setDrawRange(0, n);
       geo.attributes.position.needsUpdate = true;
       geo.attributes.color.needsUpdate = true;
+      geo.attributes.psize.needsUpdate = true;
     },
   };
 }
+const PARTICLE_BASE_SIZE = 2;
 
-// 預警光幕貼圖：底部濃紅、往上漸淡
+// 預警光幕貼圖：底部濃、往上漸淡
 function warningTexture() {
   const { c, ctx } = makeCanvas(8, 128);
   const g = ctx.createLinearGradient(0, 128, 0, 0);
@@ -127,6 +147,7 @@ function warningTexture() {
   ctx.fillRect(0, 0, 8, 128);
   return smoothTexture(c);
 }
+
 const WARN_Z = 0.7; // 預警光幕畫在地面正面之前
 
 // ---------- 魔王的預警、封印、飛行物、墨池 ----------

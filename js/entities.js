@@ -166,10 +166,26 @@ function hitSpark(x, y, dir) {
     const s = 3 + Math.random() * 3;
     spawnParticle({ kind: 'streak', x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, drag: 0.8, life: 9 + Math.random() * 5, color: '#fff4d8', glow: '255,220,170' });
   }
-  for (let i = 0; i < 12; i++) {
-    const a = (dir > 0 ? 0 : Math.PI) + (Math.random() - 0.5) * 2.4;
-    const s = 1 + Math.random() * 3;
-    spawnParticle({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 1, g: 0.18, drag: 0.94, life: 30 + Math.random() * 20, color: '#0c0a0e', size: 2 });
+  // 潑墨：命中瞬間向刀勢方向放射的大小墨點（dir 為 0 時四散，例如踏頂）
+  const spread = dir === 0 ? Math.PI * 2 : 2.4;
+  for (let i = 0; i < INK_SPLAT.count; i++) {
+    const a = (dir >= 0 ? 0 : Math.PI) + (Math.random() - 0.5) * spread;
+    const s = 1.5 + Math.random() * 3.5;
+    spawnParticle({
+      x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 1, g: 0.18, drag: 0.92, life: 26 + Math.random() * 18,
+      color: '#0c0a0e', size: INK_SPLAT.minSize + Math.floor(Math.random() * (INK_SPLAT.maxSize - INK_SPLAT.minSize + 1)),
+    });
+  }
+}
+const INK_SPLAT = { count: 12, minSize: 3, maxSize: 6 };
+
+// 小兵墨散：和魔王擊破同一套語彙，規模縮小——墨點向上飄散，夾一點暗紅妖氣
+function inkScatter(e) {
+  for (let i = 0; i < 14; i++) {
+    spawnParticle({
+      x: e.x + Math.random() * e.w, y: e.y + Math.random() * e.h, vx: (Math.random() - 0.5) * 1.2, vy: -0.4 - Math.random() * 1.4,
+      drag: 0.97, life: 40 + Math.random() * 30, color: Math.random() < 0.25 ? '#8a1e1e' : '#141218', size: 2 + Math.floor(Math.random() * 3),
+    });
   }
 }
 
@@ -388,6 +404,7 @@ function defeatEnemy(e, flip, dir = 0) {
   e.vy = e.flip ? -3.5 : 0;
   e.kx = dir * 2.4;
   e.flash = 8;
+  inkScatter(e);
   SFX.demonDie();
 }
 

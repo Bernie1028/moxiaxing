@@ -117,7 +117,8 @@ function drawHUD() {
   for (const p of G.popups) {
     const s = Render3D.project(p.x, p.y); // 世界座標經 3D 鏡頭投影到畫面
     sctx.globalAlpha = clamp(p.life / 20, 0, 1);
-    text(p.text, s.x, s.y, 10, p.text === '1UP' ? '#9ff0a0' : EMBER, 'center');
+    // 米白字＋粗墨邊：命中處的光暈再亮也看得清分數
+    text(p.text, s.x, s.y, 11, p.text === '1UP' ? '#9ff0a0' : MOONLIT, 'center', 700, 'rgba(12,10,14,0.95)');
     sctx.globalAlpha = 1;
   }
   if (G.state === 'title') { drawTitle(); return; }
@@ -191,6 +192,13 @@ function drawResult() {
   text(`最佳分數 ${r.best.bestScore}${mark(r.newScore)}　最快 ${formatTime(r.best.bestTime)}${mark(r.newTime)}`, VW / 2, VH / 2 + 66, 9.5, r.newScore || r.newTime ? EMBER : DIM, 'center', 600);
 }
 
+const TOUCH_TITLE_LINES = [
+  '◀ ▶ 輕按走、按到外圈疾行（可滑動換向）',
+  '「躍」輕功，長按跳更高　「斬」拔刀斬',
+  '按著「躍」滑到「斬」，可邊跳邊斬',
+  '斬殺或踏頂擊退妖邪　頂朱紅方塊得銅錢',
+];
+
 function drawTitle() {
   const g = sctx.createLinearGradient(0, 0, 0, screen.height);
   g.addColorStop(0, 'rgba(30,20,16,0.3)');
@@ -205,8 +213,8 @@ function drawTitle() {
   if (record) text(record, VW / 2, 134, 9, MOONLIT, 'center', 600);
   if (Math.floor(G.frame / 30) % 2 === 0) text(hint('按 Enter／空白鍵 啟程', '輕觸畫面 啟程'), VW / 2, 176, 13, EMBER, 'center', 700);
   if (hint(false, true)) {
-    text('左下 ◀ ▶ 輕按走、按到最左／最右疾行（可滑動換向）　「躍」輕功（長按跳更高）　「斬」拔刀斬', VW / 2, 200, 8.5, MOONLIT, 'center', 600);
-    text('斬殺或踏頂擊退妖邪　頂朱紅方塊得銅錢　右上：暫停／音樂／畫質', VW / 2, 214, 8.5, MOONLIT, 'center', 600);
+    // 觸控模式：說明限制在左下方向鍵與右下「躍」「斬」之間的寬度內，分成短行，不被按鈕蓋住
+    TOUCH_TITLE_LINES.forEach((line, i) => text(line, VW / 2, 194 + i * 13, 8.5, MOONLIT, 'center', 600));
     return;
   }
   text('← →／A D 點按走、按住疾行　空白／Z／↑ 輕功（長按跳更高）　X／J 拔刀斬', VW / 2, 229, 8.5, MOONLIT, 'center', 600);

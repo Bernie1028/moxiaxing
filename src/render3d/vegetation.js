@@ -8,6 +8,17 @@ import { disposeTree } from './util.js';
 const FLOOR_Y = 0.4;
 const AUTUMN = ['#d2452a', '#e06a2c', '#e8903a', '#f0b84a', '#e8cf5a', '#c8402a', '#a8321e'];
 
+// 可玩平面後方的樹冠：降低彩度與明度並混一點暮色霧氣，最鮮豔的橘紅留給前景；
+// 銅錢（金）、朱紅方塊與角色才不會被滿版的高彩度樹冠吃掉
+const BACK_TREE = { sat: 0.82, light: 0.9, haze: new THREE.Color('#d8b890'), hazeMix: 0.1 };
+const hsl = { h: 0, s: 0, l: 0 };
+function backTreeColor(hex) {
+  const c = new THREE.Color(hex);
+  c.getHSL(hsl);
+  c.setHSL(hsl.h, hsl.s * BACK_TREE.sat, hsl.l * BACK_TREE.light);
+  return `#${c.lerp(BACK_TREE.haze, BACK_TREE.hazeMix).getHexString()}`;
+}
+
 // 交叉的兩片面（從任何角度看都有體積），底部在 y = 0
 function crossQuad(w, h) {
   const a = new THREE.PlaneGeometry(w, h);
@@ -75,7 +86,7 @@ function trees(group) {
       const r = k === 0 ? 0 : 0.9 + hash2(i, k) * 0.7;
       crowns.push({
         x: x + Math.cos(a) * r, y: FLOOR_Y + h + 0.3 + hash2(k, i) * 1.2 - (k === 0 ? -0.6 : 0), z: z + Math.sin(a) * r * 0.6,
-        s: 1.1 + hash2(i + k, 6) * 0.7, color: AUTUMN[(palette + Math.floor(hash2(k, i + 7) * 2)) % AUTUMN.length],
+        s: 1.1 + hash2(i + k, 6) * 0.7, color: backTreeColor(AUTUMN[(palette + Math.floor(hash2(k, i + 7) * 2)) % AUTUMN.length]),
       });
     }
   }

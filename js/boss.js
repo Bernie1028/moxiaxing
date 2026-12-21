@@ -22,6 +22,7 @@ const EMPTY_CTRL = { left: false, right: false, jump: false, jumpPressed: false,
 
 const bossEnraged = (b) => b.hp <= BOSS.hp / 2;
 const timing = (b, key) => BOSS_TIMING[key][bossEnraged(b) ? 1 : 0];
+const INHALE_STREAKS = 2; // 吸氣時每格產生的氣流線數
 const arenaLeft = () => level.boss.arenaL * TILE;
 const arenaRight = () => level.boss.arenaR * TILE;
 const arenaGround = () => (level.boss.ty + 1) * TILE;
@@ -127,11 +128,15 @@ const BOSS_STATES = {
     if (Math.sign(dx) === -b.facing && Math.abs(dx) < 260 && b.t > 12) {
       pullPlayer(p, Math.sign(dx) * timing(b, 'pull'));
     }
-    if (b.t % 2 === 0) {
-      const side = b.facing;
+    // 吸氣氣流：米白的長條速度線往嘴部收束，在秋色背景上清楚可見，玩家看得出「正在被吸」
+    const side = b.facing;
+    for (let i = 0; i < INHALE_STREAKS; i++) {
+      const sx = m.x + side * (50 + Math.random() * 140);
+      const sy = m.y + (Math.random() - 0.5) * 80;
+      const life = 20;
       spawnParticle({
-        x: m.x + side * (60 + Math.random() * 120), y: m.y + (Math.random() - 0.5) * 70,
-        vx: -side * 4, vy: 0, drag: 1.02, life: 22, color: Math.random() < 0.5 ? '#6e665c' : '#2a2632', size: 2,
+        kind: 'streak', x: sx, y: sy, vx: (m.x - sx) / life, vy: (m.y - sy) / life, life,
+        color: '#f1e8d2', glow: '241,232,210', size: 3,
       });
     }
     if (b.t >= timing(b, 'inhale')) { setBossState(b, 'bite'); SFX.bossBite(); G.shake = 6; }

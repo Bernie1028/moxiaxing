@@ -10,18 +10,28 @@ import { createPickups } from './pickups.js';
 
 const Z = { hero: 0.12, enemy: 0.02, boss: -0.15, fx: 0.35 };
 
-// 刀光：半月弧貼圖（頭亮尾淡），依出招進度旋轉掃過
+// 刀光：墨色筆刷弧（頭濃尾淡、筆鋒由細漸粗），刀口一道朱紅與米白高光；依出招進度旋轉掃過。
+// 用一般混色而非加法混色：墨色在明亮的黃昏背景上才看得見
+const SLASH_ARC = Math.PI * 1.1;
+const SLASH_STEPS = 60;
 function slashTexture() {
   const { c, ctx } = makeCanvas(256, 256);
-  const steps = 60;
-  for (let i = 0; i < steps; i++) {
-    const a0 = -Math.PI * 0.55 + (i / steps) * Math.PI * 1.1;
-    const k = i / steps;
-    ctx.strokeStyle = `rgba(235,245,255,${(k * k).toFixed(3)})`;
-    ctx.lineWidth = 6 + k * 16;
-    ctx.beginPath();
-    ctx.arc(128, 128, 100, a0, a0 + Math.PI * 1.1 / steps + 0.01);
-    ctx.stroke();
+  ctx.lineCap = 'round';
+  for (let i = 0; i < SLASH_STEPS; i++) {
+    const k = i / SLASH_STEPS;
+    const a0 = -SLASH_ARC / 2 + k * SLASH_ARC;
+    const seg = SLASH_ARC / SLASH_STEPS + 0.01;
+    const width = 4 + k * 22;
+    const arc = (r, color, w) => {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = w;
+      ctx.beginPath();
+      ctx.arc(128, 128, r, a0, a0 + seg);
+      ctx.stroke();
+    };
+    arc(100, `rgba(20,18,24,${(0.15 + k * 0.8).toFixed(3)})`, width); // 墨身
+    arc(100 + width / 2 - 1, `rgba(216,64,42,${(k * 0.9).toFixed(3)})`, 2); // 刀口朱紅
+    arc(100 + width / 2 - 3, `rgba(255,244,224,${(k * k * 0.9).toFixed(3)})`, 1.5); // 刃光
   }
   return smoothTexture(c);
 }
@@ -29,7 +39,7 @@ function slashTexture() {
 function createSlash(scene) {
   const mesh = new THREE.Mesh(
     new THREE.PlaneGeometry(1, 1),
-    new THREE.MeshBasicMaterial({ map: slashTexture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }),
+    new THREE.MeshBasicMaterial({ map: slashTexture(), transparent: true, depthWrite: false, side: THREE.DoubleSide }),
   );
   scene.add(mesh);
   return (p, x, y) => {

@@ -117,6 +117,21 @@ function mistTexture(rgb, alpha) {
   return smoothTexture(c);
 }
 
+// 一層遠山：把貼圖裡的山腳（base）對齊地平線，山不會一半埋在地坪下；山腳再蓋一條霧帶遮住接縫
+const MOUNTAIN_TEX_H = 256;
+const HORIZON_Y = FLOOR_Y - 0.6;
+function addMountainLayer(group, o, { w, h, z, mist }, cx) {
+  const y = HORIZON_Y + h * (o.base / MOUNTAIN_TEX_H - 0.5);
+  group.add(backdrop(mountainTexture(o), w, h, cx, y, z));
+  const [rgb, alpha, mistH] = mist;
+  group.add(backdrop(mistTexture(rgb, alpha), w, mistH, cx, HORIZON_Y + mistH * 0.25, z + 4));
+}
+
+// 地坪範圍：從土坡後緣鋪到近山腳下（坑洞的深淵崖壁在 terrain.js）
+const FLOOR_FRONT_Z = -1.5;
+const FLOOR_DEPTH = 64;
+const HILLS_Z = FLOOR_FRONT_Z - FLOOR_DEPTH - 2;
+
 function backdrop(tex, w, h, x, y, z, extra = {}) {
   const m = new THREE.Mesh(
     new THREE.PlaneGeometry(w, h),
@@ -235,28 +250,22 @@ export function createScenery(scene) {
     return m;
   });
 
-  const far = { seed: 11, spacing: 130, hMin: 70, hMax: 150, base: 230, top: '#6a74b0', bottom: 'rgba(214,170,170,0.9)', rim: 'rgba(255,214,170,0.6)', pagodas: [700, 1500], pagodaColor: '#525a8a', cun: '#3a3f6a' };
-  const mid = { seed: 23, spacing: 100, hMin: 50, hMax: 115, base: 238, top: '#4e5e8e', bottom: 'rgba(190,160,150,0.95)', rim: 'rgba(255,200,150,0.3)', trees: ['#8a6a8a', '#9a7a7a'] };
-  const hills = { seed: 37, spacing: 150, hMin: 25, hMax: 70, base: 244, top: '#5a4a38', bottom: '#9a7a48', rim: 'rgba(255,190,110,0.45)', trees: ['#c8582a', '#e09040', '#d8b040', '#a8321e'], cun: '#3a2a1e' };
-  group.add(backdrop(mountainTexture(far), 820, 110, cx, 30, -230));
-  group.add(backdrop(mistTexture('255,226,200', 0.7), 820, 40, cx, 6, -205));
-  group.add(backdrop(mountainTexture(mid), 560, 70, cx, 16, -150));
-  group.add(backdrop(mistTexture('255,230,205', 0.6), 560, 26, cx, 2, -130));
-  group.add(backdrop(mountainTexture(hills), 440, 36, cx, 7, -95));
-  group.add(backdrop(mistTexture('250,236,210', 0.45), 440, 14, cx, 2, -82));
+  // 三層山：遠山偏藍紫、加深色階並減淡描邊（像水墨暈染而非白線）；近山是秋色樹叢坡
+  const far = { seed: 11, spacing: 130, hMin: 70, hMax: 150, base: 230, top: '#4a5288', bottom: 'rgba(214,170,170,0.9)', rim: 'rgba(255,214,170,0.3)', pagodas: [700, 1500], pagodaColor: '#3e4474', cun: '#2e3258' };
+  const mid = { seed: 23, spacing: 100, hMin: 50, hMax: 115, base: 238, top: '#4e5e8e', bottom: 'rgba(190,160,150,0.95)', rim: 'rgba(255,200,150,0.25)', trees: ['#8a6a8a', '#9a7a7a'] };
+  const hills = { seed: 37, spacing: 150, hMin: 45, hMax: 110, base: 244, top: '#5a4a38', bottom: '#9a7a48', rim: 'rgba(255,190,110,0.45)', trees: ['#c8582a', '#e09040', '#d8b040', '#a8321e'], cun: '#3a2a1e' };
+  addMountainLayer(group, far, { w: 820, h: 110, z: -230, mist: ['255,226,200', 0.7, 40] }, cx);
+  addMountainLayer(group, mid, { w: 560, h: 70, z: -150, mist: ['255,230,205', 0.6, 26] }, cx);
+  addMountainLayer(group, hills, { w: 440, h: 40, z: HILLS_Z, mist: ['250,236,210', 0.55, 10] }, cx);
 
+  // 地坪只鋪到近山前：原本一路鋪到遠山，中景變成一大片平坦的土色，把近山樹叢整層遮住
   const floorTex = floorTexture();
-  floorTex.repeat.set(150, 60);
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(600, 230), new THREE.MeshLambertMaterial({ map: floorTex }));
+  floorTex.repeat.set(150, FLOOR_DEPTH / 4);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(600, FLOOR_DEPTH), new THREE.MeshLambertMaterial({ map: floorTex }));
   floor.rotation.x = -Math.PI / 2;
-  floor.position.set(cx, FLOOR_Y, -116.5);
+  floor.position.set(cx, FLOOR_Y, FLOOR_FRONT_Z - FLOOR_DEPTH / 2);
   floor.receiveShadow = true;
   group.add(floor);
-  const ravine = new THREE.Mesh(new THREE.PlaneGeometry(600, 60), new THREE.MeshLambertMaterial({ map: floorTex, color: '#6a5a40' }));
-  ravine.rotation.x = -Math.PI / 2;
-  ravine.position.set(cx, -1.2, -16);
-  ravine.receiveShadow = true;
-  group.add(ravine);
 
   const updateRays = makeGodRays(group);
   const updateDrift = makeDrift(group);
