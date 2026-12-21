@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { part, toonMat, collectMaterials, setFlash } from '../toon.js';
 import { taperGeometry } from './shapes.js';
+import { disposeTree } from '../util.js';
 
 const OUT = 0.016;
 const CROW_HEAD = 1.5; // 頭部放大倍率（約 3.5 頭身）
@@ -198,6 +199,6 @@ export function createCrow(scene) {
       if (e.dead) markers.length = 0;
       setFlash(materials, e.flash > 0);
     },
-    dispose() { scene.remove(root); },
+    dispose() { scene.remove(root); disposeTree(root); },
   };
 }

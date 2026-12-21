@@ -12,6 +12,7 @@ function gradientMap() {
   gradient.minFilter = THREE.NearestFilter;
   gradient.magFilter = THREE.NearestFilter;
   gradient.generateMipmaps = false;
+  gradient.userData.shared = true;
   gradient.needsUpdate = true;
   return gradient;
 }
@@ -53,6 +54,7 @@ export function outlineMat(thickness = 0.022, color = '#1c140f') {
   if (m) return m;
   m = new THREE.MeshBasicMaterial({ color, side: THREE.BackSide });
   m.userData.isOutline = true;
+  m.userData.shared = true;
   m.onBeforeCompile = (shader) => {
     shader.uniforms.uOutlineRes = outlineUniforms.uOutlineRes;
     shader.vertexShader = shader.vertexShader

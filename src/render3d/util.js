@@ -36,14 +36,15 @@ export function smoothTexture(canvas) {
   return tex;
 }
 
-// 釋放一整棵物件樹的 GPU 資源（幾何、材質、貼圖）。重新開始遊戲重建關卡時呼叫，避免記憶體累積；
-// 共用的材質或貼圖若之後仍被使用，three.js 會在下次繪製時自動重新上傳
+// 釋放一整棵物件樹的 GPU 資源（幾何、材質、貼圖），重建關卡或小兵重生時呼叫，避免記憶體累積。
+// 跨模型共用的資源（userData.shared：描邊材質、明暗貼圖）保留不釋放
 export function disposeTree(root) {
   root.traverse((o) => {
-    if (o.geometry) o.geometry.dispose();
+    if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose();
     const mats = Array.isArray(o.material) ? o.material : o.material ? [o.material] : [];
     mats.forEach((m) => {
-      Object.values(m).forEach((v) => { if (v && v.isTexture) v.dispose(); });
+      if (m.userData.shared) return;
+      Object.values(m).forEach((v) => { if (v && v.isTexture && !v.userData.shared) v.dispose(); });
       m.dispose();
     });
   });

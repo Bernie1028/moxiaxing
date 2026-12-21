@@ -489,6 +489,8 @@ function killPlayer(fell) {
 function reachGoal() {
   const g = level.goal;
   rateRun();
+  // 剩餘時辰換分改以整場用時計算：時辰每條命重算，若直接用 G.time，失手一次反而加分更多
+  G.time = Math.min(G.time, Math.max(0, LEVEL_TIME - G.runFrames / 60));
   G.goalLit = true;
   G.player.vx = 0;
   G.player.attack = 0;

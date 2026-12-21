@@ -164,17 +164,27 @@ function bindDpad(el) {
 }
 
 // 標題、過關、遊戲結束畫面：輕觸畫面任何地方等同按 Enter
+// （按鈕、「請轉橫向」遮罩、iOS 加入主畫面提示除外，點它們不會順便開始遊戲）
+const NOT_SCREEN_TAP = '.tbtn, #t-rotate, #t-ios-hint';
 function bindScreenTap() {
   document.addEventListener('pointerdown', (e) => {
     if (e.pointerType !== 'touch') return;
     enableTouch();
-    if (e.target.closest && e.target.closest('.tbtn')) return;
+    if (e.target.closest && e.target.closest(NOT_SCREEN_TAP)) return;
     if (G.state === 'title' || G.state === 'gameover' || G.state === 'clear') {
       pressVirtual('Enter');
       setTimeout(() => releaseVirtual('Enter'), 50);
       initAudio();
     }
   });
+}
+
+// 觸控模式下轉成直向：遊戲被遮罩蓋住、按鈕也點不到，所以自動暫停
+function watchPortrait() {
+  const portrait = window.matchMedia('(orientation: portrait)');
+  const check = () => { if (TOUCH.active && portrait.matches) autoPause(); };
+  if (portrait.addEventListener) portrait.addEventListener('change', check);
+  else portrait.addListener(check); // 舊版 Safari
 }
 
 function enableTouch() {
@@ -219,6 +229,7 @@ function buildTouchUI() {
   TOUCH_BUTTONS.forEach((b) => bindButton(document.getElementById(b.id), b.code));
   root.addEventListener('contextmenu', (e) => e.preventDefault());
   bindScreenTap();
+  watchPortrait();
   window.addEventListener('blur', resetAllTouch);
   document.addEventListener('visibilitychange', () => { if (document.hidden) resetAllTouch(); });
   watchOtherInputs();

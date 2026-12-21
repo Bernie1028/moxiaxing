@@ -2,7 +2,7 @@
 // 模型面向 +z；飄浮無腳，下擺碎成布條。碰撞範圍 12×15px。
 import * as THREE from 'three';
 import { part, toonMat, collectMaterials, setFlash } from '../toon.js';
-import { makeCanvas, smoothTexture } from '../util.js';
+import { makeCanvas, smoothTexture, disposeTree } from '../util.js';
 import { taperGeometry, tornJag } from './shapes.js';
 
 const OUT = 0.018;
@@ -252,6 +252,6 @@ export function createWraith(scene) {
       }
       setFlash(materials, e.flash > 0);
     },
-    dispose() { scene.remove(root); },
+    dispose() { scene.remove(root); disposeTree(root); },
   };
 }

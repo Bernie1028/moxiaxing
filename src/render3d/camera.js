@@ -8,12 +8,13 @@ const PITCH = THREE.MathUtils.degToRad(9);
 const DIST = (VH / TILE) / (2 * Math.tan(THREE.MathUtils.degToRad(FOV / 2)));
 
 // 鏡頭拉近倍率：畫面只顯示遊戲邏輯可視範圍（VW×VH）的 1/ZOOM，角色與物件看起來更大。
-// 手機橫向（畫面高度小於 SMALL_SCREEN 點）再拉近一些；魔王場地在兩種倍率下都能完整入鏡
+// 手機橫向（畫面高度小於 SMALL_SCREEN 點）再拉近一些
 const ZOOM_DESKTOP = 1.45;
 const ZOOM_MOBILE = 1.6;
 const SMALL_SCREEN = 520;
 const zoom = () => (window.innerHeight < SMALL_SCREEN ? ZOOM_MOBILE : ZOOM_DESKTOP);
-const ARENA_PULLBACK = 1.1; // 魔王戰略為拉遠
+const ARENA_PULLBACK = 1.1; // 魔王戰至少拉遠這麼多
+const ARENA_MARGIN = 16; // 魔王場地左右各多露出的像素，牆邊的主角與魔王不貼畫面邊緣
 const FOLLOW_X = 0.12; // 左右跟隨的平滑程度
 const FOLLOW_Y = 0.08; // 上下跟隨的平滑程度
 const PLAYER_AHEAD = 0.05; // 取景中心略偏角色前方（與 2D 鏡頭一致）
@@ -33,8 +34,17 @@ export function createCamera() {
   // 標題畫面與魔王戰鎖定時沿用 2D 鏡頭
   function targetX(cam2D) {
     const p = G.player;
-    if (G.state === 'title' || G.arenaLock || !p) return cam2D + VW / 2;
+    if (G.arenaLock) return arenaCenter();
+    if (G.state === 'title' || !p) return cam2D + VW / 2;
     return p.x + p.w / 2 + VW * aheadRatio() + (G.look || 0);
+  }
+
+  // 魔王戰：取景對準場地中央，並依畫面寬高比拉遠到整個場地都入鏡（16:9 小螢幕也不會切到）
+  const arenaCenter = () => ((level.boss.arenaL + level.boss.arenaR) / 2) * TILE;
+  function arenaPull() {
+    const needHalfW = ((level.boss.arenaR - level.boss.arenaL) * TILE) / 2 + ARENA_MARGIN;
+    const halfWAtOne = (VH / (2 * zoom())) * camera.aspect;
+    return Math.max(ARENA_PULLBACK, needHalfW / halfWAtOne);
   }
 
   // 拉近後的取景中心：跟著角色移動，並限制在關卡範圍內（不露出關卡外）
@@ -66,7 +76,7 @@ export function createCamera() {
 
   function update(alpha) {
     const cam2D = lerp(G.prevCamX, G.camX, alpha);
-    const pull = G.arenaLock ? ARENA_PULLBACK : 1;
+    const pull = G.arenaLock ? arenaPull() : 1;
     const { x: baseX, y: baseY } = framing(cam2D, pull);
     const target = debug || bossCloseup();
     closeup.mix = lerp(closeup.mix, target ? 1 : 0, 0.05);

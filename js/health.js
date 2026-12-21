@@ -39,8 +39,19 @@ function knockDirection(p, sourceX) {
   const ahead = dir > 0 ? p.x + p.w + 4 : p.x - 4;
   const wall = solidInColumn(Math.floor(ahead / TILE), p.y, p.y + p.h - 0.01);
   const arenaEdge = bossActive() && (ahead > arenaRight() || ahead < arenaLeft());
-  if (wall || arenaEdge) return -dir;
-  return pitBelow(ahead, p.y + p.h) ? 0 : dir; // 前方是坑：只往上彈，不把人推下去
+  const go = wall || arenaEdge ? -dir : dir;
+  const start = go > 0 ? p.x + p.w + 4 : p.x - 4;
+  return pitAlongKnock(start, go, p.y + p.h) ? 0 : go; // 擊退路線上有坑：只往上彈，不把人推下去
+}
+
+// 擊退約飛 22～28px（含落地滑行），沿路每 8px 檢查一次下方是不是坑
+const KNOCK_REACH = 32;
+const KNOCK_PROBE_STEP = 8;
+function pitAlongKnock(startX, dir, feetY) {
+  for (let d = 0; d <= KNOCK_REACH; d += KNOCK_PROBE_STEP) {
+    if (pitBelow(startX + dir * d, feetY)) return true;
+  }
+  return false;
 }
 
 // 某一欄從腳下往下到關卡底部都沒有落腳處，視為坑

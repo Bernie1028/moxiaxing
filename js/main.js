@@ -89,6 +89,7 @@ function resetGame() {
   G.result = null;
   G.bossSeen = false;
   G.parryHinted = false;
+  G.levelFresh = true; // 這份關卡還沒玩過：開始遊戲時可直接沿用，不必重建
   spawnActors();
 }
 
@@ -118,8 +119,10 @@ function updatePlay() {
   updateCamera();
   // 魔王登場與擊破演出期間玩家無法操作，時辰暫停
   const cinematic = G.boss && (G.boss.state === 'intro' || G.boss.state === 'dying');
-  if (!cinematic) G.time -= STEP;
-  G.runFrames++;
+  if (!cinematic) {
+    G.time -= STEP;
+    G.runFrames++;
+  }
   if (G.time <= 0) { G.time = 0; killPlayer(false); }
 }
 
@@ -152,16 +155,23 @@ function updateClear() {
   // 跳著碰到終點時繼續落地，不定格在空中
   updatePlayer(G.player, EMPTY_CTRL);
   updateCamera();
-  if (G.stateTimer > 150 && G.time <= 0 && startPressed()) setState('title');
+  if (G.stateTimer > 150 && G.time <= 0 && startPressed()) backToTitle();
 }
 
 function updateTitle() {
   G.camX = 40 + (Math.sin(G.frame * 0.003) * 0.5 + 0.5) * 520;
   if (startPressed()) {
-    resetGame();
+    if (!G.levelFresh) resetGame();
+    G.levelFresh = false;
     setState('play');
     G.toast = { text: '第一章　楓林晚照', life: 150 };
   }
+}
+
+// 回標題時就重設關卡：標題背景不殘留上一局（已頂的方塊、倒地的主角），開始時也不必再建一次
+function backToTitle() {
+  resetGame();
+  setState('title');
 }
 
 function rememberPrevious() {
@@ -191,8 +201,7 @@ function update() {
     case 'paused': if (pausePressed()) setState('play'); break;
     case 'dying': updateDying(); break;
     case 'clear': updateClear(); break;
-    // 回標題不重建關卡：開始新遊戲時才重建（避免重複建立 3D 地形）
-    case 'gameover': if (G.stateTimer > 60 && startPressed()) setState('title'); break;
+    case 'gameover': if (G.stateTimer > 60 && startPressed()) backToTitle(); break;
     default: break;
   }
   if (G.state !== 'paused') {
@@ -202,7 +211,8 @@ function update() {
     if (G.bossTitle > 0) G.bossTitle--;
     G.shake = Math.max(0, G.shake - 0.5);
   }
-  if (!frozen) Input.pressed = Object.create(null);
+  // 停頓中按了暫停而離開 play 時照常清空，否則保留的暫停鍵會在下一格立刻取消暫停
+  if (!frozen || G.state !== 'play') Input.pressed = Object.create(null);
 }
 
 // 切到背景（換分頁、切 App、來電）時自動暫停，回來不會措手不及

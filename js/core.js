@@ -42,6 +42,7 @@ const G = {
   look: 0,
   shake: 0,
   hitstop: 0, // 命中停頓剩餘幀數
+  musicOn: true, // 背景音樂（M 鍵或「音」切換）
   player: null,
   enemies: [],
   pickups: [], // 回氣丹（health.js）
@@ -122,10 +123,12 @@ function pollGamepad() {
   Input.pad = pad;
 }
 
-// 每個邏輯格呼叫一次：記錄方向鍵連續按住多久（換方向不中斷，放開才歸零）
+// 每個邏輯格呼叫一次：記錄方向鍵連續按住多久（換方向不中斷，放開才歸零）；
+// 左右同時按住時角色不動，也不累積，放開一邊才從走路開始
 function trackDirectionHold() {
-  const held = isDown(KEYS.left) || isDown(KEYS.right) || Input.pad.left || Input.pad.right;
-  Input.holdFrames = held ? Input.holdFrames + 1 : 0;
+  const left = isDown(KEYS.left) || Input.pad.left;
+  const right = isDown(KEYS.right) || Input.pad.right;
+  Input.holdFrames = left !== right ? Input.holdFrames + 1 : 0;
 }
 
 function readControls() {
