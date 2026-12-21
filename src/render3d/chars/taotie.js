@@ -8,7 +8,7 @@ import {
   createMaterials, buildHead, buildTorso, buildArm, buildLeg, buildHindBody, buildTail,
 } from './taotieParts.js';
 
-const SCALE = 1.4;
+const SCALE = 1.7; // 外觀放大（碰撞範圍 52×44px 不變）；衝撞時上身前壓，跳過時不會穿過身體
 const YAW = Math.PI / 2 - 0.65;
 const LEG_Y = 0.84;
 const HUNCH = 0.2;
@@ -163,7 +163,7 @@ export function createTaotie(scene) {
       seg.rotation.y = Math.sin(t * 0.06 - k * 0.6) * whip;
       seg.rotation.x = k === 0 ? -0.55 : k < 3 ? 0.05 : 0.32;
     });
-    const glow = stunned ? 0.2 : 2.2;
+    const glow = stunned ? 0.2 : 3.4;
     eyes.forEach((e) => { e.material.emissiveIntensity = glow; });
     return open;
   }

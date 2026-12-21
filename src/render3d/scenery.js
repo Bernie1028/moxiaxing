@@ -9,11 +9,12 @@ export const SUN_DIR = new THREE.Vector3(0.55, 0.32, -0.77).normalize(); // 夕�
 function skyTexture() {
   const { c, ctx } = makeCanvas(16, 512);
   const g = ctx.createLinearGradient(0, 0, 0, 512);
-  g.addColorStop(0, '#3e6cb4');
-  g.addColorStop(0.38, '#7fa4d6');
-  g.addColorStop(0.62, '#e8b8a0');
-  g.addColorStop(0.8, '#f6c88a');
-  g.addColorStop(1, '#ffe0a8');
+  // 黃昏：天頂藍紫 → 粉橘 → 地平線金橘
+  g.addColorStop(0, '#4a4f8e');
+  g.addColorStop(0.36, '#8a7ab8');
+  g.addColorStop(0.6, '#e8a090');
+  g.addColorStop(0.8, '#f6b070');
+  g.addColorStop(1, '#ffd090');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 16, 512);
   return smoothTexture(c);
@@ -192,7 +193,7 @@ export function createScenery(scene) {
   const sun = new THREE.Group();
   sun.add(new THREE.Mesh(new THREE.CircleGeometry(9, 48), new THREE.MeshBasicMaterial({ color: '#fff4d8', fog: false })));
   const sunGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: radialGlowTexture(), color: '#ffc880', transparent: true, opacity: 0.85, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }));
-  sunGlow.scale.set(120, 120, 1);
+  sunGlow.scale.set(180, 180, 1);
   sun.add(sunGlow);
   group.add(sun);
 
@@ -204,9 +205,9 @@ export function createScenery(scene) {
     return m;
   });
 
-  const far = { seed: 11, spacing: 130, hMin: 70, hMax: 150, base: 230, top: '#6a74b0', bottom: 'rgba(214,170,170,0.9)', rim: 'rgba(255,214,170,0.35)', pagodas: [700, 1500], pagodaColor: '#7884b8' };
+  const far = { seed: 11, spacing: 130, hMin: 70, hMax: 150, base: 230, top: '#6a74b0', bottom: 'rgba(214,170,170,0.9)', rim: 'rgba(255,214,170,0.6)', pagodas: [700, 1500], pagodaColor: '#525a8a' };
   const mid = { seed: 23, spacing: 100, hMin: 50, hMax: 115, base: 238, top: '#4e5e8e', bottom: 'rgba(190,160,150,0.95)', rim: 'rgba(255,200,150,0.3)', trees: ['#8a6a8a', '#9a7a7a'] };
-  const hills = { seed: 37, spacing: 150, hMin: 25, hMax: 70, base: 244, top: '#3e6248', bottom: '#7a7a48', rim: 'rgba(255,190,110,0.3)', trees: ['#c8582a', '#e09040', '#d8b040', '#6a8a3a'] };
+  const hills = { seed: 37, spacing: 150, hMin: 25, hMax: 70, base: 244, top: '#5a4a38', bottom: '#9a7a48', rim: 'rgba(255,190,110,0.45)', trees: ['#c8582a', '#e09040', '#d8b040', '#a8321e'] };
   group.add(backdrop(mountainTexture(far), 820, 110, cx, 30, -230));
   group.add(backdrop(mistTexture('255,226,200', 0.7), 820, 40, cx, 6, -205));
   group.add(backdrop(mountainTexture(mid), 560, 70, cx, 16, -150));
@@ -233,7 +234,7 @@ export function createScenery(scene) {
   return {
     update(t, camera) {
       const camX = camera.position.x;
-      sun.position.set(camX * 0.94 + 70, 22, -300);
+      sun.position.set(camX * 0.94 + 70, 9, -300); // 夕陽貼近山稜
       clouds.forEach((m, k) => { m.position.x = camX * 0.9 + m.userData.base + ((t * 0.01 * (1 + k * 0.2)) % 80); });
       updateRays(t, camX);
       updateDrift(t, camX);

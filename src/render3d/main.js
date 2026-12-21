@@ -9,7 +9,7 @@ import { createProps } from './props.js';
 import { createActors } from './actors.js';
 import { createPost } from './post.js';
 import { createVegetation } from './vegetation.js';
-import { windUniforms } from './toon.js';
+import { windUniforms, outlineUniforms } from './toon.js';
 
 let renderer = null;
 let scene = null;
@@ -33,7 +33,7 @@ function init(canvas) {
   renderer.toneMappingExposure = 1.0;
   scene = new THREE.Scene();
   // 暖色空氣霧：越遠越淡、越偏夕陽色
-  scene.fog = new THREE.Fog('#e6c6a2', 55, 320);
+  scene.fog = new THREE.Fog('#e8b890', 38, 300);
   cam = createCamera();
   lighting = createLighting(scene);
   scenery = createScenery(scene);
@@ -74,6 +74,8 @@ function applySize() {
   cam.camera.updateProjectionMatrix();
   renderer.setPixelRatio(quality.pixelRatio);
   renderer.setSize(size.w, size.h, false);
+  // 描邊以實際繪製像素計算寬度
+  outlineUniforms.uOutlineRes.value.set(size.w * quality.pixelRatio, size.h * quality.pixelRatio);
   post.setSize(size.w, size.h);
 }
 

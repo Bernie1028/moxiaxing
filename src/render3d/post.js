@@ -29,7 +29,7 @@ const GradeShader = {
       float l = dot(c.rgb, vec3(0.299, 0.587, 0.114));
       c.rgb = mix(vec3(l), c.rgb, 1.0 + uSaturation);
       // 青色暗部、暖金亮部（黃昏的冷暖對比）
-      c.rgb *= mix(vec3(0.94, 1.0, 1.05), vec3(1.06, 1.0, 0.9), smoothstep(0.2, 0.75, l));
+      c.rgb *= mix(vec3(0.93, 0.98, 1.06), vec3(1.10, 0.98, 0.84), smoothstep(0.2, 0.75, l));
       vec2 d = vUv - 0.5;
       float v = smoothstep(0.9, 0.3, length(d * vec2(1.25, 1.0)));
       c.rgb *= mix(1.0 - uVignette * 0.6, 1.0, v);
@@ -43,7 +43,7 @@ export function createPost(renderer, scene, camera, focusDist) {
   composer.addPass(new RenderPass(scene, camera));
   const bokeh = new BokehPass(scene, camera, { focus: focusDist, aperture: 0.0013, maxblur: 0.007 });
   composer.addPass(bokeh);
-  const bloom = new UnrealBloomPass(new THREE.Vector2(512, 288), 0.32, 0.5, 0.85);
+  const bloom = new UnrealBloomPass(new THREE.Vector2(512, 288), 0.32, 0.5, 0.78);
   composer.addPass(bloom);
   const grade = new ShaderPass(GradeShader);
   composer.addPass(grade);

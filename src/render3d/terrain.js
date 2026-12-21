@@ -8,8 +8,8 @@ const FRONT_Z = 0.55;  // 土坡正面位置（角色站在頂面 z = 0 一帶�
 const DEPTH = 2.0;
 const BEVEL = 0.12;
 const BOTTOM = -3;
-const GRASS = new THREE.Color('#86b043');
-const GRASS_DRY = new THREE.Color('#b8b450');
+const GRASS = new THREE.Color('#a89a48'); // 秋日草皮：偏枯黃，和地坪一致
+const GRASS_DRY = new THREE.Color('#c8a050');
 const EARTH = new THREE.Color('#8a5c3a');
 
 // 每一欄的地面頂端列（沒有地面為 -1）

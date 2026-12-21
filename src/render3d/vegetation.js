@@ -6,7 +6,7 @@ import { addWind } from './toon.js';
 import { disposeTree } from './util.js';
 
 const FLOOR_Y = 0.4;
-const AUTUMN = ['#d2452a', '#e06a2c', '#e8903a', '#f0b84a', '#e8cf5a', '#c8402a', '#8aa040'];
+const AUTUMN = ['#d2452a', '#e06a2c', '#e8903a', '#f0b84a', '#e8cf5a', '#c8402a', '#a8321e'];
 
 // 交叉的兩片面（從任何角度看都有體積），底部在 y = 0
 function crossQuad(w, h) {
@@ -92,7 +92,7 @@ function pines(group) {
     const z = -20 - hash2(31, i) * 10;
     for (let k = 0; k < 3; k++) cones.push({ x, y: FLOOR_Y + 1.5 + k * 1.3, z, sx: 1.6 - k * 0.4, sy: 1.6, sz: 1.6 - k * 0.4 });
   }
-  group.add(scatterInstanced(new THREE.ConeGeometry(1, 1.8, 7), new THREE.MeshLambertMaterial({ color: '#3e6a3a', flatShading: true }), cones, { shadow: true }));
+  group.add(scatterInstanced(new THREE.ConeGeometry(1, 1.8, 7), new THREE.MeshLambertMaterial({ color: '#4a5a34', flatShading: true }), cones, { shadow: true }));
 }
 
 function bamboo(group) {

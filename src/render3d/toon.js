@@ -40,7 +40,11 @@ export function toonMat(color, extra = {}) {
   return addRim(new THREE.MeshToonMaterial({ color, gradientMap: gradientMap(), ...extra }));
 }
 
-// 描邊：沿法線外擴後只畫背面，形成一圈墨色輪廓
+// 描邊：只畫背面，並在「螢幕空間」沿法線方向外推固定像素寬，形成一圈墨色輪廓。
+// 不受部件縮放與鏡頭遠近影響，遊玩距離下墨線也清楚、粗細一致。
+// thickness 沿用原本的世界單位參數，換算成像素：thickness × OUTLINE_PX × 畫面高度（像素）
+const OUTLINE_PX = 0.145; // 0.014（角色）在 1080p 約 2.2 像素
+export const outlineUniforms = { uOutlineRes: { value: new THREE.Vector2(1920, 1080) } };
 const outlineMats = new Map();
 export function outlineMat(thickness = 0.022, color = '#1c140f') {
   const key = `${thickness}|${color}`;
@@ -49,10 +53,14 @@ export function outlineMat(thickness = 0.022, color = '#1c140f') {
   m = new THREE.MeshBasicMaterial({ color, side: THREE.BackSide });
   m.userData.isOutline = true;
   m.onBeforeCompile = (shader) => {
-    shader.vertexShader = shader.vertexShader.replace(
-      '#include <begin_vertex>',
-      `#include <begin_vertex>\n  transformed += normalize(normal) * ${thickness.toFixed(4)};`,
-    );
+    shader.uniforms.uOutlineRes = outlineUniforms.uOutlineRes;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform vec2 uOutlineRes;')
+      .replace('#include <project_vertex>', `#include <project_vertex>
+  vec4 nClip = projectionMatrix * vec4(normalize(normalMatrix * normal), 0.0);
+  vec2 nDir = nClip.xy / max(length(nClip.xy), 1e-5);
+  float px = ${(thickness * OUTLINE_PX).toFixed(5)} * uOutlineRes.y;
+  gl_Position.xy += nDir * px * 2.0 / uOutlineRes * gl_Position.w;`);
   };
   m.customProgramCacheKey = () => `outline${key}`;
   outlineMats.set(key, m);

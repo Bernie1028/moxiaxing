@@ -7,8 +7,12 @@ const PITCH = THREE.MathUtils.degToRad(9);
 // 讓 z = 0（遊戲平面）的可見寬度剛好等於原本 2D 的 480px（30 格）
 const DIST = (VH / TILE) / (2 * Math.tan(THREE.MathUtils.degToRad(FOV / 2)));
 
-// 鏡頭拉近倍率：畫面只顯示遊戲邏輯可視範圍（VW×VH）的 1/ZOOM，角色與物件看起來更大
-const ZOOM = 1.25;
+// 鏡頭拉近倍率：畫面只顯示遊戲邏輯可視範圍（VW×VH）的 1/ZOOM，角色與物件看起來更大。
+// 手機橫向（畫面高度小於 SMALL_SCREEN 點）再拉近一些；魔王場地在兩種倍率下都能完整入鏡
+const ZOOM_DESKTOP = 1.45;
+const ZOOM_MOBILE = 1.6;
+const SMALL_SCREEN = 520;
+const zoom = () => (window.innerHeight < SMALL_SCREEN ? ZOOM_MOBILE : ZOOM_DESKTOP);
 const ARENA_PULLBACK = 1.1; // 魔王戰略為拉遠
 const FOLLOW_X = 0.12; // 左右跟隨的平滑程度
 const FOLLOW_Y = 0.08; // 上下跟隨的平滑程度
@@ -34,7 +38,7 @@ export function createCamera() {
   // 拉近後的取景中心：跟著角色移動，並限制在關卡範圍內（不露出關卡外）
   let lastPlayer = null;
   function framing(cam2D, pull) {
-    const halfH = (VH * pull) / (2 * ZOOM);
+    const halfH = (VH * pull) / (2 * zoom());
     const halfW = halfH * camera.aspect;
     const p = G.player;
     // 開場或重生（角色換新）時直接對準，不從舊位置慢慢滑過來
@@ -68,7 +72,7 @@ export function createCamera() {
     const m = closeup.mix;
     const x = lerp(baseX, closeup.x, m);
     const y = lerp(baseY, closeup.y, m);
-    const baseDist = (DIST * pull) / ZOOM;
+    const baseDist = (DIST * pull) / zoom();
     const dist = lerp(baseDist, closeup.dist, m);
     const shake = G.shake > 0 ? G.shake * 0.045 : 0;
     const sx = (G.frame % 2 ? 1 : -1) * shake;

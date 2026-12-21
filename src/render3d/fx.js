@@ -1,6 +1,6 @@
 // ===== 動態特效：光點、3D 銅錢、粒子、魔王預警／封印／飛行物、浮雲平台 =====
 import * as THREE from 'three';
-import { radialGlowTexture, wx, wy, parseColor } from './util.js';
+import { radialGlowTexture, wx, wy, parseColor, makeCanvas, smoothTexture } from './util.js';
 import { coinFaceTexture, talismanTexture } from './textures.js';
 
 const Z = { fx: 0.35 };
@@ -116,13 +116,32 @@ export function createParticles(scene) {
   };
 }
 
+// 預警光幕貼圖：底部濃紅、往上漸淡
+function warningTexture() {
+  const { c, ctx } = makeCanvas(8, 128);
+  const g = ctx.createLinearGradient(0, 128, 0, 0);
+  g.addColorStop(0, 'rgba(255,255,255,1)');
+  g.addColorStop(0.35, 'rgba(255,255,255,0.45)');
+  g.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 8, 128);
+  return smoothTexture(c);
+}
+const WARN_Z = 0.7; // 預警光幕畫在地面正面之前
+
 // ---------- 魔王的預警、封印、飛行物、墨池 ----------
 export function createBossFx(scene) {
   const red = new THREE.MeshBasicMaterial({ color: '#ff3020', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
-  const line = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.22), red);
+  const line = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.5), red);
   line.rotation.x = -Math.PI / 2;
-  const ring = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.15, 40), red);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.6, 1.4, 40), red);
   ring.rotation.x = -Math.PI / 2;
+  ring.scale.y = 0.6; // 壓成橢圓，留在土坡頂面上，不跑出前緣蓋到土層（主要提示改由直立光柱負責）
+  // 直立預警：鏡頭俯角只有 9°，平貼地面的提示看起來只是一條細線，另加面向鏡頭的紅色光幕
+  const warnTex = warningTexture();
+  const warnMat = new THREE.MeshBasicMaterial({ map: warnTex, color: '#ff3a20', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+  const pillar = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 7), warnMat);
+  const wall = new THREE.Mesh(new THREE.PlaneGeometry(1, 2.2), warnMat);
   const pool = new THREE.Mesh(new THREE.CircleGeometry(1, 32), new THREE.MeshBasicMaterial({ color: '#060508', transparent: true, opacity: 0.9 }));
   pool.rotation.x = -Math.PI / 2;
   const barrier = new THREE.Group();
@@ -141,7 +160,7 @@ export function createBossFx(scene) {
   const coneGeo = new THREE.ConeGeometry(0.14, 0.6, 5);
   const coneMat = new THREE.MeshLambertMaterial({ color: '#2a2430', emissive: '#3a0a06' });
   const shotMeshes = [];
-  scene.add(line, ring, pool, barrier);
+  scene.add(line, ring, pool, barrier, pillar, wall);
 
   function shotMesh(i, kind) {
     let m = shotMeshes[i];
@@ -193,17 +212,24 @@ export function createBossFx(scene) {
     const groundY = wy(arenaGround());
     const pulse = 0.5 + 0.5 * Math.sin(t * 0.5);
     line.visible = !!b && b.state === 'windCharge';
+    wall.visible = line.visible;
     if (line.visible) {
       const x0 = wx(b.facing > 0 ? b.x + b.w : b.x);
       const x1 = wx(b.facing > 0 ? arenaRight() : arenaLeft());
       line.scale.x = Math.abs(x1 - x0);
       line.position.set((x0 + x1) / 2, groundY + 0.02, 0);
+      wall.scale.x = Math.abs(x1 - x0);
+      wall.position.set((x0 + x1) / 2, groundY + 1.1, WARN_Z);
       red.opacity = 0.35 + pulse * 0.5;
+      warnMat.opacity = 0.35 + pulse * 0.45;
     }
     ring.visible = !!b && (b.state === 'windLeap' || b.state === 'leap');
+    pillar.visible = ring.visible;
     if (ring.visible) {
       ring.position.set(wx(b.targetX), groundY + 0.02, 0);
+      pillar.position.set(wx(b.targetX), groundY + 3.5, WARN_Z);
       red.opacity = 0.4 + pulse * 0.5;
+      warnMat.opacity = 0.45 + pulse * 0.5;
     }
     pool.visible = !!b && b.state === 'intro';
     if (pool.visible) {

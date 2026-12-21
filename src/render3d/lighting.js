@@ -5,11 +5,11 @@ const POOL_SIZE = 6;          // 固定數量：避免光源數變動造成 shad
 const LANTERN_DAYLIGHT = 0.35; // 白天燈籠只是點綴，亮度壓低
 
 export function createLighting(scene) {
-  scene.add(new THREE.HemisphereLight('#b4ccff', '#8a6a42', 1.15));
+  scene.add(new THREE.HemisphereLight('#9a90c8', '#8a6a42', 1.1)); // 暗部偏藍紫，和夕陽的暖色對比
   scene.add(new THREE.AmbientLight('#ffe8d0', 0.25));
 
   // 主光：右前上方的暖金色陽光，負責明暗與影子
-  const sun = new THREE.DirectionalLight('#ffd8a0', 2.4);
+  const sun = new THREE.DirectionalLight('#ffb070', 2.5);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
   Object.assign(sun.shadow.camera, { left: -26, right: 26, top: 16, bottom: -14, near: 1, far: 90 });
@@ -19,7 +19,7 @@ export function createLighting(scene) {
   scene.add(sun, sun.target);
 
   // 輪廓光：從畫面右後方（夕陽方向）打來，讓角色與樹冠邊緣發亮
-  const rim = new THREE.DirectionalLight('#ff9a5a', 1.4);
+  const rim = new THREE.DirectionalLight('#ff9a5a', 2.1);
   scene.add(rim, rim.target);
 
   const pool = [];
@@ -43,7 +43,7 @@ export function createLighting(scene) {
 
   // sources：props 登記的光源；選離鏡頭最近的幾盞實際點亮
   function update(t, focusX, sources, heroPos, bossInfo) {
-    sun.position.set(focusX + 16, 28, 20);
+    sun.position.set(focusX + 24, 13, 12); // 太陽壓低：影子拉長
     sun.target.position.set(focusX, 4, -2);
     rim.position.set(focusX + 20, 14, -24);
     rim.target.position.set(focusX, 4, 0);

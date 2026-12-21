@@ -30,8 +30,9 @@ function brush(ctx, w, h, seed, colors, count, size) {
 export function earthTexture() {
   return painted(256, 256, (ctx, w, h) => {
     const g = ctx.createLinearGradient(0, 0, 0, h);
-    g.addColorStop(0, '#9a6a44');
-    g.addColorStop(1, '#7a4f34');
+    // 土坡正面：上緣暖、往下漸暗，把視線留在上方的遊玩層
+    g.addColorStop(0, '#8a5a38');
+    g.addColorStop(1, '#3a2418');
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, w, h);
     brush(ctx, w, h, 3, ['#a87650', '#7e5038', '#94643f', '#b88a5e'], 420, 7);
@@ -44,11 +45,11 @@ export function earthTexture() {
       for (let x = 0; x <= w; x += 16) ctx.lineTo(x, y + Math.sin(x * 0.05 + i) * 4);
       ctx.stroke();
     }
-    for (let i = 0; i < 26; i++) {
+    for (let i = 0; i < 12; i++) {
       const x = hash2(i, 11) * w;
       const y = hash2(11, i) * h;
       const r = 3 + hash2(i, 12) * 6;
-      ctx.fillStyle = '#8a8478';
+      ctx.fillStyle = '#6a6258';
       ctx.beginPath();
       ctx.ellipse(x, y, r, r * 0.7, 0, 0, Math.PI * 2);
       ctx.fill();
@@ -188,8 +189,8 @@ export function grassBladeTexture() {
       const hgt = 60 + hash2(61, i) * 64;
       const lean = (hash2(i, 62) - 0.5) * 40;
       const g = ctx.createLinearGradient(0, 128, 0, 128 - hgt);
-      g.addColorStop(0, '#4f7a2c');
-      g.addColorStop(1, hash2(i, 63) < 0.3 ? '#e8d070' : '#b8dc6a');
+      g.addColorStop(0, '#6a5a2a');
+      g.addColorStop(1, hash2(i, 63) < 0.3 ? '#e8c060' : '#d0b458');
       ctx.fillStyle = g;
       ctx.beginPath();
       ctx.moveTo(x - 4, 128);
@@ -203,12 +204,12 @@ export function grassBladeTexture() {
 // 垂在崖邊的草簾（上緣實、下緣鋸齒）
 export function grassFringeTexture() {
   return painted(128, 64, (ctx) => {
-    ctx.fillStyle = '#6c9c3a';
+    ctx.fillStyle = '#8a8238';
     ctx.fillRect(0, 0, 128, 14);
     for (let i = 0; i < 40; i++) {
       const x = i * 3.3;
       const len = 14 + hash2(i, 71) * 40;
-      ctx.fillStyle = hash2(71, i) < 0.4 ? '#8cbc48' : '#5a8a30';
+      ctx.fillStyle = hash2(71, i) < 0.4 ? '#b0a048' : '#7a6c30';
       ctx.beginPath();
       ctx.moveTo(x - 3, 10);
       ctx.lineTo(x + 3, 10);
@@ -280,9 +281,10 @@ export function cloudTexture(seed) {
 // 地坪（遠處草原）
 export function floorTexture() {
   const tex = painted(128, 128, (ctx, w, h) => {
-    ctx.fillStyle = '#7a9a48';
+    // 秋日枯草：枯金、赭黃、暗橘（不再是一整片黃綠）
+    ctx.fillStyle = '#a8843e';
     ctx.fillRect(0, 0, w, h);
-    brush(ctx, w, h, 8, ['#8cae54', '#6a8a3c', '#a8c060', '#c8a850'], 220, 10);
+    brush(ctx, w, h, 8, ['#c09a4a', '#94642e', '#c8a050', '#7d6a3a', '#b0763a'], 240, 10);
   }, { repeat: true });
   return tex;
 }

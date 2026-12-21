@@ -17,7 +17,7 @@ export function createMaterials() {
     claw: toonMat('#d2bc84'),
     fang: toonMat('#f0dfa8'),
     maw: toonMat('#ff8a2a', { emissive: new THREE.Color('#ff6a10'), emissiveIntensity: 1.6 }),
-    eye: toonMat('#ffd040', { emissive: new THREE.Color('#ffaa20'), emissiveIntensity: 2.2 }),
+    eye: toonMat('#ffd040', { emissive: new THREE.Color('#ffaa20'), emissiveIntensity: 3.4 }),
     pupil: toonMat('#c81e10'),
   };
 }
@@ -149,7 +149,7 @@ function buildFace(mats, head) {
     head.add(buildHorn(mats, s));
   });
   return [-1, 1].map((s) => {
-    const e = part(new THREE.SphereGeometry(0.045, 12, 8), mats.eye, { outline: 0.008 });
+    const e = part(new THREE.SphereGeometry(0.058, 12, 8), mats.eye, { outline: 0.008 });
     e.position.set(s * 0.115, 0.07, 0.22);
     e.scale.set(1.3, 0.7, 0.8);
     e.rotation.set(0, s * 0.45, s * -0.4);
