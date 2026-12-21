@@ -77,25 +77,40 @@ function coinIcon(x, y, r) {
   sctx.fillRect((x - 1.5) * u, (y - 1.5) * u, 3 * u, 3 * u);
 }
 
-// 血條（參考元祖洛克人）：左上直式、一格一格，由下往上填；低血量時閃爍
+// 直式卷軸上下的橫向木軸
+function hRoller(x, y, w) {
+  const u = U();
+  sctx.fillStyle = '#4a2e1c';
+  sctx.fillRect(x * u, y * u, w * u, 3 * u);
+  sctx.fillStyle = 'rgba(255,214,160,0.45)';
+  sctx.fillRect((x + 1) * u, (y + 0.8) * u, (w - 2) * u, 0.8 * u);
+  sctx.fillStyle = '#2a1a10';
+  sctx.fillRect((x - 1) * u, (y - 0.3) * u, 1.4 * u, 3.6 * u);
+  sctx.fillRect((x + w - 0.4) * u, (y - 0.3) * u, 1.4 * u, 3.6 * u);
+}
+
+// 血條（參考元祖洛克人的直式一格一格，由下往上填）：做成直式小卷軸——紙底、上下木軸、墨色格子，
+// 頂端蓋一枚「氣」字印；低於 LOW_HP 轉朱紅並閃爍
 const HP_TICK = 2.4; // 每格高度（含間隔）
+const HP_W = 8;
 function drawHealthBar(x, y) {
   const p = G.player;
   if (!p) return;
   const u = U();
   const h = HEALTH.max * HP_TICK + 2;
-  sctx.fillStyle = OUTLINE;
-  sctx.fillRect((x - 1) * u, (y - 1) * u, 9 * u, (h + 2) * u);
-  sctx.fillStyle = 'rgba(42,32,38,0.9)';
-  sctx.fillRect(x * u, y * u, 7 * u, h * u);
-  const low = p.hp <= LOW_HP && Math.floor(G.frame / 8) % 2 === 0;
-  sctx.fillStyle = low ? VERMILION : '#f1e8d2';
-  for (let i = 0; i < p.hp; i++) {
+  sctx.fillStyle = PAPER;
+  sctx.fillRect(x * u, y * u, HP_W * u, h * u);
+  hRoller(x - 1, y - 3, HP_W + 2);
+  hRoller(x - 1, y + h, HP_W + 2);
+  const low = p.hp <= LOW_HP;
+  const blinkOff = low && Math.floor(G.frame / 8) % 2 === 1;
+  for (let i = 0; i < HEALTH.max; i++) {
     const ty = y + h - 1 - (i + 1) * HP_TICK;
-    sctx.fillRect((x + 1) * u, (ty + 0.5) * u, 5 * u, (HP_TICK - 0.8) * u);
+    const filled = i < p.hp;
+    sctx.fillStyle = !filled ? 'rgba(42,38,34,0.12)' : low ? (blinkOff ? '#e0745a' : VERMILION) : INK;
+    sctx.fillRect((x + 1.5) * u, (ty + 0.5) * u, (HP_W - 3) * u, (HP_TICK - 0.8) * u);
   }
-  sctx.fillStyle = 'rgba(232,160,90,0.5)';
-  sctx.fillRect((x + 1) * u, (y + 1) * u, 1 * u, (h - 2) * u);
+  seal('氣', x + HP_W / 2, y - 10.5, 12);
 }
 
 function hatIcon(x, y) {
@@ -126,7 +141,7 @@ function drawHUD() {
   drawBossTitle();
   const L = SAFE.l; // 避開瀏海／動態島
   const R = VW - SAFE.r;
-  drawHealthBar(L + 12, 32);
+  drawHealthBar(L + 12, 44);
   panel(L + 10, 7, 114, 18);
   coinIcon(L + 21, 16, 5);
   text(`× ${G.emberCount}`, L + 30, 16.5, 10, INK, 'left', 700, null);
@@ -149,15 +164,20 @@ function wash(alpha) {
   sctx.fillRect(0, 0, screen.width, screen.height);
 }
 
+const PAUSE_W = 140; // 暫停卷軸寬度
+
 // 依操作方式切換提示文字（觸控裝置顯示觸控說法）
 const hint = (keys, touch) => (typeof TOUCH !== 'undefined' && TOUCH.active ? touch : keys);
 
 function drawOverlay() {
   const blink = Math.floor(G.frame / 30) % 2 === 0;
   if (G.state === 'paused') {
-    wash(0.6);
-    text('暫　停', VW / 2, VH / 2 - 8, 26, MOONLIT, 'center');
-    text(hint('按 P／Esc 繼續', '點「暫停」繼續'), VW / 2, VH / 2 + 18, 9, DIM, 'center', 500);
+    // 暫停：置中展開一幅卷軸，墨字寫在紙上、蓋朱印（和 HUD 面板同一套語彙）
+    wash(0.45);
+    panel(VW / 2 - PAUSE_W / 2, VH / 2 - 30, PAUSE_W, 56);
+    text('暫　停', VW / 2, VH / 2 - 10, 26, INK, 'center', 700, null);
+    seal('停', VW / 2 + 40, VH / 2 - 4, 12);
+    text(hint('按 P／Esc 繼續', '點「暫停」繼續'), VW / 2, VH / 2 + 15, 9, INK, 'center', 600, null);
   } else if (G.state === 'gameover') {
     wash(Math.min(0.75, G.stateTimer / 60));
     text('勝敗乃兵家常事', VW / 2, VH / 2 - 18, 24, MOONLIT, 'center');
@@ -229,7 +249,9 @@ function drawBossBar() {
   const w = 200;
   const x = (VW - w) / 2; // 依畫面寬度置中
   const y = 250;
-  text('凶獸・饕餮', x, y - 10, 13, MOONLIT, 'left', 700, 'rgba(8,10,18,0.85)', FONT); // 名號用楷書：小字行書難認
+  // 名號：和血條左緣對齊，前面一枚「凶」字小印，和血條框之間留空隙（名號用楷書：小字行書難認）
+  seal('凶', x + 4, y - 16, 10);
+  text('凶獸・饕餮', x + 12, y - 15.5, 13, MOONLIT, 'left', 700, 'rgba(8,10,18,0.85)', FONT);
   // 血條外框：米白雙線，呼應卷軸面板
   sctx.fillStyle = 'rgba(244,236,218,0.85)';
   sctx.fillRect((x - 4) * u, (y - 4) * u, (w + 8) * u, 13 * u);

@@ -9,6 +9,10 @@ const OUT = 0.018;
 const WRAITH_HEAD = 1.45; // 頭部放大倍率（約 3.5 頭身）
 const WRAITH_SCALE = 1.15;
 const v2 = (pts) => pts.map(([x, y]) => new THREE.Vector2(x, y));
+const JAW_TEETH = 6;
+const WISP_COLORS = ['200,40,40', '255,70,60', '90,208,160', '170,30,30'];
+// 碎布條：[繞身角度, 長度, 材質]
+const RAGS = [[-0.9, 0.34, 'robe'], [-0.25, 0.26, 'robeRed'], [0.4, 0.38, 'robe'], [1.1, 0.28, 'robeRed']];
 
 // 骷髏臉貼圖（u=0.25 為正面）：深眼窩、倒心鼻孔、上排牙
 function skullTexture() {
@@ -60,11 +64,23 @@ function buildHead(mats) {
   const skull = part(new THREE.SphereGeometry(0.15, 18, 14), mats.skull, { outline: 0.012 });
   skull.scale.set(0.9, 1.1, 0.9);
   head.add(skull);
-  const jaw = part(new THREE.SphereGeometry(0.075, 12, 8), mats.bone, { outline: 0.01 });
-  jaw.position.set(0, -0.11, 0.04);
-  jaw.scale.set(1, 0.55, 0.9);
+  // 下顎：往前突出的骨顎，前緣一排尖牙（設定圖的骷髏張口露齒）
+  const jaw = part(new THREE.SphereGeometry(0.085, 12, 8), mats.bone, { outline: 0.01 });
+  jaw.position.set(0, -0.12, 0.06);
+  jaw.scale.set(1, 0.6, 1);
   head.add(jaw);
+  for (let k = 0; k < JAW_TEETH; k++) {
+    const tooth = new THREE.Mesh(new THREE.ConeGeometry(0.009, 0.035, 4), mats.bone);
+    const a = (k / (JAW_TEETH - 1) - 0.5) * 1.6;
+    tooth.position.set(Math.sin(a) * 0.06, -0.085, 0.07 + Math.cos(a) * 0.055);
+    head.add(tooth);
+  }
   const eyes = [-1, 1].map((s) => {
+    // 深眼窩：紅眼嵌在一圈墨黑凹陷裡，骷髏臉才有立體感，不像平面面具
+    const socket = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 8), mats.socket);
+    socket.position.set(s * 0.048, 0.012, 0.112);
+    socket.scale.set(1, 1.1, 0.5);
+    head.add(socket);
     const e = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 6), mats.eye); // 紅眼加大：遊玩距離下也看得到
     e.position.set(s * 0.048, 0.01, 0.125);
     head.add(e);
@@ -98,6 +114,20 @@ function buildHead(mats) {
     hair.push(pivot);
   }
   return { head, eyes, hair };
+}
+
+// 袍擺的長條碎布：從下擺垂下、隨風飄動（設定圖下擺是一條條撕裂的長布）
+function buildRags(mats, body) {
+  return RAGS.map(([a, len, mat]) => {
+    const pivot = new THREE.Group();
+    pivot.position.set(Math.sin(a) * 0.2, 0.06, Math.cos(a) * 0.13);
+    const strip = part(new THREE.PlaneGeometry(0.06, len), mats[mat], { outline: 0.006 });
+    strip.position.y = -len / 2;
+    pivot.add(strip);
+    pivot.rotation.y = a;
+    body.add(pivot);
+    return pivot;
+  });
 }
 
 function buildChest(mats, body) {
@@ -170,6 +200,7 @@ export function createWraith(scene) {
     flesh: toonMat('#8a2a34', { side: THREE.DoubleSide }),
     ribs: toonMat('#c87a7a'),
     eye: toonMat('#ff3020', { emissive: new THREE.Color('#ff2010'), emissiveIntensity: 1.6 }),
+    socket: new THREE.MeshBasicMaterial({ color: '#160a0a' }),
   };
   const root = new THREE.Group();
   const body = new THREE.Group();
@@ -182,6 +213,7 @@ export function createWraith(scene) {
   inner.position.y = -0.04;
   body.add(inner);
   buildChest(mats, body);
+  const rags = buildRags(mats, body);
   const { head, eyes, hair } = buildHead(mats);
   // Q 版：頭放大、整體放大，畫面上看得清楚（碰撞範圍不變）
   head.scale.setScalar(WRAITH_HEAD);
@@ -189,8 +221,8 @@ export function createWraith(scene) {
   body.add(head);
   const arms = [buildClawArm(mats, -1), buildClawArm(mats, 1)];
   arms.forEach((a) => body.add(a.shoulder));
-  // 鬼火：繞身飄動的紅綠火點（以光暈呈現）
-  const wisps = [0, 1, 2, 3].map(() => {
+  // 鬼火：繞身飄動的妖氣（以光暈呈現）：暗紅為主、少量青綠，和設定圖一致，不再是青藍光暈
+  const wisps = WISP_COLORS.map(() => {
     const o = new THREE.Object3D();
     root.add(o);
     return o;
@@ -200,7 +232,7 @@ export function createWraith(scene) {
   const materials = collectMaterials(root);
   const markers = [
     ...eyes.map((obj) => ({ obj, r: 0.17, rgb: '255,40,30', a: 0.9 })),
-    ...wisps.map((obj, k) => ({ obj, r: 0.3, rgb: k % 2 ? '120,255,170' : '255,60,60', a: 0.45 })),
+    ...wisps.map((obj, k) => ({ obj, r: 0.3, rgb: WISP_COLORS[k], a: 0.5 })),
   ];
 
   function animateRobe(t) {
@@ -228,6 +260,10 @@ export function createWraith(scene) {
       a.fingers.forEach((f, k) => { f.rotation.x = -0.6 + Math.sin(e.anim * 0.1 + k + i) * 0.3; });
     });
     hair.forEach((h, k) => { h.rotation.x = 0.25 + Math.sin(t * 0.08 + k) * 0.08; });
+    rags.forEach((r, k) => {
+      r.rotation.x = 0.35 + Math.sin(t * 0.11 + k * 1.7) * 0.25;
+      r.rotation.z = Math.sin(t * 0.09 + k) * 0.15;
+    });
     wisps.forEach((o, k) => {
       const a = t * 0.03 + (k / wisps.length) * Math.PI * 2;
       o.position.set(Math.cos(a) * 0.45, 0.15 + k * 0.16 + Math.sin(t * 0.07 + k) * 0.08, Math.sin(a) * 0.25);

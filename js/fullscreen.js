@@ -61,7 +61,7 @@ function closeIOSHint() {
 }
 
 const FS_CSS = `
-  #t-full { right: calc(150px + env(safe-area-inset-right)); }
+  #t-full { right: calc(196px + env(safe-area-inset-right)); }
   #t-ios-hint { position: fixed; left: 50%; top: calc(12px + env(safe-area-inset-top)); transform: translateX(-50%);
     display: none; align-items: center; gap: 10px; max-width: 86vw; padding: 8px 12px; border-radius: 10px;
     background: rgba(20,16,14,0.85); border: 1px solid rgba(241,232,210,0.5); color: #f1e8d2; pointer-events: auto;

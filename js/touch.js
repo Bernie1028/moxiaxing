@@ -39,9 +39,13 @@ const TOUCH_CSS = `
     background: rgba(160,40,30,0.78); border: 1.5px solid rgba(250,240,225,0.85); color: #f8efe0;
     box-shadow: inset 0 0 0 2px rgba(160,40,30,0.78), inset 0 0 0 3px rgba(250,240,225,0.5); }
   .tsmall.on { background: rgba(200,70,50,0.9); }
+  /* 右上只常駐「暫停」與「卷」；點「卷」才往左展開音樂、畫質、滿版，平時不佔遊玩畫面 */
   #t-pause { right: calc(12px + env(safe-area-inset-right)); }
-  #t-music { right: calc(58px + env(safe-area-inset-right)); }
-  #t-quality { right: calc(104px + env(safe-area-inset-right)); }
+  #t-menu { right: calc(58px + env(safe-area-inset-right)); font-family: "${CALLI_FONT}", "Kaiti TC", serif; font-size: 24px; font-weight: 400; }
+  #t-music { right: calc(104px + env(safe-area-inset-right)); }
+  #t-quality { right: calc(150px + env(safe-area-inset-right)); }
+  #t-music, #t-quality, #t-full { display: none; }
+  body.tmenu-open #t-music, body.tmenu-open #t-quality, body.tmenu-open #t-full { display: flex; }
   #t-rotate { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; text-align: center;
     background: rgba(7,8,13,0.92); color: #f1e8d2; font: 26px "${KAI_FONT}", "Kaiti TC", "STKaiti", serif; line-height: 1.6; pointer-events: auto; }
   @media (orientation: portrait) { body.touch-on #t-rotate { display: flex; } }
@@ -104,6 +108,26 @@ function bindButton(el, code) {
     el.classList.remove('on');
     releaseVirtual(code);
   });
+}
+
+// 「卷」選單鈕：展開／收起音樂、畫質、滿版；選了其中一項就自動收起
+const MENU_ITEMS = '#t-music, #t-quality, #t-full';
+const MENU_CLOSE_MS = 200;
+function bindMenu(menuEl) {
+  const toggle = (open) => {
+    document.body.classList.toggle('tmenu-open', open);
+    menuEl.classList.toggle('on', open);
+  };
+  menuEl.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    toggle(!document.body.classList.contains('tmenu-open'));
+    initAudio();
+  });
+  document.addEventListener('pointerup', (e) => {
+    // 稍等一下再收起：「滿版」是在 click（pointerup 之後）才觸發，太早隱藏會收不到
+    if (e.target.closest && e.target.closest(MENU_ITEMS)) setTimeout(() => toggle(false), MENU_CLOSE_MS);
+  });
+  touchResets.push(() => toggle(false));
 }
 
 // 一指跳斬：按著「躍」的手指滑進「斬」時出一刀，跳鍵維持按住（長按跳不中斷）；
@@ -249,11 +273,13 @@ function buildTouchUI() {
   root.id = 'touch';
   root.innerHTML = '<div id="t-dpad" class="tbtn"><span>◀</span><span>▶</span></div>'
     + TOUCH_BUTTONS.map((b) => `<div id="${b.id}" class="tbtn${b.small ? ' tsmall' : ''}">${b.label}</div>`).join('')
+    + '<div id="t-menu" class="tbtn tsmall">卷</div>'
     + '<div id="t-rotate">請將手機轉為橫向<br>以獲得最佳遊玩體驗</div>';
   document.body.appendChild(root);
   bindDpad(document.getElementById('t-dpad'));
   TOUCH_BUTTONS.forEach((b) => bindButton(document.getElementById(b.id), b.code));
   bindJumpSlash(document.getElementById('t-jump'), document.getElementById('t-attack'));
+  bindMenu(document.getElementById('t-menu'));
   root.addEventListener('contextmenu', (e) => e.preventDefault());
   bindScreenTap();
   watchPortrait();

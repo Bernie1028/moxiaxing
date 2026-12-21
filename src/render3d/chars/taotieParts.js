@@ -7,15 +7,22 @@ import { taperGeometry } from './shapes.js';
 
 export const OUT = 0.022;
 
+// 設定圖是暗銅綠盔甲、暗金鑲邊、深褐獸皮。黃昏的暖色主光很強，底色要壓暗、偏冷，
+// 遊戲裡才不會被洗成淺薄荷綠與橘紅；輪廓光也比一般角色弱，避免邊緣泛白像塑膠
+const BOSS_RIM = {
+  uRimColor: { value: new THREE.Color('#ffcf9a') },
+  uRimStrength: { value: 0.22 },
+};
 export function createMaterials() {
+  const mat = (color, extra = {}) => toonMat(color, extra, BOSS_RIM);
   return {
-    flesh: toonMat('#4a3428'),
-    fleshDark: toonMat('#33241c'),
-    bronze: toonMat('#356b55', { emissive: new THREE.Color('#06100c'), emissiveIntensity: 1 }),
-    bronzeDark: toonMat('#244a3c'),
-    gold: toonMat('#c0a25a'),
-    claw: toonMat('#d2bc84'),
-    fang: toonMat('#f0dfa8'),
+    flesh: mat('#22170f'),
+    fleshDark: mat('#170f0a'),
+    bronze: mat('#183a2e', { emissive: new THREE.Color('#04100b'), emissiveIntensity: 1 }),
+    bronzeDark: mat('#0f241d'),
+    gold: mat('#a8843c', { emissive: new THREE.Color('#2a1c06'), emissiveIntensity: 1 }),
+    claw: mat('#c8b07a'),
+    fang: mat('#e8dcc0'),
     maw: toonMat('#ff8a2a', { emissive: new THREE.Color('#ff6a10'), emissiveIntensity: 1.6 }),
     eye: toonMat('#ffd040', { emissive: new THREE.Color('#ffaa20'), emissiveIntensity: 3.4 }),
     pupil: toonMat('#c81e10'),
