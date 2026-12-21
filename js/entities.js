@@ -2,15 +2,21 @@
 // ===== 物理、角色、敵人、道具與粒子 =====
 const PHYS = {
   accelGround: 0.15,
-  accelAir: 0.1,
+  accelAir: 0.12,
   walk: 1.5,
   run: 2.4,
   friction: 0.2,
-  airDrag: 0.04,
+  airDrag: 0.09, // 空中放開方向鍵時的減速：不會像在冰上一樣滑過落腳點
   jump: 5.2,
   jumpRunBonus: 0.3,
   gravHold: 0.23,
   grav: 0.42,
+  apexGrav: 0.25, // 按住跳鍵經過最高點時的重力：略為滯空，落點更好瞄
+  apexBand: 0.8, // |垂直速度| 小於此值視為最高點附近
+  jumpCut: 0.55, // 上升中放開跳鍵：上升速度乘上此值（小跳）
+  jumpCutMinVy: -2, // 上升速度比這還快時才截斷
+  turnGround: 2.2, // 轉向時的加速倍率
+  turnAir: 2.6,
   maxFall: 6.5,
   coyote: 6,
   buffer: 7,
@@ -18,7 +24,8 @@ const PHYS = {
   stompHold: 6.4,
 };
 // 斬擊：前搖 → 判定 → 收招，收招期間無法再出招（Capcom 式的出招承諾感）
-const ATTACK = { total: 20, activeStart: 4, activeEnd: 10, cooldown: 6, reach: 24, height: 18 };
+// buffer：收招或冷卻中提早按的斬會記住這麼多格，一可以出招就自動出（連斬不會被吃掉）
+const ATTACK = { total: 20, activeStart: 4, activeEnd: 10, cooldown: 4, buffer: 12, reach: 24, height: 18 };
 // 命中停頓（hitstop）幀數
 const HITSTOP = { slash: 7, stomp: 5, bump: 4 };
 const BLOB_SPEED = 0.4;
@@ -100,7 +107,7 @@ function makePlayer(x, y) {
   return {
     x, y, w: 10, h: PLAYER_H, vx: 0, vy: 0, onGround: false, facing: 1, prevX: x, prevY: y,
     coyote: 0, jumpBuf: 0, ride: null, anim: 0, combo: 0, inv: 0, hp: HEALTH.max, hurt: 0, safeX: x, safeY: y, prevBottom: y + PLAYER_H, fell: false,
-    attack: 0, attackCd: 0, squash: 0, stretch: 0,
+    attack: 0, attackCd: 0, attackBuf: 0, jumpCuttable: false, squash: 0, stretch: 0,
   };
 }
 
@@ -236,7 +243,8 @@ function applyRunInput(p, c) {
     if (p.attack === 0) p.facing = want;
     // 以「朝輸入方向的速度」計算，加速最多到上限為止（不會無限加速）
     const speed = p.vx * want;
-    if (speed < max) p.vx = want * Math.min(max, speed + accel * (turning ? 2.2 : 1));
+    const turnBoost = p.onGround ? PHYS.turnGround : PHYS.turnAir;
+    if (speed < max) p.vx = want * Math.min(max, speed + accel * (turning ? turnBoost : 1));
     if (turning && p.onGround && Math.abs(p.vx) > 1 && G.frame % 4 === 0) puff(p.x + p.w / 2, p.y + p.h, 1);
   } else {
     const f = groundAttack ? PHYS.friction * 1.5 : p.onGround ? PHYS.friction : PHYS.airDrag;
@@ -254,16 +262,30 @@ function applyJump(p, c) {
     p.jumpBuf = 0;
     p.ride = null;
     p.stretch = 1;
+    p.jumpCuttable = true;
     SFX.jump();
     puff(p.x + p.w / 2, p.y + p.h, 4);
   }
-  const g = c.jump && p.vy < 0 ? PHYS.gravHold : PHYS.grav;
-  p.vy = Math.min(p.vy + g, PHYS.maxFall);
+  // 小跳：自己起跳後、還在快速上升時放開跳鍵，截斷上升速度（踏頂反彈與受傷擊退不受影響）
+  if (p.vy >= 0 || c === HURT_CTRL) p.jumpCuttable = false;
+  if (p.jumpCuttable && !c.jump && p.vy < PHYS.jumpCutMinVy) {
+    p.vy *= PHYS.jumpCut;
+    p.jumpCuttable = false;
+  }
+  p.vy = Math.min(p.vy + jumpGravity(p, c), PHYS.maxFall);
+}
+
+function jumpGravity(p, c) {
+  if (!c.jump || p.onGround) return PHYS.grav;
+  if (Math.abs(p.vy) < PHYS.apexBand) return PHYS.apexGrav;
+  return p.vy < 0 ? PHYS.gravHold : PHYS.grav;
 }
 
 function applyAttack(p, c) {
   if (p.attackCd > 0) p.attackCd--;
-  if (c.attackPressed && p.attack === 0 && p.attackCd === 0) {
+  p.attackBuf = c.attackPressed ? ATTACK.buffer : Math.max(0, p.attackBuf - 1);
+  if (p.attackBuf > 0 && p.attack === 0 && p.attackCd === 0) {
+    p.attackBuf = 0;
     p.attack = 1;
     p.hitIds = new Set();
     SFX.slash();

@@ -162,7 +162,9 @@ function drawOverlay() {
     text('勝敗乃兵家常事', VW / 2, VH / 2 - 18, 24, MOONLIT, 'center');
     text('大俠請重新來過', VW / 2, VH / 2 + 8, 11, EMBER, 'center', 700);
     text(`分數 ${G.score}　銅錢 ${G.emberCount}`, VW / 2, VH / 2 + 28, 9, DIM, 'center', 500);
-    if (G.stateTimer > 60 && blink) text(hint('按 Enter 回到標題', '輕觸畫面回到標題'), VW / 2, VH / 2 + 46, 9, DIM, 'center', 500);
+    if (G.stateTimer <= RESULT_READY) return;
+    if (blink) text(hint('Enter／空白鍵 從最近的驛站接關　Esc 回到標題', '輕觸畫面 從最近的驛站接關　「暫停」回到標題'), VW / 2, VH / 2 + 46, 9, MOONLIT, 'center', 600);
+    text('接關：分數減半，評等最高為乙', VW / 2, VH / 2 + 60, 8.5, DIM, 'center', 500);
   } else if (G.state === 'clear' && G.stateTimer > 50) {
     wash(Math.min(0.55, (G.stateTimer - 50) / 80));
     text('第一章　楓林晚照', VW / 2, VH / 2 - 40, 12, DIM, 'center', 600);
@@ -171,19 +173,22 @@ function drawOverlay() {
     text(`銅錢 ${G.emberCount} / ${G.totalEmbers}`, VW / 2, VH / 2 + 8, 10, MOONLIT, 'center', 500);
     text(`分數 ${G.score}`, VW / 2, VH / 2 + 22, 10, EMBER, 'center', 700);
     drawResult();
-    if (G.stateTimer > 150 && G.time <= 0 && blink) text(hint('按 Enter 回到標題', '輕觸畫面回到標題'), VW / 2, VH / 2 + 74, 9, DIM, 'center', 500);
+    if (G.time > 0 && G.stateTimer > 60) text(hint('按 Enter 略過', '輕觸畫面略過'), VW / 2, VH / 2 + 84, 8.5, DIM, 'center', 500);
+    if (resultReady() && blink) text(hint('Enter／空白鍵 再戰一回　Esc 回到標題', '輕觸畫面 再戰一回　「暫停」回到標題'), VW / 2, VH / 2 + 84, 9, MOONLIT, 'center', 600);
   }
 }
 
-// 過關評等（甲乙丙印章）、用時與受傷、最佳紀錄
+// 過關評等（甲乙丙印章）、用時與受傷、各項得分與下一級提示、最佳紀錄
 function drawResult() {
   const r = G.result;
   if (!r) return;
   seal(r.grade, VW / 2 - 92, VH / 2 + 15, 26);
   text(`用時 ${formatTime(r.sec)}　受傷 ${r.hurts} 次　失手 ${r.deaths} 次`, VW / 2, VH / 2 + 36, 9.5, MOONLIT, 'center', 500);
+  const marks = partMarks(r.parts);
+  text(r.hint ? `${marks}　｜　${r.hint}` : marks, VW / 2, VH / 2 + 51, 9.5, r.hint ? EMBER : MOONLIT, 'center', 600);
   if (!r.saved) return;
   const mark = (flag) => (flag ? '（新紀錄）' : '');
-  text(`最佳分數 ${r.best.bestScore}${mark(r.newScore)}　最快 ${formatTime(r.best.bestTime)}${mark(r.newTime)}`, VW / 2, VH / 2 + 52, 9.5, r.newScore || r.newTime ? EMBER : DIM, 'center', 600);
+  text(`最佳分數 ${r.best.bestScore}${mark(r.newScore)}　最快 ${formatTime(r.best.bestTime)}${mark(r.newTime)}`, VW / 2, VH / 2 + 66, 9.5, r.newScore || r.newTime ? EMBER : DIM, 'center', 600);
 }
 
 function drawTitle() {
@@ -196,6 +201,8 @@ function drawTitle() {
   text('墨俠行', VW / 2, 78, 54, MOONLIT, 'center', 700, 'rgba(8,10,18,0.85)', TITLE_FONT);
   seal('俠', VW / 2 + 98, 90, 20);
   text('— 第一章　楓林晚照 —', VW / 2, 116, 11, DIM, 'center', 600);
+  const record = recordSummary();
+  if (record) text(record, VW / 2, 134, 9, MOONLIT, 'center', 600);
   if (Math.floor(G.frame / 30) % 2 === 0) text(hint('按 Enter／空白鍵 啟程', '輕觸畫面 啟程'), VW / 2, 176, 13, EMBER, 'center', 700);
   if (hint(false, true)) {
     text('左下 ◀ ▶ 輕按走、按到最左／最右疾行（可滑動換向）　「躍」輕功（長按跳更高）　「斬」拔刀斬', VW / 2, 200, 8.5, MOONLIT, 'center', 600);

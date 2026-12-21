@@ -106,12 +106,38 @@ function bindButton(el, code) {
   });
 }
 
+// 一指跳斬：按著「躍」的手指滑進「斬」時出一刀，跳鍵維持按住（長按跳不中斷）；
+// 滑出「斬」再滑進來可以再斬。從「斬」滑回「躍」不會觸發跳，避免誤跳
+const SLASH_TAP_MS = 60;
+function bindJumpSlash(jumpEl, attackEl) {
+  const inside = new Map(); // pointerId → 是否已在「斬」範圍內
+  // 按鈕是圓形：以圓心距離判斷，手指在兩顆鈕之間的空隙不會誤觸
+  const within = (el, e) => {
+    const r = el.getBoundingClientRect();
+    return Math.hypot(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2)) <= r.width / 2;
+  };
+  jumpEl.addEventListener('pointerdown', (e) => inside.set(e.pointerId, false));
+  jumpEl.addEventListener('pointermove', (e) => {
+    if (!inside.has(e.pointerId)) return;
+    const now = within(attackEl, e);
+    if (now && !inside.get(e.pointerId)) {
+      pressVirtual('KeyX');
+      attackEl.classList.add('on');
+      setTimeout(() => { releaseVirtual('KeyX'); attackEl.classList.remove('on'); }, SLASH_TAP_MS);
+    }
+    inside.set(e.pointerId, now);
+  });
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((t) => jumpEl.addEventListener(t, (e) => inside.delete(e.pointerId)));
+  touchResets.push(() => inside.clear());
+}
+
 // 方向盤：依手指在左半或右半決定方向，滑動即可切換，不必抬手。
 // 多指時以最後按下的手指為準；那一指放開後改由還按著的手指接手。
 // 點按走、按住自動疾行的判斷在 core.js（鍵盤、手把、觸控共用）
 function bindDpad(el) {
   const DEAD = 0.1; // 中間不觸發的比例，避免抖動
-  const RUN_ZONE = 0.3; // 離中心超過此比例（外圈）才疾行
+  const RUN_ZONE = 0.3; // 離中心超過此比例（外圈）才開始疾行
+  const RUN_EXIT = 0.18; // 已在疾行時，要退回比此比例更內側才降成走（避免拇指稍偏就突然減速）
   const fingers = new Map(); // pointerId → 最後的 clientX（依按下順序）
   const set = (dir) => {
     el.classList.toggle('left', dir < 0);
@@ -133,7 +159,7 @@ function bindDpad(el) {
     }
     const k = offset(xs[xs.length - 1]);
     set(Math.abs(k) < DEAD ? 0 : Math.sign(k));
-    Input.touchRun = Math.abs(k) >= RUN_ZONE;
+    Input.touchRun = Math.abs(k) >= (Input.touchRun ? RUN_EXIT : RUN_ZONE);
     el.classList.toggle('run', Input.touchRun);
   };
   el.addEventListener('pointerdown', (e) => {
@@ -227,6 +253,7 @@ function buildTouchUI() {
   document.body.appendChild(root);
   bindDpad(document.getElementById('t-dpad'));
   TOUCH_BUTTONS.forEach((b) => bindButton(document.getElementById(b.id), b.code));
+  bindJumpSlash(document.getElementById('t-jump'), document.getElementById('t-attack'));
   root.addEventListener('contextmenu', (e) => e.preventDefault());
   bindScreenTap();
   watchPortrait();

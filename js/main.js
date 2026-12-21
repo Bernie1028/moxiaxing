@@ -89,6 +89,7 @@ function resetGame() {
   G.result = null;
   G.bossSeen = false;
   G.parryHinted = false;
+  G.continued = false; // 是否接關過（評等最高乙）
   G.levelFresh = true; // 這份關卡還沒玩過：開始遊戲時可直接沿用，不必重建
   spawnActors();
 }
@@ -141,7 +142,9 @@ function updateDying() {
 
 function updateClear() {
   const g = level.goal;
-  if (G.stateTimer > 60 && G.time <= 0) finalizeRecords();
+  // 倒數中按確認鍵：剩餘時辰一次換成分數
+  if (G.stateTimer > 60 && G.time > 0 && startPressed()) skipTimeBonus();
+  else if (G.stateTimer > 60 && G.time <= 0) finalizeRecords();
   if (G.stateTimer > 60 && G.time > 0) {
     const dec = Math.min(G.time, 2);
     G.time -= dec;
@@ -155,17 +158,51 @@ function updateClear() {
   // 跳著碰到終點時繼續落地，不定格在空中
   updatePlayer(G.player, EMPTY_CTRL);
   updateCamera();
-  if (G.stateTimer > 150 && G.time <= 0 && startPressed()) backToTitle();
+  if (!resultReady()) return;
+  if (startPressed()) startNewRun();
+  else if (backPressed()) backToTitle();
+}
+
+const RESULT_READY = 90; // 結算／遊戲結束畫面至少停留的格數，避免連按誤觸
+const resultReady = () => G.stateTimer > RESULT_READY && G.time <= 0 && !!G.result && G.result.saved;
+
+// 跳過時辰加分倒數
+function skipTimeBonus() {
+  G.score += Math.round(G.time * 25);
+  G.time = 0;
+  SFX.tick();
+}
+
+// 回標題鍵：鍵盤 Esc／P、觸控「暫停」鈕、手把斬鍵（手把的開始鍵與跳鍵用來再戰或接關）
+const backPressed = () => wasPressed(KEYS.pause) || Input.padPressed.attack;
+
+function startNewRun() {
+  if (!G.levelFresh) resetGame();
+  G.levelFresh = false;
+  setState('play');
+  G.toast = { text: '第一章　楓林晚照', life: 150 };
+}
+
+// 接關：命數回滿、從最近的驛站重來；分數減半，評等最高乙
+const CONTINUE_LIVES = 3;
+function continueRun() {
+  G.lives = CONTINUE_LIVES;
+  G.score = Math.floor(G.score / 2);
+  G.continued = true;
+  spawnActors();
+  setState('play');
+  G.toast = { text: '再　戰', life: 90 };
+}
+
+function updateGameOver() {
+  if (G.stateTimer <= RESULT_READY) return;
+  if (startPressed()) continueRun();
+  else if (backPressed()) backToTitle();
 }
 
 function updateTitle() {
   G.camX = 40 + (Math.sin(G.frame * 0.003) * 0.5 + 0.5) * 520;
-  if (startPressed()) {
-    if (!G.levelFresh) resetGame();
-    G.levelFresh = false;
-    setState('play');
-    G.toast = { text: '第一章　楓林晚照', life: 150 };
-  }
+  if (startPressed()) startNewRun();
 }
 
 // 回標題時就重設關卡：標題背景不殘留上一局（已頂的方塊、倒地的主角），開始時也不必再建一次
@@ -201,7 +238,7 @@ function update() {
     case 'paused': if (pausePressed()) setState('play'); break;
     case 'dying': updateDying(); break;
     case 'clear': updateClear(); break;
-    case 'gameover': if (G.stateTimer > 60 && startPressed()) backToTitle(); break;
+    case 'gameover': updateGameOver(); break;
     default: break;
   }
   if (G.state !== 'paused') {
