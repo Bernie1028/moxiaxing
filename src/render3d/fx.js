@@ -156,9 +156,11 @@ export function createBossFx(scene) {
     return m;
   });
   const flameGeo = new THREE.SphereGeometry(0.32, 12, 10);
-  const flameMat = new THREE.MeshBasicMaterial({ color: '#8ef0b0' });
+  // 吐焰：外層青綠鬼火（加亮混合）＋內層熔金白熱核心，和魔王的青銅綠／金配色一致
+  const flameOuterMat = new THREE.MeshBasicMaterial({ color: '#3ad0a0', transparent: true, opacity: 0.75, depthWrite: false, blending: THREE.AdditiveBlending });
+  const flameCoreMat = new THREE.MeshBasicMaterial({ color: '#ffe8a0' });
   const coneGeo = new THREE.ConeGeometry(0.14, 0.6, 5);
-  const coneMat = new THREE.MeshLambertMaterial({ color: '#2a2430', emissive: '#3a0a06' });
+  const coneMat = new THREE.MeshLambertMaterial({ color: '#3a5a48', emissive: '#1a2a20' }); // 震波碎岩：青銅色
   const shotMeshes = [];
   scene.add(line, ring, pool, barrier, pillar, wall);
 
@@ -166,7 +168,14 @@ export function createBossFx(scene) {
     let m = shotMeshes[i];
     if (m && m.userData.kind !== kind) { scene.remove(m); m = null; }
     if (!m) {
-      if (kind === 'flame') m = new THREE.Mesh(flameGeo, flameMat);
+      if (kind === 'flame') {
+        m = new THREE.Group();
+        const outer = new THREE.Mesh(flameGeo, flameOuterMat);
+        outer.scale.setScalar(1.35);
+        const core = new THREE.Mesh(flameGeo, flameCoreMat);
+        core.scale.setScalar(0.6);
+        m.add(outer, core);
+      }
       else {
         m = new THREE.Group();
         for (let k = 0; k < 3; k++) {
@@ -265,7 +274,12 @@ export function createBossFx(scene) {
       const m = shotMesh(i, s.kind);
       if (s.kind === 'flame') {
         m.position.set(wx(s.x + s.w / 2), wy(s.y + s.h / 2), Z.fx);
-        glows.add(s.x + s.w / 2, s.y + s.h / 2, Z.fx, 12, '120,230,160', 0.9);
+        glows.add(s.x + s.w / 2, s.y + s.h / 2, Z.fx, 14, '90,230,170', 0.8);
+        glows.add(s.x + s.w / 2, s.y + s.h / 2, Z.fx, 6, '255,230,160', 0.9);
+        // 拖尾：沿飛行反方向的漸小光點
+        for (let k = 1; k <= 3; k++) {
+          glows.add(s.x + s.w / 2 - s.vx * k * 2.2, s.y + s.h / 2 - s.vy * k * 2.2, Z.fx, 10 - k * 2, '70,210,160', 0.5 - k * 0.12);
+        }
       } else {
         m.position.set(wx(s.x + s.w / 2), groundY, 0);
         shockGlow(glows, s, t);

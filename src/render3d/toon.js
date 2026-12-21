@@ -3,6 +3,7 @@ import * as THREE from 'three';
 
 // 四階明暗（亮、中亮、中暗、暗），像動畫的色塊分界
 let gradient = null;
+export function toonGradient() { return gradientMap(); }
 function gradientMap() {
   if (gradient) return gradient;
   const steps = [95, 150, 205, 255];

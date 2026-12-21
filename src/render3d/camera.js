@@ -17,6 +17,8 @@ const ARENA_PULLBACK = 1.1; // 魔王戰略為拉遠
 const FOLLOW_X = 0.12; // 左右跟隨的平滑程度
 const FOLLOW_Y = 0.08; // 上下跟隨的平滑程度
 const PLAYER_AHEAD = 0.05; // 取景中心略偏角色前方（與 2D 鏡頭一致）
+const PLAYER_AHEAD_TOUCH = 0.12; // 觸控時多看前方：主角偏左，避免右下的「躍」「斬」擋住來敵
+const aheadRatio = () => (typeof TOUCH !== 'undefined' && TOUCH.active ? PLAYER_AHEAD_TOUCH : PLAYER_AHEAD);
 const PLAYER_BELOW_CENTER = 0.15; // 角色略低於畫面中央，頭上留多一點空間
 
 export function createCamera() {
@@ -32,7 +34,7 @@ export function createCamera() {
   function targetX(cam2D) {
     const p = G.player;
     if (G.state === 'title' || G.arenaLock || !p) return cam2D + VW / 2;
-    return p.x + p.w / 2 + VW * PLAYER_AHEAD + (G.look || 0);
+    return p.x + p.w / 2 + VW * aheadRatio() + (G.look || 0);
   }
 
   // 拉近後的取景中心：跟著角色移動，並限制在關卡範圍內（不露出關卡外）

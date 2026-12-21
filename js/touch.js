@@ -16,11 +16,12 @@ const TOUCH_CSS = `
     padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
   body.touch-on #touch { display: block; }
   .tbtn { position: absolute; pointer-events: auto; touch-action: none; display: flex; align-items: center; justify-content: center;
-    border-radius: 50%; background: rgba(20,16,14,0.38); border: 2px solid rgba(241,232,210,0.45);
+    border-radius: 50%; background: rgba(20,16,14,0.24); border: 2px solid rgba(241,232,210,0.5);
     color: rgba(241,232,210,0.9); font: 700 22px "${KAI_FONT}", "Kaiti TC", "STKaiti", serif; box-sizing: border-box; }
   .tbtn.on { background: rgba(232,160,90,0.55); border-color: rgba(255,230,190,0.9); }
   #t-dpad { left: calc(14px + env(safe-area-inset-left)); bottom: calc(16px + env(safe-area-inset-bottom));
-    width: 168px; height: 84px; border-radius: 42px; justify-content: space-between; padding: 0 20px; font-size: 26px; }
+    width: 168px; height: 84px; border-radius: 42px; justify-content: space-between; padding: 0 20px; font-size: 26px;
+    background: radial-gradient(ellipse at center, rgba(244,236,218,0.16), rgba(20,16,14,0.22) 70%); }
   #t-dpad span { opacity: 0.55; }
   #t-dpad.left span:first-child, #t-dpad.right span:last-child { opacity: 1; color: #ffd9a8; }
   #t-dpad.run { border-color: rgba(255,200,130,0.95); box-shadow: 0 0 14px rgba(255,170,90,0.6); }
@@ -33,7 +34,11 @@ const TOUCH_CSS = `
   #t-jump { font-size: 80px; }
   #t-attack { font-size: 74px; }
   /* 暫停／音樂／畫質：命數欄下方橫排，遠離右手拇指的操作區 */
-  .tsmall { top: calc(52px + env(safe-area-inset-top)); width: 40px; height: 40px; font-size: 13px; border-radius: 10px; }
+  /* 小按鈕做成朱紅印章：和卷軸、水墨主題一致，不像系統按鈕 */
+  .tsmall { top: calc(52px + env(safe-area-inset-top)); width: 40px; height: 40px; font-size: 13px; border-radius: 4px;
+    background: rgba(160,40,30,0.78); border: 1.5px solid rgba(250,240,225,0.85); color: #f8efe0;
+    box-shadow: inset 0 0 0 2px rgba(160,40,30,0.78), inset 0 0 0 3px rgba(250,240,225,0.5); }
+  .tsmall.on { background: rgba(200,70,50,0.9); }
   #t-pause { right: calc(12px + env(safe-area-inset-right)); }
   #t-music { right: calc(58px + env(safe-area-inset-right)); }
   #t-quality { right: calc(104px + env(safe-area-inset-right)); }

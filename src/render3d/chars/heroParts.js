@@ -159,6 +159,17 @@ export function buildHead(mats) {
   jaw.position.set(0, -0.07, 0.02);
   jaw.scale.set(1, 0.65, 0.95);
   head.add(jaw);
+  // 五官：遠看時貼圖的眼睛太小，另加立體的眼睛與怒眉（眉頭往下壓，表情剛毅）
+  [-1, 1].forEach((s) => {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.016, 8, 6), mats.hair);
+    eye.position.set(s * 0.042, 0.008, 0.104);
+    eye.scale.set(1.1, 1.35, 0.5);
+    head.add(eye);
+    const brow = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.013, 0.012), mats.hair);
+    brow.position.set(s * 0.045, 0.04, 0.103);
+    brow.rotation.z = s * 0.28;
+    head.add(brow);
+  });
   const nose = part(new THREE.ConeGeometry(0.02, 0.055, 6), mats.skin, { outline: 0 });
   nose.position.set(0, -0.008, 0.112);
   nose.rotation.x = Math.PI / 2 + 0.45;

@@ -35,11 +35,22 @@ function panel(x, y, w, h) {
   const u = U();
   sctx.fillStyle = PAPER;
   sctx.fillRect(x * u, y * u, w * u, h * u);
-  sctx.fillStyle = INK;
-  sctx.fillRect((x - 2) * u, y * u, 2 * u, h * u);
-  sctx.fillRect((x + w) * u, y * u, 2 * u, h * u);
   sctx.fillStyle = 'rgba(42,38,34,0.35)';
   sctx.fillRect(x * u, (y + h - 1) * u, w * u, u);
+  scrollRoller(x - 4, y - 2, h + 4);
+  scrollRoller(x + w, y - 2, h + 4);
+}
+
+// 卷軸兩端的木質軸頭：深木色、上下凸出、帶一道高光
+function scrollRoller(x, y, h) {
+  const u = U();
+  sctx.fillStyle = '#4a2e1c';
+  sctx.fillRect(x * u, y * u, 4 * u, h * u);
+  sctx.fillStyle = 'rgba(255,214,160,0.45)';
+  sctx.fillRect((x + 1) * u, (y + 1) * u, 1 * u, (h - 2) * u);
+  sctx.fillStyle = '#2a1a10';
+  sctx.fillRect((x - 0.5) * u, y * u, 5 * u, 1.2 * u);
+  sctx.fillRect((x - 0.5) * u, (y + h - 1.2) * u, 5 * u, 1.2 * u);
 }
 
 function seal(ch, x, y, s) {
@@ -204,8 +215,15 @@ function drawBossBar() {
   const x = (VW - w) / 2; // 依畫面寬度置中
   const y = 250;
   text('凶獸・饕餮', x, y - 10, 13, MOONLIT, 'left', 700, 'rgba(8,10,18,0.85)', FONT); // 名號用楷書：小字行書難認
+  // 血條外框：米白雙線，呼應卷軸面板
+  sctx.fillStyle = 'rgba(244,236,218,0.85)';
+  sctx.fillRect((x - 4) * u, (y - 4) * u, (w + 8) * u, 13 * u);
   sctx.fillStyle = OUTLINE;
+  sctx.fillRect((x - 3) * u, (y - 3) * u, (w + 6) * u, 11 * u);
+  sctx.fillStyle = 'rgba(244,236,218,0.5)';
   sctx.fillRect((x - 2) * u, (y - 2) * u, (w + 4) * u, 9 * u);
+  sctx.fillStyle = OUTLINE;
+  sctx.fillRect((x - 1.5) * u, (y - 1.5) * u, (w + 3) * u, 8 * u);
   sctx.fillStyle = '#2a2026';
   sctx.fillRect(x * u, y * u, w * u, 5 * u);
   sctx.fillStyle = '#f1e8d2';

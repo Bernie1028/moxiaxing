@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { grassBladeTexture, flowerTexture } from './textures.js';
-import { addWind } from './toon.js';
+import { addWind, toonGradient } from './toon.js';
 import { disposeTree } from './util.js';
 
 const FLOOR_Y = 0.4;
@@ -81,7 +81,8 @@ function trees(group) {
   }
   const trunkGeo = new THREE.CylinderGeometry(0.12, 0.22, 1, 7);
   group.add(scatterInstanced(trunkGeo, new THREE.MeshLambertMaterial({ color: '#5a3a26' }), trunks, { shadow: true }));
-  const crownMat = addWind(new THREE.MeshLambertMaterial({ flatShading: true }), 0.06, 1);
+  // 樹冠改用分階卡通材質（和角色同一套明暗），不再是平滑的低多邊形色塊
+  const crownMat = addWind(new THREE.MeshToonMaterial({ gradientMap: toonGradient() }), 0.06, 1);
   group.add(scatterInstanced(new THREE.IcosahedronGeometry(1, 1), crownMat, crowns, { shadow: true }));
 }
 

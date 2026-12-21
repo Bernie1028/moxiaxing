@@ -33,6 +33,26 @@ function peakY(x, seed, spacing, hMin, hMax, base) {
   return best + Math.sin(x * 0.05 + seed) * 2;
 }
 
+// 皴法：沿山坡畫短斜筆，像水墨山水的皴紋，讓遠山不再是平滑色塊
+function drawCun(ctx, o) {
+  ctx.strokeStyle = o.cun;
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 420; i++) {
+    const x = hash2(i, o.seed + 21) * 2048;
+    const top = peakY(x, o.seed, o.spacing, o.hMin, o.hMax, o.base);
+    const y = top + 6 + hash2(o.seed + 22, i) * 70;
+    const len = 6 + hash2(i, 23) * 12;
+    const lean = hash2(24, i) < 0.5 ? -1 : 1;
+    ctx.globalAlpha = 0.18 + hash2(i, 25) * 0.22;
+    ctx.lineWidth = 1 + hash2(i, 26) * 1.6;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + lean * len * 0.6, y + len);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+}
+
 // 空氣遠近法：越遠越淡、越偏藍紫；山頂受夕陽照亮
 function mountainTexture(o) {
   const { c, ctx } = makeCanvas(2048, 256);
@@ -62,15 +82,25 @@ function mountainTexture(o) {
     }
     ctx.globalAlpha = 1;
   }
+  if (o.cun) drawCun(ctx, o);
   if (o.pagodas) {
     for (const px of o.pagodas) {
       const py = peakY(px, o.seed, o.spacing, o.hMin, o.hMax, o.base) + 4;
       ctx.fillStyle = o.pagodaColor;
-      for (let k = 0; k < 5; k++) {
-        const w = 14 - k * 2.4;
-        ctx.fillRect(px - w / 2, py - k * 8 - 6, w, 6);
-        ctx.fillRect(px - w / 2 - 4, py - k * 8 - 7, w + 8, 1.5);
+      // 樓閣剪影：放大並加上翹起的簷角
+      for (let k = 0; k < 6; k++) {
+        const w = 22 - k * 3.2;
+        const y = py - k * 11 - 8;
+        ctx.fillRect(px - w / 2, y, w, 8);
+        ctx.beginPath();
+        ctx.moveTo(px - w / 2 - 7, y - 3);
+        ctx.lineTo(px + w / 2 + 7, y - 3);
+        ctx.lineTo(px + w / 2 + 3, y + 1);
+        ctx.lineTo(px - w / 2 - 3, y + 1);
+        ctx.closePath();
+        ctx.fill();
       }
+      ctx.fillRect(px - 1, py - 82, 2, 14);
     }
   }
   return smoothTexture(c);
@@ -205,9 +235,9 @@ export function createScenery(scene) {
     return m;
   });
 
-  const far = { seed: 11, spacing: 130, hMin: 70, hMax: 150, base: 230, top: '#6a74b0', bottom: 'rgba(214,170,170,0.9)', rim: 'rgba(255,214,170,0.6)', pagodas: [700, 1500], pagodaColor: '#525a8a' };
+  const far = { seed: 11, spacing: 130, hMin: 70, hMax: 150, base: 230, top: '#6a74b0', bottom: 'rgba(214,170,170,0.9)', rim: 'rgba(255,214,170,0.6)', pagodas: [700, 1500], pagodaColor: '#525a8a', cun: '#3a3f6a' };
   const mid = { seed: 23, spacing: 100, hMin: 50, hMax: 115, base: 238, top: '#4e5e8e', bottom: 'rgba(190,160,150,0.95)', rim: 'rgba(255,200,150,0.3)', trees: ['#8a6a8a', '#9a7a7a'] };
-  const hills = { seed: 37, spacing: 150, hMin: 25, hMax: 70, base: 244, top: '#5a4a38', bottom: '#9a7a48', rim: 'rgba(255,190,110,0.45)', trees: ['#c8582a', '#e09040', '#d8b040', '#a8321e'] };
+  const hills = { seed: 37, spacing: 150, hMin: 25, hMax: 70, base: 244, top: '#5a4a38', bottom: '#9a7a48', rim: 'rgba(255,190,110,0.45)', trees: ['#c8582a', '#e09040', '#d8b040', '#a8321e'], cun: '#3a2a1e' };
   group.add(backdrop(mountainTexture(far), 820, 110, cx, 30, -230));
   group.add(backdrop(mistTexture('255,226,200', 0.7), 820, 40, cx, 6, -205));
   group.add(backdrop(mountainTexture(mid), 560, 70, cx, 16, -150));

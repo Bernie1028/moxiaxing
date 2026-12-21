@@ -65,10 +65,10 @@ function buildHead(mats) {
   jaw.scale.set(1, 0.55, 0.9);
   head.add(jaw);
   const eyes = [-1, 1].map((s) => {
-    const e = new THREE.Mesh(new THREE.SphereGeometry(0.018, 8, 6), mats.eye);
+    const e = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 6), mats.eye); // 紅眼加大：遊玩距離下也看得到
     e.position.set(s * 0.048, 0.01, 0.125);
     head.add(e);
-    const horn = part(new THREE.ConeGeometry(0.03, 0.17, 6), mats.horn, { outline: 0.008 });
+    const horn = part(new THREE.ConeGeometry(0.045, 0.26, 6), mats.horn, { outline: 0.008 }); // 鬼角加大：剪影一看就是鬼
     horn.position.set(s * 0.075, 0.15, -0.01);
     horn.rotation.set(-0.3, 0, s * -0.35);
     head.add(horn);
@@ -199,7 +199,7 @@ export function createWraith(scene) {
   scene.add(root);
   const materials = collectMaterials(root);
   const markers = [
-    ...eyes.map((obj) => ({ obj, r: 0.1, rgb: '255,40,30', a: 0.8 })),
+    ...eyes.map((obj) => ({ obj, r: 0.17, rgb: '255,40,30', a: 0.9 })),
     ...wisps.map((obj, k) => ({ obj, r: 0.3, rgb: k % 2 ? '120,255,170' : '255,60,60', a: 0.45 })),
   ];
 

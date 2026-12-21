@@ -186,11 +186,12 @@ const BOSS_STATES = {
   },
   dying(b) {
     b.vx = 0;
-    if (b.t % 3 === 0) {
-      for (let i = 0; i < 3; i++) {
+    // 墨散：身體化為大小不一的墨點，向上飄散成灰燼（夾雜少量青銅碎屑）
+    if (b.t % 2 === 0) {
+      for (let i = 0; i < 4; i++) {
         spawnParticle({
-          x: b.x + Math.random() * b.w, y: b.y + Math.random() * b.h, vx: (Math.random() - 0.5) * 1.2, vy: -0.6 - Math.random() * 1.4,
-          drag: 0.98, life: 50 + Math.random() * 30, color: Math.random() < 0.3 ? '#9aa86a' : '#141218', size: 2,
+          x: b.x + Math.random() * b.w, y: b.y + Math.random() * b.h, vx: (Math.random() - 0.5) * 1.4, vy: -0.5 - Math.random() * 1.8,
+          drag: 0.975, life: 60 + Math.random() * 40, color: Math.random() < 0.2 ? '#9aa86a' : '#141218', size: 2 + Math.floor(Math.random() * 3),
         });
       }
     }
