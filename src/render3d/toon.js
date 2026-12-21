@@ -29,15 +29,29 @@ export const heroRimUniforms = {
   uRimStrength: { value: 0.85 },
 };
 
+// 墨散溶解：uDissolve 0～1，依雜訊逐步挖空，挖空的邊緣留一圈墨色（被打倒的妖邪像墨水被風吹散）。
+// 每個材質各自一份數值（material.userData.dissolve），用 setDissolve 設定
+const DISSOLVE_GLSL = `
+  if (uDissolve > 0.0) {
+    vec3 dp = floor(vViewPosition * 9.0);
+    float dn = fract(sin(dot(dp, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+    dn = dn * 0.6 + 0.4 * fract(sin(dot(floor(vViewPosition * 3.0), vec3(39.3, 11.1, 71.7))) * 24634.6345);
+    if (dn < uDissolve) discard;
+    if (dn < uDissolve + 0.1) outgoingLight = vec3(0.04, 0.03, 0.04);
+  }`;
+
 function addRim(material, rim = rimUniforms) {
+  material.userData.dissolve = { value: 0 };
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uRimColor = rim.uRimColor;
     shader.uniforms.uRimStrength = rim.uRimStrength;
+    shader.uniforms.uDissolve = material.userData.dissolve;
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform vec3 uRimColor;\nuniform float uRimStrength;')
+      .replace('#include <common>', '#include <common>\nuniform vec3 uRimColor;\nuniform float uRimStrength;\nuniform float uDissolve;')
       .replace('#include <opaque_fragment>', `
   float rimF = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 3.0);
   outgoingLight += uRimColor * rimF * uRimStrength;
+  ${DISSOLVE_GLSL}
   #include <opaque_fragment>`);
   };
   material.customProgramCacheKey = () => 'toonRim';
@@ -127,6 +141,15 @@ export function setOpacity(root, opacity) {
     o.material.transparent = opacity < 1;
     o.material.opacity = opacity;
   });
+}
+
+// 墨散溶解（0 = 完整、1 = 完全散去）：溶解開始時隱藏共用的描邊殼，否則會留下一圈黑色剪影
+export function setDissolve(root, materials, amount) {
+  for (const m of materials) if (m.userData.dissolve) m.userData.dissolve.value = amount;
+  const showOutline = amount <= 0;
+  if (root.userData.outlineShown === showOutline) return;
+  root.userData.outlineShown = showOutline;
+  root.traverse((o) => { if (o.isMesh && o.material.userData.isOutline) o.visible = showOutline; });
 }
 
 // ---------- 隨風擺動：植物頂端依高度擺動（InstancedMesh 也適用） ----------

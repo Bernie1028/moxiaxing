@@ -136,6 +136,7 @@ function drawHUD() {
     text(p.text, s.x, s.y, 11, p.text === '1UP' ? '#9ff0a0' : MOONLIT, 'center', 700, 'rgba(12,10,14,0.95)');
     sctx.globalAlpha = 1;
   }
+  drawPerf();
   if (G.state === 'title') { drawTitle(); return; }
   drawBossBar();
   drawBossTitle();
@@ -157,6 +158,14 @@ function drawHUD() {
     sctx.globalAlpha = 1;
   }
   drawOverlay();
+}
+
+// 效能顯示（` 鍵切換）：每秒格數、CPU 端每格繪製時間、實際渲染解析度、畫質等級
+function drawPerf() {
+  if (!G.showPerf) return;
+  const s = Render3D.perf();
+  const line = `FPS ${s.fps.toFixed(0)}  CPU ${s.cpu.toFixed(1)}ms  ${s.px[0]}x${s.px[1]}  Q${Render3D.quality}`;
+  text(line, VW / 2, VH - 8, 8, s.fps < 50 ? '#ff9a7a' : '#a8f0a0', 'center', 600);
 }
 
 function wash(alpha) {

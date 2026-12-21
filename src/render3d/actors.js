@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { makeCanvas, smoothTexture, wx, wy } from './util.js';
 import { createGlows, createCoins, createParticles, createBossFx, createClouds } from './fx.js';
 import { createHero } from './chars/hero.js';
+import { createHeroWithModel } from './chars/heroModel.js';
 import { createWraith } from './chars/wraith.js';
 import { createCrow } from './chars/crow.js';
 import { createTaotie } from './chars/taotie.js';
@@ -66,7 +67,7 @@ function emitMarkers(glows, markers) {
 }
 
 export function createActors(scene) {
-  const hero = createHero(scene);
+  const hero = createHeroWithModel(scene, createHero);
   const boss = createTaotie(scene);
   const enemies = new Map();
   const glows = createGlows(scene);

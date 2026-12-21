@@ -14,6 +14,41 @@ function painted(w, h, draw, { repeat = false } = {}) {
   return tex;
 }
 
+// 由手繪貼圖的明暗推算法線貼圖：亮處視為凸、暗處視為凹（索貝爾運算），
+// 讓土壁的地層與小石、石磚的縫、木板的接縫在光照下有立體的起伏，不再只是平面上的顏色
+export function normalMapFrom(tex, strength = 2) {
+  const src = tex.image;
+  const w = src.width;
+  const h = src.height;
+  const data = src.getContext('2d').getImageData(0, 0, w, h).data;
+  const height = new Float32Array(w * h);
+  for (let i = 0; i < w * h; i++) height[i] = (data[i * 4] * 0.3 + data[i * 4 + 1] * 0.59 + data[i * 4 + 2] * 0.11) / 255;
+  const at = (x, y) => height[((y + h) % h) * w + ((x + w) % w)];
+  const { c, ctx } = makeCanvas(w, h);
+  const out = ctx.createImageData(w, h);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const dx = (at(x + 1, y - 1) + 2 * at(x + 1, y) + at(x + 1, y + 1)) - (at(x - 1, y - 1) + 2 * at(x - 1, y) + at(x - 1, y + 1));
+      const dy = (at(x - 1, y + 1) + 2 * at(x, y + 1) + at(x + 1, y + 1)) - (at(x - 1, y - 1) + 2 * at(x, y - 1) + at(x + 1, y - 1));
+      const nx = -dx * strength;
+      const ny = dy * strength;
+      const len = Math.hypot(nx, ny, 1);
+      const o = (y * w + x) * 4;
+      out.data[o] = (nx / len * 0.5 + 0.5) * 255;
+      out.data[o + 1] = (ny / len * 0.5 + 0.5) * 255;
+      out.data[o + 2] = (1 / len * 0.5 + 0.5) * 255;
+      out.data[o + 3] = 255;
+    }
+  }
+  ctx.putImageData(out, 0, 0);
+  const n = new THREE.CanvasTexture(c);
+  n.wrapS = tex.wrapS;
+  n.wrapT = tex.wrapT;
+  n.repeat.copy(tex.repeat);
+  n.anisotropy = tex.anisotropy;
+  return n;
+}
+
 // 柔和筆觸：大量半透明橢圓疊色
 function brush(ctx, w, h, seed, colors, count, size) {
   for (let i = 0; i < count; i++) {
@@ -238,6 +273,43 @@ export function flowerTexture() {
       ctx.moveTo(32, 28);
       ctx.quadraticCurveTo(32 + Math.cos(a) * 14, 28 + Math.sin(a) * 14 - 4, 32 + Math.cos(a) * 22, 28 + Math.sin(a) * 18 + 6);
       ctx.stroke();
+    }
+  });
+}
+
+// 一叢楓葉（樹冠用的葉片卡）：白底灰脈，顏色由每片卡的實例色決定；邊緣不規則，疊起來像真的葉叢
+function mapleLeaf(ctx, x, y, r, rot, shade) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(rot);
+  ctx.fillStyle = `rgb(${shade},${shade},${shade})`;
+  ctx.beginPath();
+  for (let k = 0; k <= 14; k++) {
+    const a = -Math.PI / 2 + (k / 14) * Math.PI * 2;
+    const rr = k % 2 ? r * 0.48 : r;
+    const px = Math.cos(a) * rr;
+    const py = Math.sin(a) * rr;
+    if (k === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+  }
+  ctx.fill();
+  ctx.strokeStyle = `rgba(0,0,0,0.18)`;
+  ctx.lineWidth = 1.2;
+  for (let k = 0; k < 5; k++) {
+    const a = -Math.PI / 2 + (k - 2) * 0.55;
+    ctx.beginPath();
+    ctx.moveTo(0, r * 0.2);
+    ctx.lineTo(Math.cos(a) * r * 0.85, Math.sin(a) * r * 0.85);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+export function leafClusterTexture() {
+  return painted(128, 128, (ctx) => {
+    ctx.clearRect(0, 0, 128, 128);
+    for (let i = 0; i < 11; i++) {
+      const a = hash2(i, 61) * Math.PI * 2;
+      const d = hash2(61, i) * 34;
+      mapleLeaf(ctx, 64 + Math.cos(a) * d, 64 + Math.sin(a) * d, 15 + hash2(i, 62) * 10, hash2(62, i) * 6.3, 175 + Math.floor(hash2(i, 63) * 80));
     }
   });
 }

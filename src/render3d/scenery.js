@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { makeCanvas, smoothTexture, radialGlowTexture } from './util.js';
 import { floorTexture, cloudTexture, leafTexture } from './textures.js';
+import { createHills3D } from './hills3d.js';
 
 const FLOOR_Y = 0.4;
 export const SUN_DIR = new THREE.Vector3(0.55, 0.32, -0.77).normalize(); // 夕陽在右後方
@@ -130,7 +131,6 @@ function addMountainLayer(group, o, { w, h, z, mist }, cx) {
 // 地坪範圍：從土坡後緣鋪到近山腳下（坑洞的深淵崖壁在 terrain.js）
 const FLOOR_FRONT_Z = -1.5;
 const FLOOR_DEPTH = 64;
-const HILLS_Z = FLOOR_FRONT_Z - FLOOR_DEPTH - 2;
 
 function backdrop(tex, w, h, x, y, z, extra = {}) {
   const m = new THREE.Mesh(
@@ -253,10 +253,10 @@ export function createScenery(scene) {
   // 三層山：遠山偏藍紫、加深色階並減淡描邊（像水墨暈染而非白線）；近山是秋色樹叢坡
   const far = { seed: 11, spacing: 130, hMin: 70, hMax: 150, base: 230, top: '#4a5288', bottom: 'rgba(214,170,170,0.9)', rim: 'rgba(255,214,170,0.3)', pagodas: [700, 1500], pagodaColor: '#3e4474', cun: '#2e3258' };
   const mid = { seed: 23, spacing: 100, hMin: 50, hMax: 115, base: 238, top: '#4e5e8e', bottom: 'rgba(190,160,150,0.95)', rim: 'rgba(255,200,150,0.25)', trees: ['#8a6a8a', '#9a7a7a'] };
-  const hills = { seed: 37, spacing: 150, hMin: 45, hMax: 110, base: 244, top: '#5a4a38', bottom: '#9a7a48', rim: 'rgba(255,190,110,0.45)', trees: ['#c8582a', '#e09040', '#d8b040', '#a8321e'], cun: '#3a2a1e' };
   addMountainLayer(group, far, { w: 820, h: 110, z: -230, mist: ['255,226,200', 0.7, 40] }, cx);
   addMountainLayer(group, mid, { w: 560, h: 70, z: -150, mist: ['255,230,205', 0.6, 26] }, cx);
-  addMountainLayer(group, hills, { w: 440, h: 40, z: HILLS_Z, mist: ['250,236,210', 0.55, 10] }, cx);
+  // 近山改成立體地形＋坡上樹叢（hills3d.js）；原本的平面近山層不再使用
+  createHills3D(group, FLOOR_FRONT_Z - FLOOR_DEPTH + 1, 640, cx);
 
   // 地坪只鋪到近山前：原本一路鋪到遠山，中景變成一大片平坦的土色，把近山樹叢整層遮住
   const floorTex = floorTexture();

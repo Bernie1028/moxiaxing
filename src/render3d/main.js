@@ -10,6 +10,18 @@ import { createActors } from './actors.js';
 import { createPost } from './post.js';
 import { createVegetation } from './vegetation.js';
 import { windUniforms, outlineUniforms } from './toon.js';
+import { installHeightFog } from './atmosphere.js';
+
+// 畫質等級：0 流暢、1 標準、2 高、3 極致。像素倍率上限、陰影解析度在這裡；後製效果在 post.js
+const LEVELS = [
+  { maxRatio: 2, minWidth: 1800, shadow: 1024 },
+  { maxRatio: 1.5, minWidth: 0, shadow: 2048 },
+  { maxRatio: 2, minWidth: 0, shadow: 2048 },
+  { maxRatio: 2, minWidth: 0, shadow: 4096 },
+];
+const DEFAULT_LEVEL = 3; // 預設最高畫質「極致」，不分桌機或手機；卡頓時可用 Q 鍵或觸控「畫」往下調
+// 效能統計：最近一段時間的平均每格時間（毫秒）
+const PERF_SMOOTH = 0.05;
 
 let renderer = null;
 let scene = null;
@@ -22,13 +34,15 @@ let terrain = null;
 let props = null;
 let vegetation = null;
 let builtFor = null;
-let quality = { high: true, pixelRatio: 1 };
+let quality = { level: DEFAULT_LEVEL, pixelRatio: 1 };
+const perf = { frameMs: 16.7, cpuMs: 0, last: 0 };
 let size = { w: 960, h: 540 };
 
 function init(canvas) {
+  installHeightFog();
   renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = THREE.PCFShadowMap; // r187 起 PCFSoftShadowMap 已移除；柔邊由 shadow.radius 控制
   renderer.toneMapping = THREE.AgXToneMapping;
   renderer.toneMappingExposure = 1.0;
   scene = new THREE.Scene();
@@ -38,7 +52,9 @@ function init(canvas) {
   lighting = createLighting(scene);
   scenery = createScenery(scene);
   actors = createActors(scene);
-  post = createPost(renderer, scene, cam.camera, cam.DIST);
+  post = createPost(renderer, scene, cam.camera);
+  post.setLevel(quality.level);
+  lighting.setShadowSize(LEVELS[quality.level].shadow);
 }
 
 // 關卡重建（重新開始時 level 物件會換新）
@@ -55,6 +71,9 @@ function ensureLevel() {
 
 function render(alpha) {
   if (!renderer) return;
+  const start = performance.now();
+  if (perf.last) perf.frameMs += (start - perf.last - perf.frameMs) * PERF_SMOOTH;
+  perf.last = start;
   ensureLevel();
   const t = G.frame;
   windUniforms.uTime.value = performance.now() / 1000;
@@ -64,8 +83,8 @@ function render(alpha) {
   scenery.update(t, cam.camera);
   actors.update(alpha, t);
   lighting.update(t, focus.x, props.lights, actors.heroLight, actors.bossLight);
-  post.setFocus(cam.camera.position.distanceTo(focus));
   post.render(t);
+  perf.cpuMs += (performance.now() - start - perf.cpuMs) * PERF_SMOOTH;
 }
 
 function applySize() {
@@ -79,28 +98,27 @@ function applySize() {
   post.setSize(size.w, size.h);
 }
 
-// 渲染倍率：高畫質最多 2 倍；流暢畫質讓實際渲染寬度至少約 FLUID_MIN_WIDTH 像素，
+// 渲染倍率：依畫質等級的上限；流暢畫質讓實際渲染寬度至少約 minWidth 像素，
 // 避免手機（畫面點數小、像素密度高）以 1 倍渲染再被放大而模糊
-const MAX_PIXEL_RATIO = 2;
-const FLUID_MIN_WIDTH = 1800;
-function pixelRatioFor(high) {
+function pixelRatioFor(level) {
   const dpr = quality.dpr || 1;
-  if (high) return Math.min(dpr, MAX_PIXEL_RATIO);
-  return Math.min(dpr, MAX_PIXEL_RATIO, Math.max(1, FLUID_MIN_WIDTH / size.w));
+  const cfg = LEVELS[level];
+  if (!cfg.minWidth) return Math.min(dpr, cfg.maxRatio);
+  return Math.min(dpr, cfg.maxRatio, Math.max(1, cfg.minWidth / size.w));
 }
 
 function resize(w, h, dpr) {
   size = { w, h };
   quality.dpr = dpr;
-  quality.pixelRatio = pixelRatioFor(quality.high);
+  quality.pixelRatio = pixelRatioFor(quality.level);
   if (renderer) applySize();
 }
 
-function setQuality(high) {
-  quality.high = high;
-  quality.pixelRatio = pixelRatioFor(high);
-  lighting.setShadowQuality(high);
-  post.setQuality(high);
+function setQuality(level) {
+  quality.level = Math.max(0, Math.min(LEVELS.length - 1, level));
+  quality.pixelRatio = pixelRatioFor(quality.level);
+  lighting.setShadowSize(LEVELS[quality.level].shadow);
+  post.setLevel(quality.level);
   applySize();
 }
 
@@ -109,6 +127,13 @@ window.Render3D = {
   render,
   resize,
   setQuality,
+  get quality() { return quality.level; },
+  // 效能統計：fps（以每格間隔換算）、cpu（每格繪製在 CPU 端花的毫秒）、渲染像素
+  perf: () => ({
+    fps: 1000 / Math.max(1, perf.frameMs),
+    cpu: perf.cpuMs,
+    px: [Math.round(size.w * quality.pixelRatio), Math.round(size.h * quality.pixelRatio)],
+  }),
   project: (px, py) => cam.project(px, py),
   // 除錯：debugCloseup(世界像素 x, y, 鏡頭距離)；不帶參數則恢復
   debugCloseup: (px, py, dist) => cam.setDebug(px, py, dist),

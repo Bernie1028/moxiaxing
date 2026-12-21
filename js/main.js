@@ -4,7 +4,6 @@ const gl = document.getElementById('gl');
 const screen = document.getElementById('screen'); // 介面用的透明 2D 畫布
 const sctx = screen.getContext('2d');
 const MAX_HUD_W = 1920;
-let highQuality = true;
 
 // ---------- 視窗尺寸：兩張畫布同尺寸、置中；寬螢幕時加寬可視範圍以填滿畫面 ----------
 // 讀取瀏海／動態島的安全邊距（CSS env 只能透過元素樣式取得）
@@ -261,10 +260,12 @@ function autoPause() {
 document.addEventListener('visibilitychange', () => { if (document.hidden) autoPause(); });
 window.addEventListener('blur', autoPause);
 
+// 畫質四級循環：流暢 → 標準 → 高 → 極致（Q 鍵或觸控「畫」）
+const QUALITY_NAMES = ['流暢', '標準', '高（環境光遮蔽）', '極致（高解析陰影）'];
 function toggleQuality() {
-  highQuality = !highQuality;
-  Render3D.setQuality(highQuality);
-  G.toast = { text: highQuality ? '畫質：高（景深＋高解析陰影）' : '畫質：流暢', life: 90 };
+  const next = (Render3D.quality + 1) % QUALITY_NAMES.length;
+  Render3D.setQuality(next);
+  G.toast = { text: `畫質：${QUALITY_NAMES[next]}`, life: 90 };
 }
 
 // ---------- 繪製：3D 場景 → 介面 ----------
@@ -283,6 +284,7 @@ function frame(now) {
   last = now;
   while (acc >= STEP) {
     if (wasPressed(['KeyQ'])) { delete Input.pressed.KeyQ; toggleQuality(); }
+    if (wasPressed(['Backquote'])) { delete Input.pressed.Backquote; G.showPerf = !G.showPerf; } // 效能顯示
     update();
     acc -= STEP;
   }

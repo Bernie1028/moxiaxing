@@ -1,65 +1,86 @@
-// ===== 後製：景深、泛光、鮮豔暖色調色（提高飽和、暖亮部、青暗部）、淡暗角 =====
+// ===== 後製：環境光遮蔽 → 移軸景深 → 泛光 → 調色 → 色調映射 → 反鋸齒 =====
+// 依畫質等級開關較重的效果（見 QUALITY_LEVELS），手機在「標準」也能維持流暢。
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { BokehPass } from 'three/addons/postprocessing/BokehPass.js';
+import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
+import { TiltShiftShader, GradeShader } from './postShaders.js';
 
-const GradeShader = {
-  uniforms: {
-    tDiffuse: { value: null },
-    uTime: { value: 0 },
-    uSaturation: { value: 0.22 },
-    uVignette: { value: 0.35 },
-  },
-  vertexShader: `
-    varying vec2 vUv;
-    void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-  fragmentShader: `
-    uniform sampler2D tDiffuse;
-    uniform float uTime;
-    uniform float uSaturation;
-    uniform float uVignette;
-    varying vec2 vUv;
-    float rand(vec2 co) { return fract(sin(dot(co, vec2(12.9898, 78.233))) * 43758.5453); }
-    void main() {
-      vec4 c = texture2D(tDiffuse, vUv);
-      float l = dot(c.rgb, vec3(0.299, 0.587, 0.114));
-      c.rgb = mix(vec3(l), c.rgb, 1.0 + uSaturation);
-      // 青色暗部、暖金亮部（黃昏的冷暖對比）
-      c.rgb *= mix(vec3(0.93, 0.98, 1.06), vec3(1.10, 0.98, 0.84), smoothstep(0.2, 0.75, l));
-      vec2 d = vUv - 0.5;
-      float v = smoothstep(0.9, 0.3, length(d * vec2(1.25, 1.0)));
-      c.rgb *= mix(1.0 - uVignette * 0.6, 1.0, v);
-      c.rgb += (rand(vUv * 913.0 + uTime) - 0.5) * 0.008;
-      gl_FragColor = c;
-    }`,
-};
+// 各畫質等級的後製設定：ao 環境光遮蔽、tilt 移軸景深、bloom 泛光強度
+export const POST_LEVELS = [
+  { ao: false, tilt: false, bloom: 0.24 }, // 流暢
+  { ao: false, tilt: true, bloom: 0.3 }, // 標準
+  { ao: true, tilt: true, bloom: 0.32 }, // 高
+  { ao: true, tilt: true, bloom: 0.34 }, // 極致
+];
+const AO_RADIUS = 0.6;
+const AO_INTENSITY = 0.85;
+const BLOOM_RES = new THREE.Vector2(512, 288);
 
-export function createPost(renderer, scene, camera, focusDist) {
+// GTAOPass 算法線與深度時只會隱藏點與線；半透明貼片（光暈、霧帶、遠景）、精靈、鏤空的草葉卡片
+// 會被當成實心方塊，在畫面上留下黑色方框。改寫它的隱藏規則，把這些也排除（描邊殼也排除，省一半繪製）。
+// 注意：覆寫的是 GTAOPass 的內部方法，升級 three.js 時要確認名稱沒變
+function skipForAO(o) {
+  if (o.isPoints || o.isLine || o.isLine2 || o.isSprite) return true;
+  const m = o.material;
+  if (!m || Array.isArray(m)) return false;
+  return m.transparent || m.alphaTest > 0 || !!m.userData.isOutline;
+}
+function excludeFromAO(gtao) {
+  gtao._overrideVisibility = function overrideVisibility() {
+    const cache = this._visibilityCache;
+    this.scene.traverse((o) => {
+      if (o.visible && skipForAO(o)) {
+        o.visible = false;
+        cache.push(o);
+      }
+    });
+  };
+}
+
+export function createPost(renderer, scene, camera) {
   const composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
-  const bokeh = new BokehPass(scene, camera, { focus: focusDist, aperture: 0.0013, maxblur: 0.007 });
-  composer.addPass(bokeh);
-  const bloom = new UnrealBloomPass(new THREE.Vector2(512, 288), 0.32, 0.5, 0.78);
+  const gtao = new GTAOPass(scene, camera, 512, 288);
+  gtao.updateGtaoMaterial({ radius: AO_RADIUS, distanceExponent: 1.5, thickness: 1, scale: 1 });
+  gtao.blendIntensity = AO_INTENSITY;
+  excludeFromAO(gtao);
+  composer.addPass(gtao);
+  // 移軸景深：上下兩條帶漸漸模糊、中間一條清楚，像拍攝精緻的微縮模型；水平、垂直各模糊一次
+  const tiltH = new ShaderPass(TiltShiftShader);
+  const tiltV = new ShaderPass(TiltShiftShader);
+  composer.addPass(tiltH);
+  composer.addPass(tiltV);
+  const bloom = new UnrealBloomPass(BLOOM_RES, 0.32, 0.5, 0.78);
   composer.addPass(bloom);
   const grade = new ShaderPass(GradeShader);
   composer.addPass(grade);
   composer.addPass(new OutputPass());
+  const smaa = new SMAAPass();
+  composer.addPass(smaa);
+
+  function setSize(w, h) {
+    composer.setSize(w, h);
+    // AO 以半解析度計算，效能約為全解析度的四分之一，畫面差異不大
+    gtao.setSize(Math.ceil(w / 2), Math.ceil(h / 2));
+    const pr = renderer.getPixelRatio();
+    tiltH.uniforms.uDelta.value.set(1 / (w * pr), 0);
+    tiltV.uniforms.uDelta.value.set(0, 1 / (h * pr));
+  }
 
   return {
     composer,
-    setSize(w, h) {
-      composer.setSize(w, h);
-    },
-    setQuality(high) {
-      bokeh.enabled = high;
-      bloom.strength = high ? 0.32 : 0.26;
-    },
-    setFocus(dist) {
-      bokeh.uniforms.focus.value = dist;
+    setSize,
+    setLevel(level) {
+      const cfg = POST_LEVELS[level];
+      gtao.enabled = cfg.ao;
+      tiltH.enabled = cfg.tilt;
+      tiltV.enabled = cfg.tilt;
+      bloom.strength = cfg.bloom;
     },
     render(t) {
       grade.uniforms.uTime.value = t * 0.01;

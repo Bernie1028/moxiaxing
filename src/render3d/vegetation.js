@@ -1,9 +1,10 @@
 // ===== 植被：草叢、彼岸花、楓樹／銀杏、松、竹林、金色稻田、山石、前景枝葉（全部隨風擺動） =====
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { grassBladeTexture, flowerTexture } from './textures.js';
+import { grassBladeTexture, flowerTexture, leafTexture } from './textures.js';
 import { addWind, toonGradient } from './toon.js';
 import { disposeTree } from './util.js';
+import { buildMapleTrees } from './trees.js';
 
 const FLOOR_Y = 0.4;
 const AUTUMN = ['#d2452a', '#e06a2c', '#e8903a', '#f0b84a', '#e8cf5a', '#c8402a', '#a8321e'];
@@ -70,31 +71,9 @@ function groundFlora(group, tops) {
   group.add(scatterInstanced(crossQuad(0.6, 0.6), flowerMat, flowers));
 }
 
-// 楓樹／銀杏：樹幹＋多團樹冠（多面體，面片感像筆觸）
+// 楓樹／銀杏：樹幹、分枝、內層樹冠＋楓葉卡片（見 trees.js）
 function trees(group) {
-  const trunks = [];
-  const crowns = [];
-  const n = 34;
-  for (let i = 0; i < n; i++) {
-    const x = -15 + (i + hash2(i, 1)) * ((LW + 30) / n);
-    const z = -9 - hash2(1, i) * 16;
-    const h = 3 + hash2(i, 2) * 3;
-    trunks.push({ x, y: FLOOR_Y + h / 2, z, sx: 1, sy: h, sz: 1, rz: (hash2(i, 3) - 0.5) * 0.15 });
-    const palette = hash2(i, 4) < 0.5 ? 0 : hash2(i, 5) < 0.5 ? 3 : 5;
-    for (let k = 0; k < 7; k++) {
-      const a = (k / 7) * Math.PI * 2;
-      const r = k === 0 ? 0 : 0.9 + hash2(i, k) * 0.7;
-      crowns.push({
-        x: x + Math.cos(a) * r, y: FLOOR_Y + h + 0.3 + hash2(k, i) * 1.2 - (k === 0 ? -0.6 : 0), z: z + Math.sin(a) * r * 0.6,
-        s: 1.1 + hash2(i + k, 6) * 0.7, color: backTreeColor(AUTUMN[(palette + Math.floor(hash2(k, i + 7) * 2)) % AUTUMN.length]),
-      });
-    }
-  }
-  const trunkGeo = new THREE.CylinderGeometry(0.12, 0.22, 1, 7);
-  group.add(scatterInstanced(trunkGeo, new THREE.MeshLambertMaterial({ color: '#5a3a26' }), trunks, { shadow: true }));
-  // 樹冠改用分階卡通材質（和角色同一套明暗），不再是平滑的低多邊形色塊
-  const crownMat = addWind(new THREE.MeshToonMaterial({ gradientMap: toonGradient() }), 0.06, 1);
-  group.add(scatterInstanced(new THREE.IcosahedronGeometry(1, 1), crownMat, crowns, { shadow: true }));
+  buildMapleTrees(group, LW, (k) => backTreeColor(AUTUMN[k]));
 }
 
 function pines(group) {
@@ -145,6 +124,23 @@ function ricePaddies(group) {
   group.add(scatterInstanced(crossQuad(0.8, 0.9), mat, stalks));
 }
 
+// 岩石：細分的多面體加上多層雜訊起伏，底部壓平；面片保留硬邊（flatShading），像刀削的山石
+const ROCK_DETAIL = 2;
+function rockGeometry() {
+  const geo = new THREE.IcosahedronGeometry(1, ROCK_DETAIL);
+  const pos = geo.attributes.position;
+  const v = new THREE.Vector3();
+  for (let i = 0; i < pos.count; i++) {
+    v.fromBufferAttribute(pos, i);
+    const n = Math.sin(v.x * 3.1 + v.y * 1.7) * 0.12 + Math.sin(v.z * 4.3 - v.x * 2.2) * 0.08 + Math.sin(v.y * 7.0 + v.z * 5.0) * 0.04;
+    v.multiplyScalar(1 + n);
+    if (v.y < -0.35) v.y = -0.35 + (v.y + 0.35) * 0.2;
+    pos.setXYZ(i, v.x, v.y, v.z);
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+
 function rocks(group) {
   const list = [];
   for (let i = 0; i < 40; i++) {
@@ -153,7 +149,7 @@ function rocks(group) {
       sy: 0.3 + hash2(i, 63) * 0.4, ry: hash2(i, 64) * 3, color: hash2(i, 65) < 0.5 ? '#8a8a7c' : '#7a8a68',
     });
   }
-  group.add(scatterInstanced(new THREE.DodecahedronGeometry(1, 0), new THREE.MeshLambertMaterial({ flatShading: true }), list, { shadow: true }));
+  group.add(scatterInstanced(rockGeometry(), new THREE.MeshLambertMaterial({ flatShading: true }), list, { shadow: true }));
 }
 
 // 前景：鏡頭前方失焦的大片枝葉（景深會將其模糊）
@@ -171,9 +167,30 @@ function foreground(group) {
   group.add(scatterInstanced(new THREE.IcosahedronGeometry(1, 1), mat, blobs));
 }
 
+// 落葉：土坡頂面平鋪的楓葉，顏色深淺不一；只鋪在草叢後方與縫隙，不擋住角色腳下的判讀
+const LITTER_PER_COLUMN = 4;
+function leafLitter(group, tops) {
+  const list = [];
+  tops.forEach((top, x) => {
+    if (top < 0) return;
+    for (let k = 0; k < LITTER_PER_COLUMN; k++) {
+      list.push({
+        x: x + hash2(x, k + 40), y: LH - top + 0.015 + k * 0.002, z: -1.35 + hash2(k + 40, x) * 1.5,
+        rx: -Math.PI / 2, rz: hash2(x, k + 41) * 6.3, s: 0.22 + hash2(k + 41, x) * 0.14,
+        color: AUTUMN[Math.floor(hash2(x, k + 42) * AUTUMN.length)],
+      });
+    }
+  });
+  const mat = new THREE.MeshLambertMaterial({ map: leafTexture(), alphaTest: 0.5, side: THREE.DoubleSide });
+  const mesh = scatterInstanced(new THREE.PlaneGeometry(1, 1), mat, list);
+  mesh.castShadow = false;
+  group.add(mesh);
+}
+
 export function createVegetation(scene, tops) {
   const group = new THREE.Group();
   groundFlora(group, tops);
+  leafLitter(group, tops);
   trees(group);
   pines(group);
   bamboo(group);

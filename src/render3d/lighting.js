@@ -32,8 +32,7 @@ export function createLighting(scene) {
   const boss = new THREE.PointLight('#ff3020', 0, 9, 1.6);
   scene.add(hero, boss);
 
-  function setShadowQuality(high) {
-    const size = high ? 2048 : 1024;
+  function setShadowSize(size) {
     sun.shadow.mapSize.set(size, size);
     if (sun.shadow.map) {
       sun.shadow.map.dispose();
@@ -71,5 +70,5 @@ export function createLighting(scene) {
     }
   }
 
-  return { update, setShadowQuality };
+  return { update, setShadowSize };
 }

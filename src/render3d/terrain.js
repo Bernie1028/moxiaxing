@@ -1,7 +1,7 @@
 // ===== 地形：連續地面擠出成圓角土坡（草頂＋土壁＋草簾）；方塊、木棧板、竹樁 =====
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { earthTexture, detailTexture, blockTextures, grassFringeTexture } from './textures.js';
+import { earthTexture, detailTexture, blockTextures, grassFringeTexture, normalMapFrom } from './textures.js';
 import { disposeTree } from './util.js';
 
 const FRONT_Z = 0.55;  // 土坡正面位置（角色站在頂面 z = 0 一帶）
@@ -82,8 +82,9 @@ function buildGround(group, tops) {
   earth.repeat.set(0.25, 0.25);
   const detail = detailTexture();
   detail.repeat.set(0.5, 0.5);
-  const capMat = new THREE.MeshLambertMaterial({ map: earth });
-  const sideMat = new THREE.MeshLambertMaterial({ map: detail, vertexColors: true });
+  // 法線貼圖由同一張手繪貼圖推算：地層、小石、草地筆觸在夕陽斜照下有起伏
+  const capMat = new THREE.MeshLambertMaterial({ map: earth, normalMap: normalMapFrom(earth, 3), normalScale: new THREE.Vector2(1, 1) });
+  const sideMat = new THREE.MeshLambertMaterial({ map: detail, vertexColors: true, normalMap: normalMapFrom(detail, 2.5) });
   for (const [x0, x1] of runs(tops)) {
     const geo = new THREE.ExtrudeGeometry(runShape(tops, x0, x1), {
       depth: DEPTH, bevelEnabled: true, bevelThickness: BEVEL, bevelSize: 0.1, bevelOffset: -0.1, bevelSegments: 3, curveSegments: 3,
@@ -185,11 +186,11 @@ export function createTerrain(scene) {
   const tiles = collectBlocks();
   const t = blockTextures();
   const cube = new RoundedBoxGeometry(0.98, 0.98, 0.98, 3, 0.1);
-  const brick = instanced(cube, new THREE.MeshLambertMaterial({ map: t.stone }), tiles.B.length);
-  const runeMat = new THREE.MeshLambertMaterial({ map: t.rune, emissive: new THREE.Color('#ffb040'), emissiveMap: t.runeGlow, emissiveIntensity: 0.8 });
+  const brick = instanced(cube, new THREE.MeshLambertMaterial({ map: t.stone, normalMap: normalMapFrom(t.stone, 4) }), tiles.B.length);
+  const runeMat = new THREE.MeshLambertMaterial({ map: t.rune, normalMap: normalMapFrom(t.rune, 3), emissive: new THREE.Color('#ffb040'), emissiveMap: t.runeGlow, emissiveIntensity: 0.8 });
   const rune = instanced(cube, runeMat, tiles.rune.length);
-  const used = instanced(cube, new THREE.MeshLambertMaterial({ map: t.used }), tiles.rune.length);
-  const plank = instanced(new RoundedBoxGeometry(1, 0.28, 1.3, 2, 0.06), new THREE.MeshLambertMaterial({ map: t.plank }), tiles.plank.length);
+  const used = instanced(cube, new THREE.MeshLambertMaterial({ map: t.used, normalMap: normalMapFrom(t.used, 3) }), tiles.rune.length);
+  const plank = instanced(new RoundedBoxGeometry(1, 0.28, 1.3, 2, 0.06), new THREE.MeshLambertMaterial({ map: t.plank, normalMap: normalMapFrom(t.plank, 4) }), tiles.plank.length);
   tiles.plank.forEach((p, i) => {
     m4.makeTranslation(p.tx + 0.5, LH - p.ty - 0.14, -0.2);
     plank.setMatrixAt(i, m4);

@@ -1,7 +1,7 @@
 // ===== 3D 小怪：墨魘（依 references/墨魘.jpg：鬼角骷髏頭、披散長髮、殘破墨紅長袍、外露血色肋骨、雙骨爪、紅綠鬼火） =====
 // 模型面向 +z；飄浮無腳，下擺碎成布條。碰撞範圍 12×15px。
 import * as THREE from 'three';
-import { part, toonMat, collectMaterials, setFlash } from '../toon.js';
+import { part, toonMat, collectMaterials, setFlash, setDissolve } from '../toon.js';
 import { makeCanvas, smoothTexture, disposeTree } from '../util.js';
 import { taperGeometry, tornJag } from './shapes.js';
 
@@ -10,6 +10,10 @@ const WRAITH_HEAD = 1.45; // 頭部放大倍率（約 3.5 頭身）
 const WRAITH_SCALE = 1.15;
 const v2 = (pts) => pts.map(([x, y]) => new THREE.Vector2(x, y));
 const JAW_TEETH = 6;
+// 被打倒後幾格開始墨散溶解、幾格散完（踩扁的會在 40 格時移除，斬飛的飛出畫面才移除）
+const DISSOLVE_START = 6;
+const DISSOLVE_FRAMES = 28;
+const deathDissolve = (e) => (e.dead ? Math.min(1, Math.max(0, (e.dead - DISSOLVE_START) / DISSOLVE_FRAMES)) : 0);
 const WISP_COLORS = ['200,40,40', '255,70,60', '90,208,160', '170,30,30'];
 // 碎布條：[繞身角度, 長度, 材質]
 const RAGS = [[-0.9, 0.34, 'robe'], [-0.25, 0.26, 'robeRed'], [0.4, 0.38, 'robe'], [1.1, 0.28, 'robeRed']];
@@ -287,6 +291,7 @@ export function createWraith(scene) {
         animateAlive(e, t);
       }
       setFlash(materials, e.flash > 0);
+      setDissolve(root, materials, deathDissolve(e));
     },
     dispose() { scene.remove(root); disposeTree(root); },
   };

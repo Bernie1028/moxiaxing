@@ -2,7 +2,7 @@
 // 白骨翼架掛黑羽與紅符條、繩綁手腕腳踝、鳥爪） =====
 // 模型面向 +z；原點在身體中心（對應碰撞框中心，碰撞範圍 12×9px）。
 import * as THREE from 'three';
-import { part, toonMat, collectMaterials, setFlash } from '../toon.js';
+import { part, toonMat, collectMaterials, setFlash, setDissolve } from '../toon.js';
 import { taperGeometry } from './shapes.js';
 import { disposeTree } from '../util.js';
 
@@ -198,6 +198,7 @@ export function createCrow(scene) {
       root.rotation.z = e.dead ? Math.PI : 0;
       if (e.dead) markers.length = 0;
       setFlash(materials, e.flash > 0);
+      setDissolve(root, materials, e.dead ? Math.min(1, Math.max(0, (e.dead - 6) / 28)) : 0);
     },
     dispose() { scene.remove(root); disposeTree(root); },
   };
