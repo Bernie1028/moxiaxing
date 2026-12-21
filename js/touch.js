@@ -12,7 +12,7 @@ const TOUCH = {
 const TOUCH_CSS = `
   body.touch-on, body.touch-on * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
   body.touch-on { touch-action: none; }
-  #touch { position: absolute; inset: 0; pointer-events: none; display: none; z-index: 5;
+  #touch { position: fixed; inset: 0; pointer-events: none; display: none; z-index: 5;
     padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
   body.touch-on #touch { display: block; }
   .tbtn { position: absolute; pointer-events: auto; touch-action: none; display: flex; align-items: center; justify-content: center;
@@ -37,7 +37,7 @@ const TOUCH_CSS = `
   #t-pause { right: calc(12px + env(safe-area-inset-right)); }
   #t-music { right: calc(58px + env(safe-area-inset-right)); }
   #t-quality { right: calc(104px + env(safe-area-inset-right)); }
-  #t-rotate { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; text-align: center;
+  #t-rotate { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; text-align: center;
     background: rgba(7,8,13,0.92); color: #f1e8d2; font: 26px "${KAI_FONT}", "Kaiti TC", "STKaiti", serif; line-height: 1.6; pointer-events: auto; }
   @media (orientation: portrait) { body.touch-on #t-rotate { display: flex; } }
 `;
@@ -168,19 +168,8 @@ function bindScreenTap() {
       pressVirtual('Enter');
       setTimeout(() => releaseVirtual('Enter'), 50);
       initAudio();
-      requestLandscapeFullscreen();
     }
   });
-}
-
-// Android 可進入全螢幕並鎖定橫向；iPhone 不支援，失敗就略過
-// 注意：main.js 宣告了全域 const screen（介面畫布），這裡必須用 window.screen
-function requestLandscapeFullscreen() {
-  const root = document.documentElement;
-  if (document.fullscreenElement || !root.requestFullscreen) return;
-  root.requestFullscreen({ navigationUI: 'hide' })
-    .then(() => window.screen.orientation && window.screen.orientation.lock && window.screen.orientation.lock('landscape'))
-    .catch(() => {});
 }
 
 function enableTouch() {

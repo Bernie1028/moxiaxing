@@ -5,10 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>墨俠行 — 第一章 楓林晚照</title>
   <style>
-    html, body { margin: 0; height: 100%; background: #07080d; overflow: hidden; }
-    canvas { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: block; }
+    /* 固定定位＋動態視窗高度：iOS Safari 網址列與工具列伸縮時不會把畫面推歪 */
+    html, body { margin: 0; height: 100%; height: 100dvh; background: #07080d; overflow: hidden; overscroll-behavior: none; }
+    body { position: fixed; inset: 0; }
+    canvas { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); display: block; }
     #screen { pointer-events: none; }
   </style>
 </head>
@@ -29,9 +32,10 @@
   <script src="js/boss.js?v=77115d8b"></script>
   <script src="js/hud.js?v=1f7f86a1"></script>
   <!-- 手機觸控按鈕（觸控裝置才顯示） -->
-  <script src="js/touch.js?v=c4d09c87"></script>
+  <script src="js/touch.js?v=544450e6"></script>
+  <script src="js/fullscreen.js?v=b364b43a"></script>
   <!-- 3D 繪圖：由 src/render3d 以 esbuild 打包（npm run build） -->
   <script src="dist/render3d.js?v=b3b2eb00"></script>
-  <script src="js/main.js?v=b3150e58"></script>
+  <script src="js/main.js?v=4c3ba54a"></script>
 </body>
 </html>

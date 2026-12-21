@@ -13,12 +13,19 @@ safeProbe.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;
   + 'padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)';
 document.body.appendChild(safeProbe);
 
+// 實際可見區域：iOS Safari 的網址列、工具列會蓋住 innerHeight 的一部分，visualViewport 才準
+function viewportSize() {
+  const vv = window.visualViewport;
+  return vv ? { vw: vv.width, vh: vv.height } : { vw: window.innerWidth, vh: window.innerHeight };
+}
+
 function resize() {
   const dpr = window.devicePixelRatio || 1;
-  VW = Math.round(clamp((VH * window.innerWidth) / window.innerHeight, VW_MIN, VW_MAX));
-  let w = window.innerWidth;
+  const { vw, vh } = viewportSize();
+  VW = Math.round(clamp((VH * vw) / vh, VW_MIN, VW_MAX));
+  let w = vw;
   let h = (w * VH) / VW;
-  if (h > window.innerHeight) { h = window.innerHeight; w = (h * VW) / VH; }
+  if (h > vh) { h = vh; w = (h * VW) / VH; }
   const css = getComputedStyle(safeProbe);
   const toInternal = VW / w;
   SAFE.l = (parseFloat(css.paddingLeft) || 0) * toInternal;
@@ -33,6 +40,11 @@ function resize() {
   Render3D.resize(Math.round(w), Math.round(h), dpr);
 }
 window.addEventListener('resize', resize);
+if (window.visualViewport) window.visualViewport.addEventListener('resize', resize);
+// 轉向後部分手機回報的尺寸會晚一點才更新，延遲再量一次
+const ROTATE_SETTLE_MS = 350;
+window.addEventListener('orientationchange', () => setTimeout(resize, ROTATE_SETTLE_MS));
+document.addEventListener('fullscreenchange', () => setTimeout(resize, ROTATE_SETTLE_MS));
 
 // ---------- 遊戲流程 ----------
 function setState(s) {
@@ -241,11 +253,7 @@ function boot() {
     return;
   }
   resize();
-  // 手機預設流暢畫質（關掉景深與高解析陰影），可用右上「畫」切換
-  if (TOUCH.coarse) {
-    highQuality = false;
-    Render3D.setQuality(false);
-  }
+  // 桌機與手機都預設高畫質；手機若卡頓可用右上「畫」切換成流暢
   resetGame();
   requestAnimationFrame(frame);
 }
