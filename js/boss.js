@@ -15,7 +15,7 @@ const BOSS_TIMING = {
   biteRecover: [56, 40],
   windLeap: [28, 20],
   land: [42, 26],
-  windSpit: [28, 20],
+  windSpit: [28, 26],
 };
 const BOSS_PATTERNS = [['charge', 'inhale', 'leap'], ['charge', 'spit', 'inhale', 'leap', 'spit']];
 const EMPTY_CTRL = { left: false, right: false, jump: false, jumpPressed: false, run: false, attackPressed: false };
@@ -51,13 +51,28 @@ function mouthPoint(b) {
 }
 
 // ---------- 登場 ----------
+// 重試時（已看過登場演出）只保留最後一小段，名號不再顯示
+const INTRO_RETRY_FRAMES = 40;
 function startBossFight() {
   G.bossStarted = true;
   G.arenaLock = true;
   G.bossCheckpoint = true;
-  G.bossTitle = 230;
   setBossState(G.boss, 'intro');
+  if (G.bossSeen) {
+    G.boss.t = BOSS.introFrames - INTRO_RETRY_FRAMES;
+    G.bossTitle = 0;
+  } else {
+    G.bossSeen = true;
+    G.bossTitle = 230;
+  }
   SFX.bossRumble();
+}
+
+// 第一次放出震波或火球時提示可以斬破
+function hintParry() {
+  if (G.parryHinted) return;
+  G.parryHinted = true;
+  G.toast = { text: '拔刀可斬破震波與火球！', life: 170 };
 }
 
 // ---------- 各狀態行為 ----------
@@ -162,6 +177,7 @@ const BOSS_STATES = {
   spit(b) {
     if (b.t % 14 === 1 && b.shots < 3) {
       const m = mouthPoint(b);
+      hintParry();
       G.bossShots.push({ kind: 'flame', x: m.x - 5, y: m.y - 5, w: 10, h: 10, vx: b.facing * (1.6 + b.shots * 0.7), vy: -3.2, bounces: 0, life: 260 });
       b.shots++;
       SFX.bossSpit();
@@ -186,6 +202,7 @@ const BOSS_STATES = {
 
 function spawnShock(b, dir) {
   const x = dir > 0 ? b.x + b.w : b.x - 12;
+  hintParry();
   G.bossShots.push({ kind: 'shock', x, y: arenaGround() - 10, w: 12, h: 10, vx: dir * (bossEnraged(b) ? 3.4 : 2.8), vy: 0, life: 200 });
 }
 
@@ -308,8 +325,15 @@ function checkBossShots(p, box) {
   return true;
 }
 
+// 衝撞時低頭前壓：身體判定的上緣壓低，長按跳躍就能越過
+const CHARGE_DUCK = 12;
+function bossBodyBox(b) {
+  return b.state === 'charge' ? { x: b.x, y: b.y + CHARGE_DUCK, w: b.w, h: b.h - CHARGE_DUCK } : b;
+}
+
 function checkBossBody(p, box) {
   const b = G.boss;
+  const body = bossBodyBox(b);
   if (b.state === 'intro' || b.state === 'dying' || b.state === 'dead') return true;
   const bite = biteBox(b);
   if (bite && overlap(p, bite) && !damagePlayer(DAMAGE.bite, b.x + b.w / 2)) return false;
@@ -318,8 +342,8 @@ function checkBossBody(p, box) {
     damageBoss(b, 1, p.facing);
     return true;
   }
-  if (!overlap(p, b)) return true;
-  if (p.vy > 0 && p.prevBottom <= b.y + 8) {
+  if (!overlap(p, body)) return true;
+  if (p.vy > 0 && p.prevBottom <= body.y + 8) {
     damageBoss(b, 1, 0);
     p.vy = -6.6;
     p.vx = (p.x + p.w / 2 < b.x + b.w / 2 ? -1 : 1) * 1.6;

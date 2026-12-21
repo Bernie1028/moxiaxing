@@ -158,7 +158,8 @@ export function createTerrain(scene) {
   });
   // 竹樁：削尖的竹子，前後兩排
   const stakeGeo = new THREE.ConeGeometry(0.08, 0.8, 6);
-  const stakes = instanced(stakeGeo, new THREE.MeshLambertMaterial({ color: '#c2b85e', emissive: '#2a2a10' }), tiles.spike.length * 6);
+  // 竹樁墨黑帶暗紅：在秋草上一眼可辨
+  const stakes = instanced(stakeGeo, new THREE.MeshLambertMaterial({ color: '#2a2024', emissive: '#6a140a' }), tiles.spike.length * 6);
   tiles.spike.forEach((p, i) => {
     for (let k = 0; k < 6; k++) {
       const h = 0.75 + hash2(p.tx, k) * 0.2;

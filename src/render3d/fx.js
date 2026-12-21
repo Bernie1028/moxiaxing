@@ -192,11 +192,28 @@ export function createBossFx(scene) {
     const cy = s.y + s.h - 6;
     const beat = 0.85 + 0.15 * Math.sin(t * 0.6 + s.x * 0.05);
     const back = -Math.sign(s.vx || 1);
-    glows.add(cx, cy - 8, SHOCK_Z, 58 * beat, '255,60,20', 0.6);
-    glows.add(cx, cy - 6, SHOCK_Z, 32 * beat, '255,150,60', 0.85);
-    glows.add(cx, cy - 4, SHOCK_Z, 14, '255,245,210', 1);
+    // 外圈只是氣氛（調淡），白熱核心才是實際判定範圍（加亮加大）
+    glows.add(cx, cy - 8, SHOCK_Z, 58 * beat, '255,60,20', 0.35);
+    glows.add(cx, cy - 6, SHOCK_Z, 30 * beat, '255,150,60', 0.6);
+    glows.add(cx, cy - 4, SHOCK_Z, 17, '255,245,210', 1);
+    glows.add(cx, cy - 4, SHOCK_Z, 9, '255,255,255', 1);
     for (let k = 1; k <= 3; k++) glows.add(cx, cy - 6 - k * 12, SHOCK_Z, 16 - k * 3, '255,120,50', 0.55 - k * 0.12);
     for (let k = 1; k <= 4; k++) glows.add(cx + back * k * 11, cy - 4, SHOCK_Z, 22 - k * 4, '255,100,40', 0.5 - k * 0.1);
+  }
+
+  // 吐焰前搖、鯨吞最後階段（即將咬合）：嘴部聚光，提示招式來了
+  const BITE_WARN = 20;
+  function mouthWarning(glows, b) {
+    if (!b) return;
+    const spitting = b.state === 'windSpit';
+    const biting = b.state === 'inhale' && b.t > timing(b, 'inhale') - BITE_WARN;
+    if (!spitting && !biting) return;
+    const m = mouthPoint(b);
+    const k = spitting ? Math.min(1, b.t / timing(b, 'windSpit')) : 1;
+    const flick = 0.75 + 0.25 * Math.sin(b.t * 0.9);
+    const rgb = spitting ? '140,255,180' : '255,90,60';
+    glows.add(m.x, m.y, SHOCK_Z, (10 + k * 26) * flick, rgb, 0.85);
+    glows.add(m.x, m.y, SHOCK_Z, 6 + k * 6, '255,255,240', 0.9);
   }
 
   // 落地瞬間：腳下爆出一圈大型閃光，向外擴散後淡出
@@ -255,6 +272,7 @@ export function createBossFx(scene) {
       }
     });
     landingFlash(glows, b);
+    mouthWarning(glows, b);
     for (let i = G.bossShots.length; i < shotMeshes.length; i++) if (shotMeshes[i]) shotMeshes[i].visible = false;
   }
   return { update };

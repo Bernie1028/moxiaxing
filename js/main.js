@@ -71,6 +71,12 @@ function resetGame() {
   G.particles = [];
   G.popups = [];
   G.toast = null;
+  G.runFrames = 0;
+  G.hurtCount = 0;
+  G.deathCount = 0;
+  G.result = null;
+  G.bossSeen = false;
+  G.parryHinted = false;
   spawnActors();
 }
 
@@ -101,22 +107,26 @@ function updatePlay() {
   // 魔王登場與擊破演出期間玩家無法操作，時辰暫停
   const cinematic = G.boss && (G.boss.state === 'intro' || G.boss.state === 'dying');
   if (!cinematic) G.time -= STEP;
+  G.runFrames++;
   if (G.time <= 0) { G.time = 0; killPlayer(false); }
 }
 
+const DYING_FRAMES = { fell: 70, hit: 100 };
 function updateDying() {
   const p = G.player;
   if (!p.fell && G.stateTimer > 20) {
     p.vy = Math.min(p.vy + 0.3, 7);
     p.y += p.vy;
   }
-  if (G.stateTimer < 130) return;
+  // 掉坑重來快一點；被打倒保留較長的倒地演出
+  if (G.stateTimer < (p.fell ? DYING_FRAMES.fell : DYING_FRAMES.hit)) return;
   if (G.lives <= 0) setState('gameover');
   else { spawnActors(); setState('play'); }
 }
 
 function updateClear() {
   const g = level.goal;
+  if (G.stateTimer > 60 && G.time <= 0) finalizeRecords();
   if (G.stateTimer > 60 && G.time > 0) {
     const dec = Math.min(G.time, 2);
     G.time -= dec;

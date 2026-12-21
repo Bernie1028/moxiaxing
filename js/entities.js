@@ -99,7 +99,7 @@ function moveBody(b, onCeil) {
 function makePlayer(x, y) {
   return {
     x, y, w: 10, h: PLAYER_H, vx: 0, vy: 0, onGround: false, facing: 1, prevX: x, prevY: y,
-    coyote: 0, jumpBuf: 0, ride: null, anim: 0, combo: 0, inv: 0, hp: HEALTH.max, hurt: 0, prevBottom: y + PLAYER_H, fell: false,
+    coyote: 0, jumpBuf: 0, ride: null, anim: 0, combo: 0, inv: 0, hp: HEALTH.max, hurt: 0, safeX: x, safeY: y, prevBottom: y + PLAYER_H, fell: false,
     attack: 0, attackCd: 0, squash: 0, stretch: 0,
   };
 }
@@ -224,10 +224,12 @@ function landOnPlatforms(p, prevBottom) {
 }
 
 // ---------- 玩家 ----------
+const RECOVER_MOVE = 0.4; // 收招段可用走速的 40% 移動
 function applyRunInput(p, c) {
   const want = (c.right ? 1 : 0) - (c.left ? 1 : 0);
-  const max = c.run ? PHYS.run : PHYS.walk;
-  const groundAttack = p.attack > 0 && p.onGround;
+  const recovering = p.attack > ATTACK.activeEnd && p.onGround;
+  const max = recovering ? PHYS.walk * RECOVER_MOVE : c.run ? PHYS.run : PHYS.walk;
+  const groundAttack = p.attack > 0 && p.attack <= ATTACK.activeEnd && p.onGround;
   const accel = p.onGround ? PHYS.accelGround : PHYS.accelAir;
   if (want && !groundAttack) {
     const turning = Math.sign(p.vx) === -want;
@@ -457,7 +459,8 @@ function checkInteractions() {
     collectEmber(em.x + 4, em.y + 5);
     return false;
   });
-  if (touchingSpikes(p)) { killPlayer(false); return; }
+  trackSafeGround(p);
+  if (touchingSpikes(p) && !hitSpikes(p)) return;
   if (p.y > LH * TILE + 8) { killPlayer(true); return; }
   const cp = level.checkpoint;
   if (!G.checkpointReached && p.x > cp.tx * TILE) {
@@ -477,6 +480,7 @@ function killPlayer(fell) {
   p.fell = fell;
   p.attack = 0;
   G.lives--;
+  G.deathCount++;
   G.shake = 8;
   SFX.die();
   setState('dying');
@@ -484,6 +488,7 @@ function killPlayer(fell) {
 
 function reachGoal() {
   const g = level.goal;
+  rateRun();
   G.goalLit = true;
   G.player.vx = 0;
   G.player.attack = 0;

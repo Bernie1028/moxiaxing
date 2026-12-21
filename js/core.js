@@ -11,7 +11,7 @@ const SAFE = { l: 0, r: 0 };
 const TILE = 16;
 const STEP = 1 / 60; // 固定物理步長
 const LIFT = 2;      // 角色往上偏移，站在方塊「頂面」中央，營造立體感
-const LEVEL_TIME = 300;
+const LEVEL_TIME = 180;
 
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -70,6 +70,7 @@ const Input = {
   pad: { left: false, right: false, jump: false, attack: false, start: false },
   padPressed: { jump: false, attack: false, start: false },
   holdFrames: 0, // 方向鍵持續按住的格數（點按走、按住疾行）
+  touchRun: null, // 觸控方向鍵的走跑狀態；沒在用觸控時為 null
 };
 
 // 方向按住超過這個格數（約 0.35 秒）就自動疾行；鍵盤、手把、觸控共用
@@ -134,7 +135,8 @@ function readControls() {
     right: isDown(KEYS.right) || p.right,
     jump: isDown(KEYS.jump) || p.jump,
     jumpPressed: wasPressed(KEYS.jump) || Input.padPressed.jump,
-    run: Input.holdFrames >= RUN_HOLD_FRAMES,
+    // 觸控方向鍵自己決定走或跑（內圈走、外圈跑）；鍵盤與手把為按住疾行
+    run: Input.touchRun !== null ? Input.touchRun : Input.holdFrames >= RUN_HOLD_FRAMES,
     attackPressed: wasPressed(KEYS.attack) || Input.padPressed.attack,
   };
 }

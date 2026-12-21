@@ -3,7 +3,7 @@
 // 掉坑、尖刺仍是一擊斃命；其餘傷害扣血，血量歸零才失去一條命。重生時血量回滿。
 
 const HEALTH = { max: 28, invFrames: 90, stunFrames: 16, knockVx: 1.8, knockVy: -3.2 };
-const DAMAGE = { enemy: 3, bossBody: 6, bite: 8, shock: 4, flame: 4 };
+const DAMAGE = { enemy: 3, bossBody: 6, bite: 8, shock: 4, flame: 4, spike: 8 };
 // 回氣丹：小兵被擊倒時機率掉落；小顆 +4、大顆 +10
 const PICKUP = { smallChance: 0.3, largeChance: 0.08, small: 4, large: 10, life: 420, grav: 0.25, maxFall: 4, size: 8 };
 const HURT_CTRL = { left: false, right: false, jump: false, jumpPressed: false, run: false, attackPressed: false };
@@ -14,6 +14,7 @@ function damagePlayer(amount, sourceX) {
   const p = G.player;
   if (G.state !== 'play' || p.inv > 0) return true;
   p.hp = Math.max(0, p.hp - amount);
+  G.hurtCount++;
   if (p.hp <= 0) {
     killPlayer(false);
     return false;
@@ -38,7 +39,43 @@ function knockDirection(p, sourceX) {
   const ahead = dir > 0 ? p.x + p.w + 4 : p.x - 4;
   const wall = solidInColumn(Math.floor(ahead / TILE), p.y, p.y + p.h - 0.01);
   const arenaEdge = bossActive() && (ahead > arenaRight() || ahead < arenaLeft());
-  return wall || arenaEdge ? -dir : dir;
+  if (wall || arenaEdge) return -dir;
+  return pitBelow(ahead, p.y + p.h) ? 0 : dir; // 前方是坑：只往上彈，不把人推下去
+}
+
+// 某一欄從腳下往下到關卡底部都沒有落腳處，視為坑
+function pitBelow(x, feetY) {
+  const tx = Math.floor(x / TILE);
+  for (let ty = Math.floor(feetY / TILE); ty < LH; ty++) {
+    const t = tileAt(tx, ty);
+    if (isSolid(t) || t === '=') return false;
+  }
+  return true;
+}
+
+// 記錄最近一次「兩腳都踩在實心地面、附近沒有竹樁」的位置，作為踩到竹樁時的傳回點
+function trackSafeGround(p) {
+  if (!p.onGround || p.ride) return;
+  const below = Math.floor((p.y + p.h + 1) / TILE);
+  const c0 = Math.floor(p.x / TILE);
+  const c1 = Math.floor((p.x + p.w - 0.01) / TILE);
+  if (!solidAt(c0, below) || !solidAt(c1, below)) return;
+  for (let tx = c0 - 1; tx <= c1 + 1; tx++) if (tileAt(tx, below - 1) === '^') return;
+  p.safeX = p.x;
+  p.safeY = p.y;
+}
+
+// 踩到竹樁：扣血並傳回安全地面（無敵中只傳回不扣血）；血量歸零回傳 false
+function hitSpikes(p) {
+  if (!damagePlayer(DAMAGE.spike, p.x + p.w / 2)) return false;
+  p.x = p.safeX;
+  p.y = p.safeY;
+  p.prevX = p.x;
+  p.prevY = p.y;
+  p.vx = 0;
+  p.vy = 0;
+  p.inv = Math.max(p.inv, HEALTH.invFrames);
+  return true;
 }
 
 function healPlayer(amount) {

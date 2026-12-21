@@ -23,6 +23,7 @@ const TOUCH_CSS = `
     width: 168px; height: 84px; border-radius: 42px; justify-content: space-between; padding: 0 20px; font-size: 26px; }
   #t-dpad span { opacity: 0.55; }
   #t-dpad.left span:first-child, #t-dpad.right span:last-child { opacity: 1; color: #ffd9a8; }
+  #t-dpad.run { border-color: rgba(255,200,130,0.95); box-shadow: 0 0 14px rgba(255,170,90,0.6); }
   /* 右手拇指扇形：以右下角內側為圓心、半徑約 132px 的弧上排列，
      「躍」在弧的低處（拇指自然停放、最常按），「斬」在弧的上方；兩者都離螢幕邊緣有距離，避免邊緣誤觸 */
   #t-jump { right: calc(100px + env(safe-area-inset-right)); bottom: calc(36px + env(safe-area-inset-bottom)); width: 88px; height: 88px; }
@@ -105,6 +106,7 @@ function bindButton(el, code) {
 // 點按走、按住自動疾行的判斷在 core.js（鍵盤、手把、觸控共用）
 function bindDpad(el) {
   const DEAD = 0.1; // 中間不觸發的比例，避免抖動
+  const RUN_ZONE = 0.3; // 離中心超過此比例（外圈）才疾行
   const fingers = new Map(); // pointerId → 最後的 clientX（依按下順序）
   const set = (dir) => {
     el.classList.toggle('left', dir < 0);
@@ -112,14 +114,22 @@ function bindDpad(el) {
     if (dir < 0) pressVirtual('ArrowLeft'); else releaseVirtual('ArrowLeft');
     if (dir > 0) pressVirtual('ArrowRight'); else releaseVirtual('ArrowRight');
   };
-  const dirAt = (x) => {
+  const offset = (x) => {
     const r = el.getBoundingClientRect();
-    const k = (x - r.left) / r.width - 0.5;
-    return Math.abs(k) < DEAD ? 0 : Math.sign(k);
+    return (x - r.left) / r.width - 0.5;
   };
   const refresh = () => {
     const xs = [...fingers.values()];
-    set(xs.length ? dirAt(xs[xs.length - 1]) : 0);
+    if (!xs.length) {
+      set(0);
+      Input.touchRun = null;
+      el.classList.remove('run');
+      return;
+    }
+    const k = offset(xs[xs.length - 1]);
+    set(Math.abs(k) < DEAD ? 0 : Math.sign(k));
+    Input.touchRun = Math.abs(k) >= RUN_ZONE;
+    el.classList.toggle('run', Input.touchRun);
   };
   el.addEventListener('pointerdown', (e) => {
     e.preventDefault();
@@ -143,6 +153,8 @@ function bindDpad(el) {
   touchResets.push(() => {
     fingers.clear();
     set(0);
+    Input.touchRun = null;
+    el.classList.remove('run');
   });
 }
 
