@@ -7,7 +7,7 @@ COLORS = {
     'Skin': '#c3906c', 'Robe': '#3a4458', 'RobeDark': '#2c3242', 'Inner': '#a9a59a', 'Sash': '#b8432f',
     'Rope': '#8a6a44', 'Pants': '#23252c', 'Wrap': '#c4baa2', 'Leather': '#5e4130', 'Sandal': '#7a5638',
     'Hat': '#b8945a', 'HatDark': '#7e6236', 'Hair': '#17161a', 'Steel': '#8e96a0', 'Hilt': '#3a2c24',
-    'Scabbard': '#4e3424', 'Blade': '#e0e6ee', 'Mouth': '#5a2e26',
+    'Scabbard': '#4e3424', 'Blade': '#e0e6ee', 'Mouth': '#5a2e26', 'Face': '#ffffff',
 }
 
 

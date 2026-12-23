@@ -137,4 +137,6 @@ window.Render3D = {
   project: (px, py) => cam.project(px, py),
   // 除錯：debugCloseup(世界像素 x, y, 鏡頭距離)；不帶參數則恢復
   debugCloseup: (px, py, dist) => cam.setDebug(px, py, dist),
+  // 除錯：取得 three.js 場景（在主控台檢查模型與材質用）
+  debugScene: () => scene,
 };

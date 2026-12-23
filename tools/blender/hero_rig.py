@@ -26,7 +26,7 @@ BONES = {
 }
 
 
-def build_armature():
+def build_armature(bones=BONES):
     data = bpy.data.armatures.new('HeroRig')
     arm = bpy.data.objects.new('HeroRig', data)
     bpy.context.collection.objects.link(arm)
@@ -34,7 +34,7 @@ def build_armature():
     arm.select_set(True)
     bpy.context.view_layer.objects.active = arm
     bpy.ops.object.mode_set(mode='EDIT')
-    for name, (head, tail, _parent) in BONES.items():
+    for name, (head, tail, _parent) in bones.items():
         eb = data.edit_bones.new(name)
         eb.head = head
         eb.tail = tail
@@ -42,7 +42,7 @@ def build_armature():
         # 不能用 roll = 0：接近垂直的骨頭（大腿、小腿）方向只要差一點，自動算出的本地軸就會左右顛倒，
         # 同樣的「膝蓋彎曲」角度在小腿上會變成往前折（實測過）。對齊後全身的 x 旋轉都是同一個前後方向
         eb.align_roll((0, -1, 0))
-    for name, (_head, _tail, parent) in BONES.items():
+    for name, (_head, _tail, parent) in bones.items():
         if parent:
             eb = data.edit_bones[name]
             eb.parent = data.edit_bones[parent]

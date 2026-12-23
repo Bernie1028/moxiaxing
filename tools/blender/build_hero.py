@@ -23,6 +23,7 @@ from hero_actions import build_actions  # noqa: E402
 from hero_body import build_body  # noqa: E402
 from hero_props import build_rigid_parts  # noqa: E402
 from hero_rig import BONES, build_armature  # noqa: E402
+import hero_proportions  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 OUT = os.path.join(ROOT, 'assets', 'models', 'hero.glb')
@@ -41,7 +42,9 @@ def main():
     bpy.context.scene.render.fps = 30
     body, legs = build_body()
     rigid = build_rigid_parts() + legs
-    arm = build_armature()
+    # 換算成 Q 版約 3 頭身（形體與骨架同步）
+    hero_proportions.apply(body, rigid)
+    arm = build_armature(hero_proportions.remap_bones(BONES))
     # 身體自動權重綁定（熱擴散）
     bpy.ops.object.select_all(action='DESELECT')
     body.select_set(True)
@@ -58,7 +61,7 @@ def main():
         filepath=OUT, export_format='GLB', export_yup=True, export_apply=False,
         export_animations=True, export_animation_mode='ACTIONS', export_skins=True,
         export_force_sampling=True, export_materials='EXPORT', export_normals=True,
-        export_texcoords=False, export_cameras=False, export_lights=False,
+        export_texcoords=True, export_cameras=False, export_lights=False,
     )
     print('匯出完成：', OUT, os.path.getsize(OUT), 'bytes', '骨頭', len(BONES))
 

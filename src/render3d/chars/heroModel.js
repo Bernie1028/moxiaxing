@@ -5,9 +5,10 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import heroGlb from '../../../assets/models/hero.glb';
 import { toonMat, outlineMat, heroRimUniforms } from '../toon.js';
+import { createFace } from './heroFace.js';
 
-const SCALE = 1.25;
-const YAW = Math.PI / 2 - 0.5; // 3/4 側面
+const SCALE = 1.4; // Q 版約 3 頭身後身高變矮，放大維持在畫面上的大小
+const YAW = Math.PI / 2 - 0.85; // 約 40 度的 3/4 側面：Q 版臉要多朝向鏡頭，表情才讀得到
 const OUTLINE = 0.014;
 const FADE = 0.12; // 動作切換的交叉淡化秒數
 const RUN_SPEED = 1.9; // 水平速度超過此值用跑步動作
@@ -16,12 +17,17 @@ const SWORD_PARTS = ['Blade', 'Guard', 'Hilt'];
 const DEAD_FPS = 30;
 
 // 換成卡通分階材質（保留 Blender 裡設定的底色），並加上螢幕空間固定寬度的墨線
-function toonify(model) {
+function toonify(model, face) {
   const cache = new Map();
   const meshes = [];
   model.traverse((o) => { if (o.isMesh) meshes.push(o); });
   for (const mesh of meshes) {
     const src = mesh.material;
+    if (src.name === 'Face') {
+      mesh.material = face.material;
+      mesh.renderOrder = 1;
+      continue;
+    }
     if (!cache.has(src.name)) cache.set(src.name, toonMat(`#${src.color.getHexString()}`, { side: THREE.DoubleSide }, heroRimUniforms));
     mesh.material = cache.get(src.name);
     mesh.castShadow = true;
@@ -34,6 +40,9 @@ function toonify(model) {
     if (mesh.isSkinnedMesh) { line.position.set(0, 0, 0); }
   }
 }
+
+// 每個動作對應的表情
+const EXPRESSION = { Attack: 'fierce', Hurt: 'hurt', Dead: 'down' };
 
 // 依角色狀態挑動作片段
 function pickClip(p, dyingT) {
@@ -53,7 +62,9 @@ function buildModel(gltf, scene) {
   root.add(body);
   const model = gltf.scene;
   model.scale.setScalar(SCALE);
-  toonify(model);
+  // 動畫風五官：透明底的表情貼圖貼在臉皮上，跟頭部一起受光
+  const face = createFace((map) => toonMat('#ffffff', { map, transparent: true, depthWrite: false }, heroRimUniforms));
+  toonify(model, face);
   body.add(model);
   scene.add(root);
   const mixer = new THREE.AnimationMixer(model);
@@ -88,6 +99,7 @@ function buildModel(gltf, scene) {
       root.rotation.y = yaw;
       const name = pickClip(p, dyingT);
       play(name);
+      face.update(EXPRESSION[name] || 'calm', t);
       const act = actions[name];
       // 斬與倒地直接對時間軸（和遊戲邏輯的出招格數同步）；其餘照時間播放，走跑依速度調整快慢
       act.timeScale = name === 'Run' || name === 'Walk' ? 0.6 + Math.abs(p.vx) * 0.45 : 1;

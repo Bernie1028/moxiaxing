@@ -30,16 +30,43 @@ def segment(name, mat, a, b, radius, vertices=10):
 def head_and_face():
     out = []
     out.append(add_mesh(M.primitive_uv_sphere_add, 'Head', 'Skin', (0, 0, HEAD_Z), (1, 0.98, 1.12), segments=32, ring_count=16, radius=0.145))
-    out.append(add_mesh(M.primitive_uv_sphere_add, 'Jaw', 'Skin', (0, -0.02, HEAD_Z - 0.075), (0.86, 0.82, 0.62), segments=24, ring_count=12, radius=0.125))
     for side in (1, -1):
         out.append(add_mesh(M.primitive_uv_sphere_add, 'Ear', 'Skin', (0.143 * side, 0.005, HEAD_Z - 0.01), (0.45, 0.75, 1), segments=12, ring_count=8, radius=0.032))
-        # 細長眼＋往眉心下壓的濃眉（怒目；眉毛外端高、內端低）
-        out.append(add_mesh(M.primitive_uv_sphere_add, 'Eye', 'Hair', (0.05 * side, -0.137, HEAD_Z + 0.005), (1.35, 0.45, 0.75), segments=12, ring_count=8, radius=0.022))
-        out.append(add_mesh(M.primitive_cube_add, 'Brow', 'Hair', (0.052 * side, -0.142, HEAD_Z + 0.036), (0.07, 0.02, 0.02), (0, -side * 0.38, 0), size=1))
-    out.append(add_mesh(M.primitive_cone_add, 'Nose', 'Skin', (0, -0.158, HEAD_Z - 0.02), (0.8, 1, 1), (math.pi / 2, 0, 0), vertices=8, radius1=0.022, radius2=0.004, depth=0.05))
-    out.append(add_mesh(M.primitive_cube_add, 'Mouth', 'Mouth', (0, -0.14, HEAD_Z - 0.085), (0.045, 0.008, 0.007), size=1))
-    out.append(add_mesh(M.primitive_cone_add, 'Goatee', 'Hair', (0, -0.118, HEAD_Z - 0.14), (1, 0.7, 1), (math.pi, 0, 0), vertices=8, radius1=0.022, radius2=0.002, depth=0.06))
+    # 五官改成畫在臉上的動畫風貼圖（遊戲裡繪製並切換表情），這裡只做貼圖用的「臉皮」
+    out.append(face_decal())
     return [(o, 'head') for o in out]
+
+
+# 臉皮：和頭部同形、略大一點的球面，只保留正面一塊，並展開成 0～1 的貼圖座標
+FACE_YAW = 1.05  # 左右各涵蓋的角度（弧度）
+FACE_Z = (-0.8, 0.55)  # 上下範圍（以頭部半高為 1）
+HEAD_R = 0.145
+HEAD_SCALE = (1, 0.98, 1.12)
+
+
+def face_decal():
+    lift = 1.012
+    obj = add_mesh(M.primitive_uv_sphere_add, 'Face', 'Face', (0, 0, HEAD_Z),
+                   tuple(s * lift for s in HEAD_SCALE), segments=48, ring_count=24, radius=HEAD_R)
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    rz = HEAD_R * HEAD_SCALE[2] * lift
+
+    def inside(co):
+        return abs(math.atan2(co.x, -co.y)) < FACE_YAW and FACE_Z[0] < co.z / rz < FACE_Z[1] and co.y < 0
+
+    drop = [f for f in bm.faces if not all(inside(v.co) for v in f.verts)]
+    bmesh.ops.delete(bm, geom=drop, context='FACES')
+    uv = bm.loops.layers.uv.verify()
+    for f in bm.faces:
+        for loop in f.loops:
+            co = loop.vert.co
+            u = 0.5 + math.atan2(co.x, -co.y) / (2 * FACE_YAW)
+            v = (co.z / rz - FACE_Z[0]) / (FACE_Z[1] - FACE_Z[0])
+            loop[uv].uv = (u, v)
+    bm.to_mesh(obj.data)
+    bm.free()
+    return obj
 
 
 def hair():
@@ -53,18 +80,33 @@ def hair():
     bm.to_mesh(cap.data)
     bm.free()
     bun = add_mesh(M.primitive_uv_sphere_add, 'Bun', 'Hair', (0, 0.04, HEAD_Z + 0.17), (1, 1, 0.85), segments=12, ring_count=8, radius=0.045)
-    return [(cap, 'head'), (bun, 'head')]
+    out = [cap, bun]
+    # 一束束帶尖端的瀏海：從髮際往前下方垂，長短錯落；兩側鬢髮垂到臉頰
+    # 瀏海貼著髮際往下垂（只略往前），不要像梳子齒一樣朝外突出
+    for k, (x, length, tilt) in enumerate(((-0.08, 0.06, 0.22), (-0.035, 0.08, 0.08), (0.01, 0.07, -0.04), (0.055, 0.085, -0.14), (0.09, 0.055, -0.28))):
+        out.append(add_mesh(M.primitive_cone_add, 'Bang%d' % k, 'Hair', (x, -0.122, HEAD_Z + 0.075 - length * 0.4),
+                            (1.5, 0.4, 1), (math.pi - 0.12, 0, tilt), vertices=6, radius1=0.03, radius2=0.002, depth=length))
+    # 鬢髮收在耳前、靠後一點，3/4 側面時不會穿過臉頰
+    for side in (1, -1):
+        out.append(add_mesh(M.primitive_cone_add, 'SideLock', 'Hair', (0.13 * side, 0.0, HEAD_Z - 0.02),
+                            (0.8, 0.6, 1), (math.pi - 0.05, 0, side * 0.1), vertices=6, radius1=0.022, radius2=0.002, depth=0.11))
+    return [(o, 'head') for o in out]
+
+
+HAT_BACK = 0.035  # 斗笠往後戴
+HAT_TILT = (-0.18, 0, 0)  # 前緣上翹
 
 
 def straw_hat():
     """草編斗笠：寬扁圓錐、下緣撕得參差不齊；兩圈暗色編紋；兩側垂下的布繩"""
     rnd = random.Random(7)
-    hat = add_mesh(M.primitive_cone_add, 'Hat', 'Hat', (0, 0, HEAD_Z + 0.2), vertices=56, radius1=0.44, radius2=0.015, depth=0.19)
+    # Q 版放大頭部後斗笠也跟著放大：縮小並戴在頭頂偏後、前緣上翹，露出眉眼（表情要讀得到）
+    hat = add_mesh(M.primitive_cone_add, 'Hat', 'Hat', (0, HAT_BACK, HEAD_Z + 0.235), rot=HAT_TILT, vertices=56, radius1=0.34, radius2=0.012, depth=0.16)
     bm = bmesh.new()
     bm.from_mesh(hat.data)
     for v in bm.verts:
         r = math.hypot(v.co.x, v.co.y)
-        if r > 0.4:
+        if r > 0.3:  # 帽簷外緣（斗笠半徑 0.34）
             k = 1 + rnd.uniform(-0.06, 0.03)
             v.co.x *= k
             v.co.y *= k
@@ -72,12 +114,12 @@ def straw_hat():
     bm.to_mesh(hat.data)
     bm.free()
     out = [hat]
-    out.append(add_mesh(M.primitive_cone_add, 'HatUnder', 'HatDark', (0, 0, HEAD_Z + 0.185), vertices=48, radius1=0.42, radius2=0.015, depth=0.165))
-    for r, z in ((0.3, HEAD_Z + 0.163), (0.17, HEAD_Z + 0.225)):
-        out.append(add_mesh(M.primitive_torus_add, 'HatBand', 'HatDark', (0, 0, z), major_radius=r, minor_radius=0.006, major_segments=48, minor_segments=4))
+    out.append(add_mesh(M.primitive_cone_add, 'HatUnder', 'HatDark', (0, HAT_BACK, HEAD_Z + 0.223), rot=HAT_TILT, vertices=48, radius1=0.325, radius2=0.012, depth=0.14))
+    for r, z in ((0.23, HEAD_Z + 0.21), (0.13, HEAD_Z + 0.26)):
+        out.append(add_mesh(M.primitive_torus_add, 'HatBand', 'HatDark', (0, HAT_BACK, z), rot=HAT_TILT, major_radius=r, minor_radius=0.005, major_segments=48, minor_segments=4))
     for side in (1, -1):
-        out.append(segment('HatCord', 'Wrap', (0.3 * side, -0.02, HEAD_Z + 0.12), (0.31 * side, -0.03, HEAD_Z - 0.06), 0.006, 6))
-        out.append(add_mesh(M.primitive_cube_add, 'HatCordEnd', 'Wrap', (0.31 * side, -0.03, HEAD_Z - 0.09), (0.018, 0.004, 0.06), size=1))
+        out.append(segment('HatCord', 'Wrap', (0.24 * side, 0.02, HEAD_Z + 0.17), (0.25 * side, 0.01, HEAD_Z + 0.0), 0.005, 6))
+        out.append(add_mesh(M.primitive_cube_add, 'HatCordEnd', 'Wrap', (0.25 * side, 0.01, HEAD_Z - 0.03), (0.016, 0.004, 0.05), size=1))
     return [(o, 'head') for o in out]
 
 
