@@ -42,13 +42,14 @@ function toonify(model, face) {
 }
 
 // 每個動作對應的表情
-const EXPRESSION = { Attack: 'fierce', Hurt: 'hurt', Dead: 'down' };
+const SLASH_CLIPS = ['Attack', 'Attack2', 'Attack3'];
+const EXPRESSION = { Attack: 'fierce', Attack2: 'fierce', Attack3: 'fierce', Hurt: 'hurt', Dead: 'down' };
 
 // 依角色狀態挑動作片段
 function pickClip(p, dyingT) {
   if (dyingT > 0) return 'Dead';
   if (p.hurt > 0) return 'Hurt';
-  if (p.attack) return 'Attack';
+  if (p.attack) return SLASH_CLIPS[p.slash];
   if (!p.onGround) return p.vy < 0 ? 'Jump' : 'Fall';
   const speed = Math.abs(p.vx);
   if (speed > RUN_SPEED) return 'Run';
@@ -70,7 +71,7 @@ function buildModel(gltf, scene) {
   const mixer = new THREE.AnimationMixer(model);
   const actions = {};
   for (const clip of gltf.animations) actions[clip.name] = mixer.clipAction(clip);
-  ['Attack', 'Dead', 'Jump', 'Fall', 'Hurt'].forEach((n) => {
+  [...SLASH_CLIPS, 'Dead', 'Jump', 'Fall', 'Hurt'].forEach((n) => {
     actions[n].setLoop(THREE.LoopOnce, 1);
     actions[n].clampWhenFinished = true;
   });
@@ -84,7 +85,7 @@ function buildModel(gltf, scene) {
     if (current === name) return;
     const next = actions[name];
     next.reset().play();
-    if (current) actions[current].crossFadeTo(next, name === 'Attack' ? 0.04 : FADE, false);
+    if (current) actions[current].crossFadeTo(next, SLASH_CLIPS.includes(name) ? 0.04 : FADE, false);
     current = name;
   }
 
@@ -105,7 +106,7 @@ function buildModel(gltf, scene) {
       act.timeScale = name === 'Run' || name === 'Walk' ? 0.6 + Math.abs(p.vx) * 0.45 : 1;
       // 先照實際經過時間更新（交叉淡化的權重才會推進），斬與倒地再把時間軸對回遊戲邏輯的格數重新套用
       mixer.update(dt);
-      const synced = name === 'Attack' ? (p.attack / ATTACK.total) : name === 'Dead' ? Math.min(1, dyingT / DEAD_FPS / act.getClip().duration) : -1;
+      const synced = SLASH_CLIPS.includes(name) ? (p.attack / slashOf(p).total) : name === 'Dead' ? Math.min(1, dyingT / DEAD_FPS / act.getClip().duration) : -1;
       if (synced >= 0) {
         act.paused = false;
         act.time = synced * act.getClip().duration;

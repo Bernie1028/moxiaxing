@@ -65,7 +65,7 @@ export function createHero(scene) {
 
   function attackPose(p, legRot, armRot) {
     const atk = p.attack;
-    const k = atk < ATTACK.activeStart ? 'windup' : atk <= ATTACK.activeEnd ? 'active' : 'recover';
+    const k = atk < slashOf(p).activeStart ? 'windup' : atk <= slashOf(p).activeEnd ? 'active' : 'recover';
     let twist = -0.2;
     let lean = 0.1;
     if (k === 'windup') {
@@ -74,7 +74,7 @@ export function createHero(scene) {
       twist = 0.35;
       lean = -0.05;
     } else if (k === 'active') {
-      const prog = (atk - ATTACK.activeStart) / (ATTACK.activeEnd - ATTACK.activeStart);
+      const prog = (atk - slashOf(p).activeStart) / (slashOf(p).activeEnd - slashOf(p).activeStart);
       armRot[0] = [lerp(-3.0, -0.45, Math.min(1, prog * 1.6)), 0, 0];
       armRot[1] = [0.6, -0.3, 0.5];
       twist = -0.45;

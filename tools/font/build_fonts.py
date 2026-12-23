@@ -22,7 +22,7 @@ import tempfile
 
 from fontTools.ttLib import TTFont
 
-UI_FILES = ['js/hud.js', 'js/main.js', 'js/entities.js', 'js/touch.js', 'js/boss.js', 'js/health.js', 'js/fullscreen.js', 'js/results.js']
+UI_FILES = ['js/hud.js', 'js/main.js', 'js/entities.js', 'js/combat.js', 'js/guard.js', 'js/touch.js', 'js/boss.js', 'js/health.js', 'js/fullscreen.js', 'js/results.js']
 EXTRA = '0123456789×/:：　・'
 HEADER = """'use strict';
 // ===== 介面字型（內嵌，離線可用）——由 tools/font/build_fonts.py 產生，請勿手動修改 =====

@@ -51,6 +51,13 @@ function setState(s) {
   G.stateTimer = 0;
 }
 
+// 鏡頭直接對到主角身上（標題畫面會平移鏡頭，開始遊戲時一定要歸位，否則主角會被推到鏡頭左緣）
+function resetCamera() {
+  G.camX = clamp(G.player.x - VW * 0.4, 0, LW * TILE - VW);
+  G.camY = LH * TILE - VH;
+  G.prevCamX = G.camX;
+}
+
 function spawnActors() {
   const pos = G.bossCheckpoint ? level.bossRespawn : G.checkpointReached ? level.checkpoint : level.start;
   G.player = makePlayer(pos.tx * TILE + 3, (pos.ty + 1) * TILE - PLAYER_H);
@@ -61,10 +68,9 @@ function spawnActors() {
   G.platforms = level.platforms.map(makePlatform);
   G.bumps.clear();
   G.time = LEVEL_TIME;
-  G.camX = clamp(G.player.x - VW * 0.4, 0, LW * TILE - VW);
-  G.camY = LH * TILE - VH;
-  G.prevCamX = G.camX;
+  resetCamera();
   G.hitstop = 0;
+  G.slowmo = 0;
   G.look = 0;
 }
 
@@ -88,6 +94,7 @@ function resetGame() {
   G.result = null;
   G.bossSeen = false;
   G.parryHinted = false;
+  G.guardHinted = false;
   G.continued = false; // 是否接關過（評等最高乙）
   G.levelFresh = true; // 這份關卡還沒玩過：開始遊戲時可直接沿用，不必重建
   spawnActors();
@@ -105,6 +112,11 @@ function updatePlay() {
   if (pausePressed()) { SFX.pause(); setState('paused'); return; }
   // 命中停頓：整個世界凍結數幀，打擊才有「咬住」的手感
   if (G.hitstop > 0) { G.hitstop--; return; }
+  if (G.slowmo > 0) {
+    const skip = slowmoSkips();
+    G.slowmo--;
+    if (skip) return;
+  }
   // 魔王登場演出期間鎖住操作
   const c = bossIntroLock() ? EMPTY_CTRL : readControls();
   updatePlatforms();
@@ -178,6 +190,7 @@ const backPressed = () => wasPressed(KEYS.pause) || Input.padPressed.attack;
 function startNewRun() {
   if (!G.levelFresh) resetGame();
   G.levelFresh = false;
+  resetCamera();
   setState('play');
   G.toast = { text: '第一章　楓林晚照', life: 150 };
 }
@@ -220,7 +233,7 @@ function rememberPrevious() {
 
 function update() {
   // 命中停頓期間按下的鍵要保留到停頓結束，否則停頓中按跳或斬會被吃掉
-  const frozen = G.state === 'play' && G.hitstop > 0;
+  const frozen = G.state === 'play' && (G.hitstop > 0 || slowmoSkips());
   Input.keepPresses = frozen;
   rememberPrevious();
   pollGamepad();

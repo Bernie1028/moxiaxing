@@ -12,6 +12,7 @@ import math
 import bpy
 
 from hero_gait import build_gait
+from hero_slashes import build_slashes
 
 ARM_OUT = {'upperarm.L': (0, 0, -6), 'upperarm.R': (0, 0, 6)}
 
@@ -131,5 +132,6 @@ def build_actions(arm):
     build_gait(arm, new_action, pose_key)
     airborne(arm)
     attack(arm)
+    build_slashes(arm, new_action, pose_key)
     hurt_and_dead(arm)
     arm.animation_data.action = None

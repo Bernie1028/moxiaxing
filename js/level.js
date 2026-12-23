@@ -80,7 +80,8 @@ function buildLevel() {
   b.set(85, 10, '?'); b.set(86, 10, 'B'); b.set(87, 10, '?');
   b.fill(88, 91, 7, 7, '=');
   b.emberRow(88, 91, 5);
-  b.enemy('blob', 78, 13); b.enemy('blob', 90, 13);
+  b.enemy('blob', 78, 13);
+  b.enemy('guard', 88, 13); // 第一隻持盾墨俑：平地單獨出現，讓玩家學會破盾
 
   // 坑 93–97
   b.fill(94, 95, 11, 11, '=');
@@ -94,7 +95,7 @@ function buildLevel() {
   b.fill(114, 114, 11, 13, '#'); b.fill(115, 115, 12, 13, '#'); b.fill(116, 116, 13, 13, '#');
   b.set(108, 6, 'B'); b.set(109, 6, '?'); b.set(110, 6, 'B');
   b.emberRow(107, 112, 8);
-  b.enemy('blob', 110, 9); b.enemy('blob', 120, 13); b.enemy('bat', 118, 7);
+  b.enemy('blob', 110, 9); b.enemy('guard', 121, 13); b.enemy('bat', 118, 7);
 
   // 坑 125–133 + 兩座浮石
   b.plat(125, 12, 2, 0.025);
@@ -107,7 +108,7 @@ function buildLevel() {
   b.set(138, 10, 'B'); b.set(139, 10, '?'); b.set(140, 10, 'B');
   b.set(143, 13, '^'); b.set(144, 13, '^');
   b.emberRow(143, 144, 10);
-  b.enemy('blob', 147, 13); b.enemy('bat', 145, 8); b.enemy('bat', 150, 9);
+  b.enemy('blob', 141, 13); b.enemy('guard', 149, 13); b.enemy('bat', 145, 8); b.enemy('bat', 150, 9);
 
   // 終點：階梯、饕餮魔王場地（163–183）、劍塚
   b.ground(153, LW - 1);

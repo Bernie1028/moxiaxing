@@ -42,6 +42,7 @@ const G = {
   look: 0,
   shake: 0,
   hitstop: 0, // 命中停頓剩餘幀數
+  slowmo: 0, // 慢動作剩餘幀數（彈刀）
   musicOn: true, // 背景音樂（M 鍵或「音」切換）
   player: null,
   enemies: [],

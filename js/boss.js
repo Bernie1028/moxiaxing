@@ -2,7 +2,7 @@
 // ===== 魔王戰：劍塚前的凶獸「饕餮」 =====
 // 《山海經》：羊身人面，其目在腋下，虎齒人爪。造型取青銅器饕餮紋。
 // 招式：蠻牛衝撞、鯨吞（吸入＋咬合）、躍擊（落地衝擊波）；半血後狂暴，追加吐焰。
-const BOSS = { hp: 18, w: 52, h: 44, grav: 0.35, introFrames: 170, points: 5000 };
+const BOSS = { hp: 26, hitInv: 8, w: 52, h: 44, grav: 0.35, introFrames: 170, points: 5000 };
 // [一般, 狂暴]
 const BOSS_TIMING = {
   idle: [50, 28],
@@ -255,7 +255,7 @@ function updateBoss() {
 function updateBossShots() {
   const ground = arenaGround();
   for (const s of G.bossShots) {
-    if (s.kind === 'flame') {
+    if (s.kind === 'flame' && !s.reflected) {
       s.vy += 0.16;
       if (s.y + s.h >= ground && s.vy > 0) {
         s.y = ground - s.h;
@@ -283,10 +283,10 @@ function damageBoss(b, dmg, dir) {
   if (b.inv > 0 || b.state === 'dying' || b.state === 'intro') return;
   b.hp = Math.max(0, b.hp - dmg);
   b.flash = 8;
-  b.inv = 14;
+  b.inv = BOSS.hitInv;
   b.trailDelay = 30;
   hitSpark(b.x + b.w / 2 + dir * 8, b.y + 10, dir || 1);
-  G.hitstop = HITSTOP.slash + 2;
+  G.hitstop = Math.max(G.hitstop, (dmg > 1 ? SLASHES[2] : SLASHES[0]).hitstop + HITSTOP.boss);
   G.shake = Math.max(G.shake, 5);
   SFX.bossHit();
   addScore(100, b.x + b.w / 2, b.y - 4);
@@ -315,8 +315,31 @@ function biteBox(b) {
   return { x: b.facing > 0 ? b.x + b.w - 8 : b.x - 40, y: b.y - 6, w: 48, h: b.h + 6 };
 }
 
+// 彈開的火球直線飛回魔王身上
+function reflectShot(s) {
+  const b = G.boss;
+  const dx = b.x + b.w / 2 - (s.x + s.w / 2);
+  const dy = b.y + b.h / 2 - (s.y + s.h / 2);
+  const d = Math.max(1, Math.hypot(dx, dy));
+  s.reflected = true;
+  s.vx = (dx / d) * PARRY.reflectSpeed;
+  s.vy = (dy / d) * PARRY.reflectSpeed;
+}
+
 function checkBossShots(p, box) {
   for (const s of G.bossShots) {
+    if (s.reflected) {
+      if (!overlap(s, G.boss)) continue;
+      s.dead = true;
+      damageBoss(G.boss, PARRY.reflectDmg, Math.sign(s.vx));
+      continue;
+    }
+    if (box && overlap(box, s) && inParryWindow(p)) {
+      parryEffect(s.x + s.w / 2, s.y + s.h / 2, p.facing);
+      if (s.kind === 'flame') reflectShot(s);
+      else s.dead = true;
+      continue;
+    }
     if (box && overlap(box, s)) {
       s.dead = true;
       hitSpark(s.x + s.w / 2, s.y + s.h / 2, p.facing);
@@ -345,7 +368,7 @@ function checkBossBody(p, box) {
   if (bite && overlap(p, bite) && !damagePlayer(DAMAGE.bite, b.x + b.w / 2)) return false;
   if (box && !p.hitIds.has('boss') && overlap(box, b)) {
     p.hitIds.add('boss');
-    damageBoss(b, 1, p.facing);
+    damageBoss(b, slashOf(p).dmg, p.facing);
     return true;
   }
   if (!overlap(p, body)) return true;

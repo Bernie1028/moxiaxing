@@ -1,7 +1,8 @@
 """把某個動作按時間取樣、以正側面渲染成連續圖（檢查跑步、斬擊等動作用）。
 
 用法：
-  Blender -b --factory-startup -P tools/blender/render_action.py -- <模型.glb> <動作名> <輸出.png> [張數]
+  Blender -b --factory-startup -P tools/blender/render_action.py -- <模型.glb> <動作名> <輸出.png> [張數] [front]
+  加上 front 改從斜前方看（檢查橫斬等左右方向的動作）
 """
 import math
 import os
@@ -23,7 +24,7 @@ if hasattr(arm.animation_data, 'action_slot') and act.slots:
     arm.animation_data.action_slot = act.slots[0]
 start, end = act.frame_range
 # 手中的刀只在出招時顯示，其餘動作隱藏
-show_sword = action_name == 'Attack'
+show_sword = action_name.startswith('Attack')
 for name in ('Blade', 'Guard', 'Hilt'):
     obj = bpy.data.objects.get(name)
     if obj:
@@ -47,6 +48,9 @@ scene.camera = cam
 # 從角色右側看（角色面向 -Y，畫面上朝左跑）
 cam.location = (-5, 0, 0.8)
 cam.rotation_euler = (math.radians(90), 0, math.radians(-90))
+if len(args) > 4 and args[4] == 'front':
+    cam.location = (-3.5, -3.5, 0.8)
+    cam.rotation_euler = (math.radians(90), 0, math.radians(-45))
 
 tmp_dir = os.path.dirname(out_png)
 paths = []

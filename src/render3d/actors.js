@@ -5,6 +5,7 @@ import { createGlows, createCoins, createParticles, createBossFx, createClouds }
 import { createHero } from './chars/hero.js';
 import { createHeroWithModel } from './chars/heroModel.js';
 import { createWraith } from './chars/wraith.js';
+import { createGuard, preloadGuard } from './chars/guard.js';
 import { createCrow } from './chars/crow.js';
 import { createTaotie } from './chars/taotie.js';
 import { createPickups } from './pickups.js';
@@ -37,6 +38,13 @@ function slashTexture() {
   return smoothTexture(c);
 }
 
+// 三刀各自的刀光：由上而下、反手由下往右上的扁弧（h 為負＝弧線反向掃）、又大又久的重劈
+const ARCS = [
+  { w: 2.8, h: 2.8, from: 1.2, to: -1.2, fade: 3, quick: 0, cy: 10 },
+  { w: 3.2, h: -1.7, from: -0.7, to: 0.45, fade: 4, quick: 1, cy: 11 },
+  { w: 4.0, h: 4.0, from: 2.1, to: 0.15, fade: 8, quick: 3, cy: 18 },
+];
+
 function createSlash(scene) {
   const mesh = new THREE.Mesh(
     new THREE.PlaneGeometry(1, 1),
@@ -44,17 +52,19 @@ function createSlash(scene) {
   );
   scene.add(mesh);
   return (p, x, y) => {
-    const start = ATTACK.activeStart - 1;
-    const on = p.attack >= start && p.attack <= ATTACK.activeEnd + 3;
+    const s = slashOf(p);
+    const arc = ARCS[p.slash];
+    const start = s.activeStart - 1;
+    const on = p.attack >= start && p.attack <= s.activeEnd + arc.fade;
     mesh.visible = on;
     if (!on) return null;
-    const prog = Math.min(1, (p.attack - start) / (ATTACK.activeEnd - ATTACK.activeStart + 2));
-    const fade = p.attack > ATTACK.activeEnd ? 1 - (p.attack - ATTACK.activeEnd) / 4 : 1;
-    mesh.position.set(wx(x + p.facing * 6), wy(y - 10), Z.fx);
-    mesh.scale.set(2.8 * p.facing, 2.8, 1);
-    mesh.rotation.z = p.facing * (1.2 - prog * 2.4);
+    const prog = Math.min(1, (p.attack - start) / (s.activeEnd - s.activeStart + 2 - arc.quick));
+    const fade = p.attack > s.activeEnd ? 1 - (p.attack - s.activeEnd) / (arc.fade + 1) : 1;
+    mesh.position.set(wx(x + p.facing * 6), wy(y - arc.cy), Z.fx);
+    mesh.scale.set(arc.w * p.facing, arc.h, 1);
+    mesh.rotation.z = p.facing * lerp(arc.from, arc.to, prog);
     mesh.material.opacity = 0.95 * fade;
-    return { x: wx(x + p.facing * 26), y: wy(y - 10 - (prog - 0.5) * 30), a: fade };
+    return { x: wx(x + p.facing * 26), y: wy(y - arc.cy + lerp(arc.from, arc.to, prog) * -12), a: fade };
   };
 }
 
@@ -69,6 +79,8 @@ function emitMarkers(glows, markers) {
 export function createActors(scene) {
   const hero = createHeroWithModel(scene, createHero);
   const boss = createTaotie(scene);
+  preloadGuard();
+  const createEnemy = { blob: createWraith, guard: createGuard, bat: createCrow };
   const enemies = new Map();
   const glows = createGlows(scene);
   const coins = createCoins(scene);
@@ -102,10 +114,10 @@ export function createActors(scene) {
       seen.add(e);
       let model = enemies.get(e);
       if (!model) {
-        model = e.type === 'blob' ? createWraith(scene) : createCrow(scene);
+        model = createEnemy[e.type](scene);
         enemies.set(e, model);
       }
-      const py = e.type === 'blob' ? e.y + e.h : e.y + e.h / 2;
+      const py = e.type === 'bat' ? e.y + e.h / 2 : e.y + e.h;
       model.root.position.set(wx(e.x + e.w / 2), wy(py), Z.enemy);
       model.update(e, t);
       model.root.updateMatrixWorld(true);

@@ -23,11 +23,8 @@ const PHYS = {
   stomp: 4.4,
   stompHold: 6.4,
 };
-// 斬擊：前搖 → 判定 → 收招，收招期間無法再出招（Capcom 式的出招承諾感）
-// buffer：收招或冷卻中提早按的斬會記住這麼多格，一可以出招就自動出（連斬不會被吃掉）
-const ATTACK = { total: 20, activeStart: 4, activeEnd: 10, cooldown: 4, buffer: 12, reach: 24, height: 18 };
 // 命中停頓（hitstop）幀數
-const HITSTOP = { slash: 7, stomp: 5, bump: 4 };
+const HITSTOP = { boss: 2, stomp: 5, bump: 4 };
 const BLOB_SPEED = 0.4;
 const PLAYER_H = 20;
 const EXTRA_LIFE_EVERY = 30;
@@ -107,11 +104,12 @@ function makePlayer(x, y) {
   return {
     x, y, w: 10, h: PLAYER_H, vx: 0, vy: 0, onGround: false, facing: 1, prevX: x, prevY: y,
     coyote: 0, jumpBuf: 0, ride: null, anim: 0, combo: 0, inv: 0, hp: HEALTH.max, hurt: 0, safeX: x, safeY: y, prevBottom: y + PLAYER_H, fell: false,
-    attack: 0, attackCd: 0, attackBuf: 0, jumpCuttable: false, squash: 0, stretch: 0,
+    attack: 0, slash: 0, comboT: 0, attackCd: 0, attackBuf: 0, jumpCuttable: false, squash: 0, stretch: 0,
   };
 }
 
 function makeEnemy(s) {
+  if (s.type === 'guard') return makeGuard(s);
   if (s.type === 'bat') {
     const x0 = s.tx * TILE;
     const y0 = s.ty * TILE;
@@ -250,9 +248,9 @@ function landOnPlatforms(p, prevBottom) {
 const RECOVER_MOVE = 0.4; // 收招段可用走速的 40% 移動
 function applyRunInput(p, c) {
   const want = (c.right ? 1 : 0) - (c.left ? 1 : 0);
-  const recovering = p.attack > ATTACK.activeEnd && p.onGround;
+  const recovering = p.attack > slashOf(p).activeEnd && p.onGround;
   const max = recovering ? PHYS.walk * RECOVER_MOVE : c.run ? PHYS.run : PHYS.walk;
-  const groundAttack = p.attack > 0 && p.attack <= ATTACK.activeEnd && p.onGround;
+  const groundAttack = p.attack > 0 && p.attack <= slashOf(p).activeEnd && p.onGround;
   const accel = p.onGround ? PHYS.accelGround : PHYS.accelAir;
   if (want && !groundAttack) {
     const turning = Math.sign(p.vx) === -want;
@@ -272,7 +270,8 @@ function applyRunInput(p, c) {
 function applyJump(p, c) {
   p.coyote = p.onGround ? PHYS.coyote : p.coyote - 1;
   p.jumpBuf = c.jumpPressed ? PHYS.buffer : p.jumpBuf - 1;
-  if (p.jumpBuf > 0 && p.coyote > 0) {
+  if (p.jumpBuf > 0 && p.coyote > 0 && !heavyLocked(p)) {
+    cancelRecovery(p);
     p.vy = -(PHYS.jump + Math.abs(p.vx) * PHYS.jumpRunBonus);
     p.coyote = 0;
     p.jumpBuf = 0;
@@ -295,33 +294,6 @@ function jumpGravity(p, c) {
   if (!c.jump || p.onGround) return PHYS.grav;
   if (Math.abs(p.vy) < PHYS.apexBand) return PHYS.apexGrav;
   return p.vy < 0 ? PHYS.gravHold : PHYS.grav;
-}
-
-function applyAttack(p, c) {
-  if (p.attackCd > 0) p.attackCd--;
-  p.attackBuf = c.attackPressed ? ATTACK.buffer : Math.max(0, p.attackBuf - 1);
-  if (p.attackBuf > 0 && p.attack === 0 && p.attackCd === 0) {
-    p.attackBuf = 0;
-    p.attack = 1;
-    p.hitIds = new Set();
-    SFX.slash();
-    // 地面出招時微微前踏
-    if (p.onGround) p.vx += p.facing * 0.8;
-    return;
-  }
-  if (p.attack === 0) return;
-  p.attack++;
-  if (p.attack > ATTACK.total) {
-    p.attack = 0;
-    p.attackCd = ATTACK.cooldown;
-  }
-}
-
-function attackBox(p) {
-  const active = p.attack >= ATTACK.activeStart && p.attack <= ATTACK.activeEnd;
-  if (!active) return null;
-  const x = p.facing > 0 ? p.x + p.w - 4 : p.x - ATTACK.reach + 4;
-  return { x, y: p.y - 2, w: ATTACK.reach, h: ATTACK.height };
 }
 
 function updatePlayer(p, c) {
@@ -392,6 +364,7 @@ function updateEnemies() {
       e.active = true;
     }
     if (e.type === 'blob') updateBlob(e);
+    else if (e.type === 'guard') updateGuard(e);
     else updateBat(e);
   }
   G.enemies = G.enemies.filter((e) => !(e.dead > 40 && !e.flip) && e.y < LH * TILE + 64);
@@ -419,18 +392,6 @@ function stomp(p, e) {
   SFX.stomp();
   G.hitstop = HITSTOP.stomp;
   G.shake = Math.max(G.shake, 3);
-}
-
-function slash(p, e) {
-  defeatEnemy(e, true, p.facing);
-  const pts = COMBO_POINTS[Math.min(p.combo, COMBO_POINTS.length - 1)];
-  p.combo = p.onGround ? 0 : p.combo + 1;
-  addScore(pts, e.x + e.w / 2, e.y);
-  hitSpark(e.x + e.w / 2, e.y + e.h / 2, p.facing);
-  SFX.hit();
-  G.hitstop = HITSTOP.slash;
-  G.shake = Math.max(G.shake, 4);
-  if (!p.onGround && p.vy > -1) p.vy = -1.8; // 空中命中短暫滯空，方便連斬
 }
 
 // ---------- 方塊互動 ----------
@@ -481,6 +442,10 @@ function checkEnemies(p) {
   const box = attackBox(p);
   for (const e of G.enemies) {
     if (!e.active || e.dead) continue;
+    if (e.type === 'guard') {
+      if (!checkGuard(p, e, box)) return false;
+      continue;
+    }
     if (box && overlap(box, e)) { slash(p, e); continue; }
     if (!overlap(p, e)) continue;
     if (p.vy > 0 && p.prevBottom <= e.y + 7) stomp(p, e);

@@ -7,6 +7,7 @@
     "build": "esbuild src/render3d/main.js --bundle --format=iife --minify --target=es2020 --loader:.glb=binary --outfile=dist/render3d.js && node tools/stamp-version.js",
     "watch": "esbuild src/render3d/main.js --bundle --format=iife --target=es2020 --loader:.glb=binary --outfile=dist/render3d.js --watch",
     "model:hero": "/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P tools/blender/build_hero.py",
+    "model:guard": "/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P tools/blender/build_guard.py",
     "stamp": "node tools/stamp-version.js"
   },
   "devDependencies": {

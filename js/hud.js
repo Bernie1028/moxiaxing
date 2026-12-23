@@ -223,7 +223,7 @@ function drawResult() {
 
 const TOUCH_TITLE_LINES = [
   '◀ ▶ 輕按走、按到外圈疾行（可滑動換向）',
-  '「躍」輕功，長按跳更高　「斬」拔刀斬',
+  '「躍」輕功，長按跳更高　「斬」連按三段',
   '按著「躍」滑到「斬」，可邊跳邊斬',
   '斬殺或踏頂擊退妖邪　頂朱紅方塊得銅錢',
 ];
@@ -246,7 +246,7 @@ function drawTitle() {
     TOUCH_TITLE_LINES.forEach((line, i) => text(line, VW / 2, 194 + i * 13, 8.5, MOONLIT, 'center', 600));
     return;
   }
-  text('← →／A D 點按走、按住疾行　空白／Z／↑ 輕功（長按跳更高）　X／J 拔刀斬', VW / 2, 229, 8.5, MOONLIT, 'center', 600);
+  text('← →／A D 點按走、按住疾行　空白／Z／↑ 輕功（長按跳更高）　X／J 連按三段斬', VW / 2, 229, 8.5, MOONLIT, 'center', 600);
   text('斬殺或踏頂擊退妖邪　頂朱紅方塊得銅錢　P 暫停　M 音樂　Q 畫質', VW / 2, 245, 8.5, MOONLIT, 'center', 600);
 }
 
