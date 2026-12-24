@@ -1,11 +1,12 @@
 'use strict';
 // ===== 物理、角色、敵人、道具與粒子 =====
 const PHYS = {
-  accelGround: 0.15,
+  accelGround: 0.3, // 約 5 格到走速、8 格到跑速
   accelAir: 0.12,
   walk: 1.5,
   run: 2.4,
-  friction: 0.2,
+  friction: 0.4, // 放開方向鍵約 6 格煞停
+  attackFriction: 0.3, // 站定出刀時的煞車（決定前踏滑多遠）
   airDrag: 0.09, // 空中放開方向鍵時的減速：不會像在冰上一樣滑過落腳點
   jump: 5.2,
   jumpRunBonus: 0.3,
@@ -156,21 +157,23 @@ function sparkle(x, y, n, color = '#f7dc9a', glowRgb = '240,190,110') {
   }
 }
 
-// 命中火花：放射狀光條＋衝擊環＋潑墨
-function hitSpark(x, y, dir) {
-  spawnParticle({ kind: 'ring', x, y, life: 10, size: 4 });
-  for (let i = 0; i < 7; i++) {
-    const a = (dir > 0 ? 0 : Math.PI) + (Math.random() - 0.5) * 1.8;
-    const s = 3 + Math.random() * 3;
-    spawnParticle({ kind: 'streak', x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, drag: 0.8, life: 9 + Math.random() * 5, color: '#fff4d8', glow: '255,220,170' });
+// 命中火花：放射狀光線＋衝擊環＋飛濺的墨點與一抹潑墨；power 為重擊，全部加大
+function hitSpark(x, y, dir, power = false) {
+  const k = power ? 1.5 : 1;
+  spawnParticle({ kind: 'ring', x, y, life: power ? 14 : 10, size: 4 });
+  spawnParticle({ kind: 'splat', x: x + dir * 8, y, life: power ? 30 : 22, size: 34 * k, angle: dir < 0 ? Math.PI : dir === 0 ? -Math.PI / 2 : 0, seed: Math.random() });
+  for (let i = 0; i < 9 * k; i++) {
+    const a = (dir > 0 ? 0 : Math.PI) + (Math.random() - 0.5) * (dir === 0 ? Math.PI * 2 : 2);
+    const s = (4 + Math.random() * 4) * k;
+    spawnParticle({ kind: 'streak', x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, drag: 0.8, life: 9 + Math.random() * 6, color: '#fff4d8', glow: '255,220,170', size: power ? 3 : 2 });
   }
-  // 潑墨：命中瞬間向刀勢方向放射的大小墨點（dir 為 0 時四散，例如踏頂）
-  const spread = dir === 0 ? Math.PI * 2 : 2.4;
-  for (let i = 0; i < INK_SPLAT.count; i++) {
+  // 墨點：向刀勢方向飛濺（dir 為 0 時四散，例如踏頂）
+  const spread = dir === 0 ? Math.PI * 2 : 2.2;
+  for (let i = 0; i < INK_SPLAT.count * k; i++) {
     const a = (dir >= 0 ? 0 : Math.PI) + (Math.random() - 0.5) * spread;
-    const s = 1.5 + Math.random() * 3.5;
+    const s = (2 + Math.random() * 4) * k;
     spawnParticle({
-      x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 1, g: 0.18, drag: 0.92, life: 26 + Math.random() * 18,
+      kind: 'ink', x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 1, g: 0.2, drag: 0.92, life: 22 + Math.random() * 16,
       color: '#0c0a0e', size: INK_SPLAT.minSize + Math.floor(Math.random() * (INK_SPLAT.maxSize - INK_SPLAT.minSize + 1)),
     });
   }
@@ -245,14 +248,17 @@ function landOnPlatforms(p, prevBottom) {
 }
 
 // ---------- 玩家 ----------
-const RECOVER_MOVE = 0.4; // 收招段可用走速的 40% 移動
+const RECOVER_MOVE = 0.4; // 第三刀揮空的收招段可用走速的 40% 移動
 function applyRunInput(p, c) {
   const want = (c.right ? 1 : 0) - (c.left ? 1 : 0);
-  const recovering = p.attack > slashOf(p).activeEnd && p.onGround;
+  if (want === -p.facing) turnOutOfSlash(p);
+  const recovering = p.attack > slashOf(p).activeEnd && p.onGround && slashOf(p).heavy && !p.landed; // 只有第三刀揮空才慢下來
   const max = recovering ? PHYS.walk * RECOVER_MOVE : c.run ? PHYS.run : PHYS.walk;
   const groundAttack = p.attack > 0 && p.attack <= slashOf(p).activeEnd && p.onGround;
   const accel = p.onGround ? PHYS.accelGround : PHYS.accelAir;
-  if (want && !groundAttack) {
+  if (groundAttack && canSlide(p, want)) {
+    p.vx -= Math.sign(p.vx) * Math.min(Math.abs(p.vx), IMPACT.slideFriction);
+  } else if (want && !groundAttack) {
     const turning = Math.sign(p.vx) === -want;
     if (p.attack === 0) p.facing = want;
     // 以「朝輸入方向的速度」計算，加速最多到上限為止（不會無限加速）
@@ -261,7 +267,7 @@ function applyRunInput(p, c) {
     if (speed < max) p.vx = want * Math.min(max, speed + accel * (turning ? turnBoost : 1));
     if (turning && p.onGround && Math.abs(p.vx) > 1 && G.frame % 4 === 0) puff(p.x + p.w / 2, p.y + p.h, 1);
   } else {
-    const f = groundAttack ? PHYS.friction * 1.5 : p.onGround ? PHYS.friction : PHYS.airDrag;
+    const f = groundAttack ? PHYS.attackFriction : p.onGround ? PHYS.friction : PHYS.airDrag;
     p.vx = Math.abs(p.vx) <= f ? 0 : p.vx - Math.sign(p.vx) * f;
   }
   if (Math.abs(p.vx) > max) p.vx = Math.sign(p.vx) * Math.max(max, Math.abs(p.vx) - 0.08);
@@ -296,6 +302,7 @@ function jumpGravity(p, c) {
   return p.vy < 0 ? PHYS.gravHold : PHYS.grav;
 }
 
+const STRIDE = 32; // 疾行一步約多少像素
 function updatePlayer(p, c) {
   // 受傷硬直：短時間無法操作，只剩擊退
   if (p.hurt > 0) { p.hurt--; c = HURT_CTRL; }
@@ -316,7 +323,9 @@ function updatePlayer(p, c) {
     if (fallSpeed > 3) puff(p.x + p.w / 2, p.y + p.h, 5);
   }
   if (p.onGround) p.combo = 0;
+  const strides = Math.floor(p.anim / STRIDE);
   p.anim += p.onGround ? Math.abs(p.vx) : 0;
+  if (Math.abs(p.vx) > PHYS.walk + 0.4 && Math.floor(p.anim / STRIDE) !== strides) puff(p.x + p.w / 2 - p.facing * 6, p.y + p.h, 2); // 疾行揚塵
   if (p.x < G.camX) { p.x = G.camX; p.vx = Math.max(0, p.vx); }
 }
 
@@ -325,7 +334,7 @@ function updateBlob(e) {
   if (e.flash > 0) e.flash--;
   if (e.dead) {
     e.dead++;
-    if (e.flip) { e.vy += 0.3; e.y += e.vy; e.x += e.kx; e.kx *= 0.95; }
+    if (e.flip) { e.vy += deadGravity(e); e.y += e.vy; e.x += e.kx; e.kx *= 0.95; }
     return;
   }
   e.anim++;
@@ -345,7 +354,7 @@ function updateBat(e) {
   if (e.flash > 0) e.flash--;
   if (e.dead) {
     e.dead++;
-    e.vy += 0.3;
+    e.vy += deadGravity(e);
     e.y += e.vy;
     e.x += e.kx;
     return;
@@ -367,6 +376,7 @@ function updateEnemies() {
     else if (e.type === 'guard') updateGuard(e);
     else updateBat(e);
   }
+  updateLaunched();
   G.enemies = G.enemies.filter((e) => !(e.dead > 40 && !e.flip) && e.y < LH * TILE + 64);
 }
 
@@ -374,18 +384,19 @@ function defeatEnemy(e, flip, dir = 0) {
   dropPickup(e.x + e.w / 2, e.y + e.h / 2);
   e.dead = 1;
   e.flip = flip || e.type === 'bat';
-  e.vy = e.flip ? -3.5 : 0;
-  e.kx = dir * 2.4;
-  e.flash = 8;
+  e.vy = e.flip ? -2.6 : 0;
+  e.kx = dir * 3.6;
+  e.flash = 3; // 命中停頓期間也會維持，太長會把刀光蓋掉
   inkScatter(e);
   SFX.demonDie();
 }
 
 function stomp(p, e) {
   defeatEnemy(e, false);
+  registerHit();
   const pts = COMBO_POINTS[Math.min(p.combo, COMBO_POINTS.length - 1)];
   p.combo++;
-  addScore(pts, e.x + e.w / 2, e.y);
+  addScore(pts + chainBonus(), e.x + e.w / 2, e.y);
   p.vy = readControls().jump ? -PHYS.stompHold : -PHYS.stomp;
   p.stretch = 1;
   hitSpark(e.x + e.w / 2, e.y + 2, 0);

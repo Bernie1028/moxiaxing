@@ -285,11 +285,14 @@ function damageBoss(b, dmg, dir) {
   b.flash = 8;
   b.inv = BOSS.hitInv;
   b.trailDelay = 30;
-  hitSpark(b.x + b.w / 2 + dir * 8, b.y + 10, dir || 1);
+  hitSpark(b.x + b.w / 2 + dir * 8, b.y + 10, dir || 1, dmg > 1);
+  registerHit();
+  buzz(dmg > 1 ? BUZZ.heavy : BUZZ.light);
+  if (dmg > 1) G.punch = 1;
   G.hitstop = Math.max(G.hitstop, (dmg > 1 ? SLASHES[2] : SLASHES[0]).hitstop + HITSTOP.boss);
   G.shake = Math.max(G.shake, 5);
   SFX.bossHit();
-  addScore(100, b.x + b.w / 2, b.y - 4);
+  addScore(100 + chainBonus(), b.x + b.w / 2, b.y - 4);
   if (b.hp <= 0) defeatBoss(b);
 }
 
@@ -368,6 +371,7 @@ function checkBossBody(p, box) {
   if (bite && overlap(p, bite) && !damagePlayer(DAMAGE.bite, b.x + b.w / 2)) return false;
   if (box && !p.hitIds.has('boss') && overlap(box, b)) {
     p.hitIds.add('boss');
+    p.landed = true;
     damageBoss(b, slashOf(p).dmg, p.facing);
     return true;
   }

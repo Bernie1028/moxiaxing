@@ -8,6 +8,8 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
+import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
+import { CopyShader } from 'three/addons/shaders/CopyShader.js';
 import { TiltShiftShader, GradeShader } from './postShaders.js';
 
 // 各畫質等級的後製設定：ao 環境光遮蔽、tilt 移軸景深、bloom 泛光強度
@@ -42,9 +44,28 @@ function excludeFromAO(gtao) {
   };
 }
 
+// 場景先畫到多重取樣的畫布（每像素取 4 點），再交給後製：斜邊、墨線與葉片邊緣才不會呈階梯狀。
+// 只有這一步用多重取樣，後面的全螢幕效果照常單取樣，手機負擔較小
+const MSAA_SAMPLES = 4;
+class SmoothRenderPass extends RenderPass {
+  constructor(scene, camera) {
+    super(scene, camera);
+    this.target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: MSAA_SAMPLES });
+    this.copy = new FullScreenQuad(new THREE.ShaderMaterial({ ...CopyShader, uniforms: { tDiffuse: { value: this.target.texture }, opacity: { value: 1 } }, depthTest: false, depthWrite: false }));
+  }
+
+  setSize(w, h) { this.target.setSize(w, h); } // EffectComposer 傳入的已是實際像素
+
+  render(renderer, writeBuffer, readBuffer) {
+    super.render(renderer, writeBuffer, this.target);
+    renderer.setRenderTarget(readBuffer);
+    this.copy.render(renderer);
+  }
+}
+
 export function createPost(renderer, scene, camera) {
   const composer = new EffectComposer(renderer);
-  composer.addPass(new RenderPass(scene, camera));
+  composer.addPass(new SmoothRenderPass(scene, camera));
   const gtao = new GTAOPass(scene, camera, 512, 288);
   gtao.updateGtaoMaterial({ radius: AO_RADIUS, distanceExponent: 1.5, thickness: 1, scale: 1 });
   gtao.blendIntensity = AO_INTENSITY;

@@ -9,48 +9,58 @@ import { createWraith, preloadWraith } from './chars/wraith.js';
 import { createGuard, preloadGuard } from './chars/guard.js';
 import { createCrow, preloadCrow } from './chars/crow.js';
 import { createTaotie } from './chars/taotie.js';
+import { createStreaks, createSplats } from './impactFx.js';
 import { createPickups } from './pickups.js';
 
 const Z = { hero: 0.12, enemy: 0.02, boss: -0.45, fx: 0.35 };
 
-// 刀光：墨色筆刷弧（頭濃尾淡、筆鋒由細漸粗），刀口一道朱紅與米白高光；依出招進度旋轉掃過。
-// 用一般混色而非加法混色：墨色在明亮的黃昏背景上才看得見
+// 刀光兩層：墨色筆刷弧（頭濃尾淡、筆鋒由細漸粗）墊底，在明亮的黃昏背景上勾出輪廓；
+// 上面疊一道加亮的刃光（白熱核心、金紅外緣），暗處與白閃裡都看得見。依出招進度旋轉掃過
 const SLASH_ARC = Math.PI * 1.1;
 const SLASH_STEPS = 60;
-function slashTexture() {
+const TIP_TAPER = 7;
+function slashTexture(strokes) {
   const { c, ctx } = makeCanvas(256, 256);
-  ctx.lineCap = 'round';
   for (let i = 0; i < SLASH_STEPS; i++) {
     const k = i / SLASH_STEPS;
     const a0 = -SLASH_ARC / 2 + k * SLASH_ARC;
-    const seg = SLASH_ARC / SLASH_STEPS + 0.01;
-    const width = 4 + k * 22;
-    const arc = (r, color, w) => {
-      ctx.strokeStyle = color;
-      ctx.lineWidth = w;
+    for (const { r, rgb, alpha, width } of strokes(k)) {
+      ctx.strokeStyle = `rgba(${rgb},${alpha.toFixed(3)})`;
+      ctx.lineWidth = width * Math.min(1, (1 - k) * TIP_TAPER); // 刀尖收尖，不留方形的斷面
       ctx.beginPath();
-      ctx.arc(128, 128, r, a0, a0 + seg);
+      ctx.arc(128, 128, r, a0, a0 + SLASH_ARC / SLASH_STEPS + 0.01);
       ctx.stroke();
-    };
-    arc(100, `rgba(20,18,24,${(0.15 + k * 0.8).toFixed(3)})`, width); // 墨身
-    arc(100 + width / 2 - 1, `rgba(216,64,42,${(k * 0.9).toFixed(3)})`, 2); // 刀口朱紅
-    arc(100 + width / 2 - 3, `rgba(255,244,224,${(k * k * 0.9).toFixed(3)})`, 1.5); // 刃光
+    }
   }
   return smoothTexture(c);
 }
+const inkStrokes = (k) => [{ r: 98, rgb: '20,18,24', alpha: 0.1 + k * 0.85, width: 6 + k * 38 }];
+const edgeStrokes = (k) => [
+  { r: 104, rgb: '216,64,42', alpha: k * 0.75, width: 4 + k * 26 },
+  { r: 108, rgb: '255,190,110', alpha: k * k * 0.9, width: 2 + k * 15 },
+  { r: 111, rgb: '255,250,236', alpha: k * k, width: 1 + k * 8 },
+];
 
 // 三刀各自的刀光：由上而下、反手由下往右上的扁弧（h 為負＝弧線反向掃）、又大又久的重劈
 const ARCS = [
-  { w: 2.8, h: 2.8, from: 1.2, to: -1.2, fade: 3, quick: 0, cy: 10 },
-  { w: 3.2, h: -1.7, from: -0.7, to: 0.45, fade: 4, quick: 1, cy: 11 },
-  { w: 4.0, h: 4.0, from: 2.1, to: 0.15, fade: 8, quick: 3, cy: 18 },
+  { w: 3.5, h: 3.5, from: 1.3, to: -0.65, fade: 3, quick: 0, cy: 10 },
+  { w: 4.0, h: -2.3, from: -0.7, to: 0.45, fade: 4, quick: 1, cy: 11 },
+  { w: 5.0, h: 5.0, from: 2.1, to: 0.15, fade: 8, quick: 3, cy: 18 },
 ];
 
+const RUSH_ARC = 1.2; // 疾行斬的刀光放大
+const EDGE_GAIN = 1.7; // 刃光亮度（超過 1 才會泛光）
+
 function createSlash(scene) {
-  const mesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(1, 1),
-    new THREE.MeshBasicMaterial({ map: slashTexture(), transparent: true, depthWrite: false, side: THREE.DoubleSide }),
-  );
+  const plane = new THREE.PlaneGeometry(1, 1);
+  const base = { transparent: true, depthWrite: false, side: THREE.DoubleSide };
+  const ink = new THREE.Mesh(plane, new THREE.MeshBasicMaterial({ ...base, map: slashTexture(inkStrokes) }));
+  const edge = new THREE.Mesh(plane, new THREE.MeshBasicMaterial({ ...base, map: slashTexture(edgeStrokes), blending: THREE.AdditiveBlending }));
+  edge.material.color.setScalar(EDGE_GAIN);
+  edge.position.z = 0.02;
+  edge.renderOrder = 1;
+  const mesh = new THREE.Group();
+  mesh.add(ink, edge);
   scene.add(mesh);
   return (p, x, y) => {
     const s = slashOf(p);
@@ -61,10 +71,12 @@ function createSlash(scene) {
     if (!on) return null;
     const prog = Math.min(1, (p.attack - start) / (s.activeEnd - s.activeStart + 2 - arc.quick));
     const fade = p.attack > s.activeEnd ? 1 - (p.attack - s.activeEnd) / (arc.fade + 1) : 1;
+    const size = p.rush ? RUSH_ARC : 1;
     mesh.position.set(wx(x + p.facing * 6), wy(y - arc.cy), Z.fx);
-    mesh.scale.set(arc.w * p.facing, arc.h, 1);
+    mesh.scale.set(arc.w * size * p.facing, arc.h * size, 1);
     mesh.rotation.z = p.facing * lerp(arc.from, arc.to, prog);
-    mesh.material.opacity = 0.95 * fade;
+    ink.material.opacity = 0.95 * fade;
+    edge.material.opacity = fade * fade;
     return { x: wx(x + p.facing * 26), y: wy(y - arc.cy + lerp(arc.from, arc.to, prog) * -12), a: fade };
   };
 }
@@ -89,6 +101,8 @@ export function createActors(scene) {
   const coins = createCoins(scene);
   const pickups = createPickups(scene);
   const particles = createParticles(scene);
+  const streaks = createStreaks(scene);
+  const splats = createSplats(scene);
   const bossFx = createBossFx(scene);
   const clouds = createClouds(scene);
   const slash = createSlash(scene);
@@ -161,6 +175,8 @@ export function createActors(scene) {
         glows.add(em.x + 4, y, Z.fx, 5, '255,210,120', 0.25);
       }
       particles.update(glows, coins, t);
+      streaks.update();
+      splats.update();
       pickups.update(t, glows);
       bossFx.update(t, glows);
       coins.end();

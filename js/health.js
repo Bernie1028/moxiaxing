@@ -15,6 +15,8 @@ function damagePlayer(amount, sourceX) {
   if (G.state !== 'play' || p.inv > 0) return true;
   p.hp = Math.max(0, p.hp - amount);
   G.hurtCount++;
+  G.chain = freshChain();
+  buzz(BUZZ.hurt);
   if (p.hp <= 0) {
     killPlayer(false);
     return false;

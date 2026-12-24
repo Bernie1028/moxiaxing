@@ -10,8 +10,13 @@ import { withSurfaces } from './heroTextures.js';
 
 const SCALE = 1.4; // 換算成遊戲裡的身高
 const YAW = Math.PI / 2 - 0.85; // 約 40 度的 3/4 側面：Q 版臉要多朝向鏡頭，表情才讀得到
+const RUN_YAW = Math.PI / 2 - 0.42; // 跑步時轉得更側面：步幅與前傾才看得出來，正對鏡頭會像快走
 const OUTLINE = 0.011; // 部件比以前細（草帽、纏布、手指），墨線太粗會糊成一團
-const FADE = 0.12; // 動作切換的交叉淡化秒數
+// 動作切換的交叉淡化秒數：玩家主動做的動作要快，回到站立可以慢一點
+const FADE = 0.05;
+const SLASH_FADE = 0.04;
+const IDLE_FADE = 0.1;
+const TURN_RATE = 40; // 轉身快慢（每秒；約 3 格轉到位）
 const RUN_SPEED = 1.9; // 水平速度超過此值用跑步動作
 const MOVE_EPS = 0.2;
 const DEAD_FPS = 30;
@@ -81,7 +86,7 @@ function buildModel(gltf, scene) {
     if (current === name) return;
     const next = actions[name];
     next.reset().play();
-    if (current) actions[current].crossFadeTo(next, SLASH_CLIPS.includes(name) ? 0.04 : FADE, false);
+    if (current) actions[current].crossFadeTo(next, SLASH_CLIPS.includes(name) ? SLASH_FADE : name === 'Idle' ? IDLE_FADE : FADE, false);
     current = name;
   }
 
@@ -92,14 +97,14 @@ function buildModel(gltf, scene) {
       const now = performance.now();
       const dt = Math.min(0.1, (now - last) / 1000);
       last = now;
-      yaw = lerp(yaw, p.facing * YAW, 0.28);
-      root.rotation.y = yaw;
       const name = pickClip(p, dyingT);
+      yaw = lerp(yaw, p.facing * (name === 'Run' ? RUN_YAW : YAW), 1 - Math.exp(-TURN_RATE * dt));
+      root.rotation.y = yaw;
       play(name);
       face.update(EXPRESSION[name] || 'calm', t);
       const act = actions[name];
       // 斬與倒地直接對時間軸（和遊戲邏輯的出招格數同步）；其餘照時間播放，走跑依速度調整快慢
-      act.timeScale = name === 'Run' || name === 'Walk' ? 0.6 + Math.abs(p.vx) * 0.45 : 1;
+      act.timeScale = name === 'Run' ? 0.6 + Math.abs(p.vx) * 0.38 : name === 'Walk' ? 0.6 + Math.abs(p.vx) * 0.45 : 1;
       // 先照實際經過時間更新（交叉淡化的權重才會推進），斬與倒地再把時間軸對回遊戲邏輯的格數重新套用
       mixer.update(dt);
       const synced = SLASH_CLIPS.includes(name) ? (p.attack / slashOf(p).total) : name === 'Dead' ? Math.min(1, dyingT / DEAD_FPS / act.getClip().duration) : -1;

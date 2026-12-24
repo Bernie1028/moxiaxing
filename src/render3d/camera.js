@@ -13,10 +13,12 @@ const ZOOM_DESKTOP = 1.45;
 const ZOOM_MOBILE = 1.6;
 const SMALL_SCREEN = 520;
 const zoom = () => (window.innerHeight < SMALL_SCREEN ? ZOOM_MOBILE : ZOOM_DESKTOP);
+const PUNCH_ZOOM = 0.07; // 重擊瞬間鏡頭推近的比例
 const ARENA_PULLBACK = 1.1; // 魔王戰至少拉遠這麼多
 const ARENA_MARGIN = 16; // 魔王場地左右各多露出的像素，牆邊的主角與魔王不貼畫面邊緣
-const FOLLOW_X = 0.12; // 左右跟隨的平滑程度
-const FOLLOW_Y = 0.08; // 上下跟隨的平滑程度
+// 跟隨速度（每秒），依實際經過時間計算：掉格或高更新率螢幕上快慢都一樣
+const FOLLOW_X = 14;
+const FOLLOW_Y = 6;
 const PLAYER_AHEAD = 0.05; // 取景中心略偏角色前方（與 2D 鏡頭一致）
 const PLAYER_AHEAD_TOUCH = 0.12; // 觸控時多看前方：主角偏左，避免右下的「躍」「斬」擋住來敵
 const aheadRatio = () => (typeof TOUCH !== 'undefined' && TOUCH.active ? PLAYER_AHEAD_TOUCH : PLAYER_AHEAD);
@@ -32,11 +34,11 @@ export function createCamera() {
 
   // 水平取景中心：拉近後畫面比遊戲邏輯的可視範圍窄，所以直接跟著角色（略偏前方）；
   // 標題畫面與魔王戰鎖定時沿用 2D 鏡頭
-  function targetX(cam2D) {
+  function targetX(cam2D, alpha) {
     const p = G.player;
     if (G.arenaLock) return arenaCenter();
     if (G.state === 'title' || !p) return cam2D + VW / 2;
-    return p.x + p.w / 2 + VW * aheadRatio() + (G.look || 0);
+    return lerp(p.prevX, p.x, alpha) + p.w / 2 + VW * aheadRatio() + (G.look || 0);
   }
 
   // 魔王戰：取景對準場地中央，並依畫面寬高比拉遠到整個場地都入鏡（16:9 小螢幕也不會切到）
@@ -49,7 +51,12 @@ export function createCamera() {
 
   // 拉近後的取景中心：跟著角色移動，並限制在關卡範圍內（不露出關卡外）
   let lastPlayer = null;
-  function framing(cam2D, pull) {
+  let last = performance.now();
+  const ease = (rate, dt) => 1 - Math.exp(-rate * dt);
+  function framing(cam2D, pull, alpha) {
+    const now = performance.now();
+    const dt = Math.min(0.1, (now - last) / 1000);
+    last = now;
     const halfH = (VH * pull) / (2 * zoom());
     const halfW = halfH * camera.aspect;
     const p = G.player;
@@ -59,9 +66,9 @@ export function createCamera() {
       follow.y = null;
       lastPlayer = p;
     }
-    const wantY = p && G.state !== 'title' ? p.y + p.h / 2 - halfH * PLAYER_BELOW_CENTER : G.camY + VH / 2;
-    follow.x = smooth(follow.x, clamp(targetX(cam2D), halfW, LW * TILE - halfW), FOLLOW_X);
-    follow.y = smooth(follow.y, clamp(wantY, halfH, LH * TILE - halfH), FOLLOW_Y);
+    const wantY = p && G.state !== 'title' ? lerp(p.prevY, p.y, alpha) + p.h / 2 - halfH * PLAYER_BELOW_CENTER : G.camY + VH / 2;
+    follow.x = smooth(follow.x, clamp(targetX(cam2D, alpha), halfW, LW * TILE - halfW), ease(FOLLOW_X, dt));
+    follow.y = smooth(follow.y, clamp(wantY, halfH, LH * TILE - halfH), ease(FOLLOW_Y, dt));
     return { x: follow.x / TILE, y: wy(follow.y) };
   }
 
@@ -77,7 +84,7 @@ export function createCamera() {
   function update(alpha) {
     const cam2D = lerp(G.prevCamX, G.camX, alpha);
     const pull = G.arenaLock ? arenaPull() : 1;
-    const { x: baseX, y: baseY } = framing(cam2D, pull);
+    const { x: baseX, y: baseY } = framing(cam2D, pull, alpha);
     const target = debug || bossCloseup();
     closeup.mix = lerp(closeup.mix, target ? 1 : 0, 0.05);
     if (target) Object.assign(closeup, { x: target.x, y: target.y, dist: target.dist });
@@ -85,7 +92,7 @@ export function createCamera() {
     const x = lerp(baseX, closeup.x, m);
     const y = lerp(baseY, closeup.y, m);
     const baseDist = (DIST * pull) / zoom();
-    const dist = lerp(baseDist, closeup.dist, m);
+    const dist = lerp(baseDist, closeup.dist, m) * (1 - PUNCH_ZOOM * G.punch * G.punch);
     const shake = G.shake > 0 ? G.shake * 0.045 : 0;
     const sx = (G.frame % 2 ? 1 : -1) * shake;
     const sy = (Math.floor(G.frame / 2) % 2 ? 1 : -1) * shake * 0.5;

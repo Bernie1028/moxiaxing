@@ -71,7 +71,11 @@ function spawnActors() {
   resetCamera();
   G.hitstop = 0;
   G.slowmo = 0;
+  G.punch = 0;
+  G.chain = freshChain();
   G.look = 0;
+  G.lookDir = 1;
+  G.lookWait = 0;
 }
 
 function resetGame() {
@@ -100,9 +104,13 @@ function resetGame() {
   spawnActors();
 }
 
+const LOOK_TURN_DELAY = 18;
 function updateCamera() {
   const p = G.player;
-  G.look = lerp(G.look, p.facing * 28 + p.vx * 6, 0.04);
+  // 回頭後過一會兒鏡頭才擺過去：連續左右調整位置時畫面不會跟著晃
+  G.lookWait = p.facing === G.lookDir ? 0 : G.lookWait + 1;
+  if (G.lookWait > LOOK_TURN_DELAY) { G.lookDir = p.facing; G.lookWait = 0; }
+  G.look = lerp(G.look, G.lookDir * 28 + p.vx * 6, 0.06);
   // 魔王戰鎖定鏡頭於場地
   const target = G.arenaLock ? LW * TILE - VW : p.x + p.w / 2 - VW * 0.45 + G.look;
   G.camX = clamp(lerp(G.camX, target, 0.1), 0, LW * TILE - VW);
@@ -127,6 +135,7 @@ function updatePlay() {
   updateBossShots();
   checkInteractions();
   updateBumps();
+  updateChain();
   if (G.state !== 'play') return;
   updateCamera();
   // 魔王登場與擊破演出期間玩家無法操作，時辰暫停
@@ -259,6 +268,7 @@ function update() {
     if (G.toast && --G.toast.life <= 0) G.toast = null;
     if (G.bossTitle > 0) G.bossTitle--;
     G.shake = Math.max(0, G.shake - 0.5);
+    G.punch = Math.max(0, G.punch - 0.06);
   }
   // 停頓中按了暫停而離開 play 時照常清空，否則保留的暫停鍵會在下一格立刻取消暫停
   if (!frozen || G.state !== 'play') Input.pressed = Object.create(null);

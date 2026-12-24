@@ -152,12 +152,28 @@ function drawHUD() {
   panel(R - 72, 7, 62, 18);
   hatIcon(R - 58, 16.5);
   text(`× ${Math.max(0, G.lives)}`, R - 46, 16.5, 10, INK, 'left', 700, null);
+  drawChain(L);
   if (G.toast) {
     sctx.globalAlpha = clamp(G.toast.life / 30, 0, 1);
     text(G.toast.text, VW / 2, 62, 16, MOONLIT, 'center', 700);
     sctx.globalAlpha = 1;
   }
   drawOverlay();
+}
+
+// 連擊數：血條右側，命中時數字放大一下；下方墨線是剩餘時間，走完就中斷
+function drawChain(left) {
+  const { n, t, pop } = G.chain;
+  if (n < CHAIN.showFrom || G.state !== 'play') return;
+  const u = U();
+  const x = left + 34;
+  const size = 24 + (n >= CHAIN.bonusCap ? 4 : 0) + pop * 0.9;
+  sctx.globalAlpha = clamp(t / 30, 0, 1);
+  text(String(n), x, 60, size, n >= CHAIN.bonusCap ? '#ff9a5a' : EMBER, 'left', 700, 'rgba(12,10,14,0.95)');
+  text('連斬', x + 6 + size * 0.55 * String(n).length, 63, 14, MOONLIT, 'left', 700, 'rgba(12,10,14,0.95)');
+  sctx.fillStyle = VERMILION;
+  sctx.fillRect(x * u, 76 * u, 44 * (t / CHAIN.window) * u, 1.6 * u);
+  sctx.globalAlpha = 1;
 }
 
 // 效能顯示（` 鍵切換）：每秒格數、CPU 端每格繪製時間、實際渲染解析度、畫質等級

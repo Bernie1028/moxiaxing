@@ -65,6 +65,7 @@ export function toonMat(color, extra = {}, rim = rimUniforms) {
 // 描邊：只畫背面，並在「螢幕空間」沿法線方向外推固定像素寬，形成一圈墨色輪廓。
 // 不受部件縮放與鏡頭遠近影響，遊玩距離下墨線也清楚、粗細一致。
 // thickness 沿用原本的世界單位參數，換算成像素：thickness × OUTLINE_PX × 畫面高度（像素）
+const OUTLINE_MIN_PX = 1.6; // 小螢幕上再細也保留這麼寬，否則墨線會斷成虛線
 const OUTLINE_PX = 0.145; // 0.014（角色）在 1080p 約 2.2 像素
 export const outlineUniforms = { uOutlineRes: { value: new THREE.Vector2(1920, 1080) } };
 const outlineMats = new Map();
@@ -87,7 +88,7 @@ export function outlineMat(thickness = 0.022, color = '#1c140f') {
   #endif
   vec4 nClip = projectionMatrix * vec4(normalize(normalMatrix * lineNormal), 0.0);
   vec2 nDir = nClip.xy / max(length(nClip.xy), 1e-5);
-  float px = ${(thickness * OUTLINE_PX).toFixed(5)} * uOutlineRes.y;
+  float px = max(${(thickness * OUTLINE_PX).toFixed(5)} * uOutlineRes.y, ${OUTLINE_MIN_PX.toFixed(1)});
   gl_Position.xy += nDir * px * 2.0 / uOutlineRes * gl_Position.w;`);
   };
   m.customProgramCacheKey = () => `outline${key}`;

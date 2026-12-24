@@ -1,11 +1,12 @@
 'use strict';
 // ===== 刀法：三段連斬、彈刀、命中反應 =====
 // 每一刀都是「前搖 → 判定 → 收招」。前兩刀到 chainAt 格後可接下一刀，收招可用跳躍取消；
-// 第三刀威力大、能破盾，但整段不能跳，揮空就有破綻。空中只有單刀，手感和以往相同。
+// 第三刀威力大、能破盾、把敵人擊飛；揮空有破綻（不能跳、走得慢），但只要斬中就能立刻跳開或接下一輪。空中只有單刀。
+// 按住前進方向出刀會順勢滑斬（impact.js），疾行中的一刀和第三刀一樣會擊飛敵人。
 const SLASHES = [
-  { total: 20, activeStart: 4, activeEnd: 10, chainAt: 12, dmg: 1, reach: 24, height: 18, lunge: 0.8, knock: 0.5, hitstop: 7, shake: 4, sfx: 'slash' },
-  { total: 20, activeStart: 3, activeEnd: 9, chainAt: 12, dmg: 1, reach: 26, height: 18, lunge: 1.2, knock: 0.6, hitstop: 7, shake: 4, sfx: 'slash2' },
-  { total: 32, activeStart: 7, activeEnd: 14, chainAt: Infinity, dmg: 2, reach: 32, height: 26, lunge: 2, knock: 1.7, hitstop: 11, shake: 7, sfx: 'slash3', heavy: true },
+  { total: 20, activeStart: 4, activeEnd: 10, chainAt: 12, dmg: 1, reach: 28, height: 18, lunge: 0.8, knock: 0.5, hitstop: 4, shake: 4, sfx: 'slash' },
+  { total: 20, activeStart: 3, activeEnd: 9, chainAt: 12, dmg: 1, reach: 30, height: 18, lunge: 1.2, knock: 0.6, hitstop: 5, shake: 4, sfx: 'slash2' },
+  { total: 32, activeStart: 7, activeEnd: 14, chainAt: Infinity, dmg: 2, reach: 36, relinkAt: 20, height: 26, lunge: 2, knock: 1.7, hitstop: 11, shake: 7, sfx: 'slash3', heavy: true },
 ];
 // buffer：提早按的斬會記住這麼多格；window：一刀收完後多久內再按仍接下一刀
 const COMBO = { buffer: 12, window: 18, cooldown: 4, heavyCooldown: 8 };
@@ -14,7 +15,7 @@ const PARRY = { frames: 4, slowmo: 18, hitstop: 8, reflectSpeed: 5, reflectDmg: 
 const LUNGE_CLEAR = 14; // 前方敵人比這更近時不再前踏，避免自己撞上去
 
 const slashOf = (p) => SLASHES[p.slash];
-const heavyLocked = (p) => p.attack > 0 && p.onGround && !!slashOf(p).heavy;
+const heavyLocked = (p) => p.attack > 0 && p.onGround && !!slashOf(p).heavy && !p.landed;
 
 // 前踏會不會踩空或撞上敵人
 function canLunge(p) {
@@ -36,6 +37,8 @@ function startSlash(p, c, step) {
   p.slash = step;
   p.attack = 1;
   p.hitIds = new Set();
+  p.landed = false; // 這一刀有沒有斬中（斬中才能提早接招或跳開）
+  p.rush = p.onGround && Math.abs(p.vx) >= IMPACT.rushSpeed;
   SFX[SLASHES[step].sfx]();
   if (p.onGround && canLunge(p)) p.vx += p.facing * SLASHES[step].lunge;
 }
@@ -43,7 +46,11 @@ function startSlash(p, c, step) {
 // 下一刀是第幾段；null 表示現在還不能出招
 function nextSlashStep(p) {
   const canChain = p.onGround && p.slash < SLASHES.length - 1;
-  if (p.attack > 0) return canChain && p.attack >= slashOf(p).chainAt ? p.slash + 1 : null;
+  if (p.attack > 0) {
+    const s = slashOf(p);
+    if (p.landed && s.heavy && p.onGround) return p.attack >= s.relinkAt ? 0 : null;
+    return canChain && p.attack >= (p.landed ? s.activeEnd : s.chainAt) ? p.slash + 1 : null;
+  }
   if (p.comboT > 0 && canChain) return p.slash + 1;
   return p.attackCd === 0 ? 0 : null;
 }
@@ -62,10 +69,18 @@ function applyAttack(p, c) {
   p.attackCd = slashOf(p).heavy ? COMBO.heavyCooldown : COMBO.cooldown;
 }
 
-// 起跳時取消前兩刀的收招（判定中起跳則照舊邊跳邊斬）
+// 起跳時取消收招；斬中之後隨時能跳開（判定中還沒斬中就起跳則照舊邊跳邊斬）
 function cancelRecovery(p) {
-  if (p.attack > slashOf(p).activeEnd) p.attack = 0;
+  if (p.attack > 0 && (p.landed || p.attack > slashOf(p).activeEnd)) p.attack = 0;
   p.comboT = 0;
+}
+
+// 判定結束後按反方向：直接收招轉身，下一刀照樣接續連段（第三刀揮空除外）
+function turnOutOfSlash(p) {
+  const s = slashOf(p);
+  if (p.attack <= s.activeEnd || (s.heavy && !p.landed)) return;
+  p.attack = 0;
+  p.comboT = p.onGround && !s.heavy ? COMBO.window : 0;
 }
 
 function attackBox(p) {
@@ -87,6 +102,7 @@ function parryEffect(x, y, dir) {
     spawnParticle({ kind: 'streak', x, y, vx: Math.cos(a) * s + dir, vy: Math.sin(a) * s, drag: 0.82, life: 12 + Math.random() * 6, color: '#fff8e0', glow: '255,226,150' });
   }
   SFX.perfectParry();
+  buzz(BUZZ.parry);
   G.hitstop = Math.max(G.hitstop, PARRY.hitstop);
   G.slowmo = PARRY.slowmo;
   G.shake = Math.max(G.shake, 5);
@@ -96,17 +112,20 @@ function parryEffect(x, y, dir) {
 // 慢動作：每兩格才讓世界前進一格
 const slowmoSkips = () => G.slowmo % 2 === 1;
 
+const isPowerHit = (p) => !!slashOf(p).heavy || !!p.rush;
+
 function hitFeedback(p, x, y) {
   const s = slashOf(p);
-  hitSpark(x, y, p.facing);
-  if (s.heavy) {
-    hitSpark(x, y, p.facing);
-    SFX.heavyHit();
-  } else {
-    SFX.hit();
-  }
-  G.hitstop = s.hitstop;
-  G.shake = Math.max(G.shake, s.shake);
+  const power = isPowerHit(p);
+  p.landed = true;
+  registerHit();
+  hitSpark(x, y, p.facing, power);
+  if (power) SFX.heavyHit();
+  else SFX.hit();
+  buzz(power ? BUZZ.heavy : BUZZ.light);
+  if (power) G.punch = 1;
+  G.hitstop = power ? Math.max(s.hitstop, IMPACT.rushHitstop) : s.hitstop;
+  G.shake = Math.max(G.shake, power ? SLASHES[2].shake : s.shake);
   if (!p.onGround && p.vy > -1) p.vy = -1.8; // 空中命中短暫滯空，方便連斬
 }
 
@@ -115,12 +134,13 @@ function slash(p, e) {
   p.hitIds.add(e);
   if (e.type === 'guard') { slashGuard(p, e); return; }
   defeatEnemy(e, true, p.facing);
-  scoreSlashKill(p, e);
+  if (isPowerHit(p)) launchEnemy(e, p.facing);
   hitFeedback(p, e.x + e.w / 2, e.y + e.h / 2);
+  scoreSlashKill(p, e);
 }
 
 function scoreSlashKill(p, e, bonus = 0) {
   const pts = COMBO_POINTS[Math.min(p.combo, COMBO_POINTS.length - 1)];
   p.combo = p.onGround ? 0 : p.combo + 1;
-  addScore(pts + bonus, e.x + e.w / 2, e.y);
+  addScore(pts + bonus + chainBonus(), e.x + e.w / 2, e.y);
 }

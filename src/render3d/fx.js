@@ -1,6 +1,7 @@
 // ===== 動態特效：光點、3D 銅錢、粒子、魔王預警／封印／飛行物、浮雲平台 =====
 import * as THREE from 'three';
 import { radialGlowTexture, wx, wy, parseColor, makeCanvas, smoothTexture } from './util.js';
+import { inkDotTexture } from './impactFx.js';
 import { coinFaceTexture, talismanTexture } from './textures.js';
 import { outlineMat } from './toon.js';
 
@@ -96,7 +97,7 @@ export function createParticles(scene) {
   geo.setAttribute('color', new THREE.BufferAttribute(col, 4));
   const sizes = new Float32Array(MAX);
   geo.setAttribute('psize', new THREE.BufferAttribute(sizes, 1));
-  const mat = new THREE.PointsMaterial({ size: 0.16, vertexColors: true, transparent: true, depthWrite: false });
+  const mat = new THREE.PointsMaterial({ size: 0.16, map: inkDotTexture(), vertexColors: true, transparent: true, depthWrite: false });
   // 每個粒子自己的大小：墨點有大有小，命中潑墨與吸氣氣流才看得出來
   mat.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader
@@ -115,17 +116,19 @@ export function createParticles(scene) {
           if (p.glow) glows.add(p.x, p.y, Z.fx, 7, p.glow, 0.6);
           continue;
         }
-        if (n >= MAX) break;
         const a = Math.max(0, Math.min(1, p.life / p.max));
+        if (p.kind === 'splat') continue; // 潑墨與光線另外畫（impactFx.js）
+        if (p.kind === 'streak') { if (p.glow) glows.add(p.x, p.y, Z.fx, 3, p.glow, a * 0.35); continue; }
+        if (n >= MAX) break;
         const c = parseColor(p.color || '#ffffff');
         pos[n * 3] = wx(p.x);
         pos[n * 3 + 1] = wy(p.y);
         pos[n * 3 + 2] = Z.fx;
-        col.set([c.r, c.g, c.b, a * c.a], n * 4);
+        col.set([c.r, c.g, c.b, (p.kind === 'ink' ? Math.min(1, a * INK_HOLD) : a) * c.a], n * 4);
         sizes[n] = Math.max(p.size || 0, PARTICLE_BASE_SIZE) / PARTICLE_BASE_SIZE; // 2 以下維持原本大小
         n++;
         if (p.kind === 'ring') glows.add(p.x, p.y, Z.fx, 8 + (1 - a) * 16, '255,235,200', a * 0.9);
-        else if (p.glow) glows.add(p.x, p.y, Z.fx, p.kind === 'streak' ? 4 : 5, p.glow, a * 0.7);
+        else if (p.glow) glows.add(p.x, p.y, Z.fx, 5, p.glow, a * 0.7);
       }
       geo.setDrawRange(0, n);
       geo.attributes.position.needsUpdate = true;
@@ -135,6 +138,7 @@ export function createParticles(scene) {
   };
 }
 const PARTICLE_BASE_SIZE = 2;
+const INK_HOLD = 3; // 墨點大半時間維持全黑，最後才淡掉（一路變淡會像灰色方塊）
 
 // 預警光幕貼圖：底部濃、往上漸淡
 function warningTexture() {

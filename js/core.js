@@ -40,9 +40,13 @@ const G = {
   prevCamX: 0, // 上一個物理步的鏡頭位置（畫面插值用）
   camY: 0,
   look: 0,
+  lookDir: 1, // 鏡頭目前往哪一側多看一點
+  lookWait: 0, // 角色回頭後已經過幾格
   shake: 0,
   hitstop: 0, // 命中停頓剩餘幀數
   slowmo: 0, // 慢動作剩餘幀數（彈刀）
+  punch: 0, // 重擊時鏡頭推近的程度（1 → 0）
+  chain: { n: 0, t: 0, pop: 0 }, // 連擊數、剩餘時間、數字彈跳（impact.js）
   musicOn: true, // 背景音樂（M 鍵或「音」切換）
   player: null,
   enemies: [],
@@ -75,8 +79,8 @@ const Input = {
   touchRun: null, // 觸控方向鍵的走跑狀態；沒在用觸控時為 null
 };
 
-// 方向按住超過這個格數（約 0.35 秒）就自動疾行；鍵盤、手把、觸控共用
-const RUN_HOLD_FRAMES = 21;
+// 方向按住超過這個格數（約 0.13 秒）就自動疾行，輕點一下仍是走；鍵盤與手把共用。再長會覺得起跑遲鈍
+const RUN_HOLD_FRAMES = 8;
 
 const KEYS = {
   left: ['ArrowLeft', 'KeyA'],

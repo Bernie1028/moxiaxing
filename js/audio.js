@@ -211,6 +211,8 @@ const SFX = {
   // 第二刀更尖更短；第三刀低沉有份量
   slash2: () => { whoosh(0.13, 0.17, 3000, 8500); tone(3700, 0.06, 'triangle', 0.03, -900); },
   slash3: () => { whoosh(0.3, 0.26, 900, 5200); tone(150, 0.25, 'sine', 0.2, -70); tone(2600, 0.1, 'triangle', 0.04, -900, 0.08); },
+  // 連擊：每一下沿五聲音階往上走一音
+  chain: (n) => { if (actx && n > 1) zheng(scaleFreq(Math.min(n, 12) + 3, 220), now(), 0.12, sfxBus, 0.7); },
   heavyHit: () => { SFX.hit(); tone(52, 0.45, 'sine', 0.6, -22); whoosh(0.25, 0.2, 1600, 200); },
   // 盾擋：厚實的悶響；破盾：碎裂；彈刀：清亮長音
   block: () => { tone(520, 0.1, 'square', 0.08, -180); tone(1500, 0.12, 'triangle', 0.08, -300); tone(130, 0.12, 'sine', 0.3, -50); },
