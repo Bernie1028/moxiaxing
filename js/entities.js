@@ -105,7 +105,9 @@ function makePlayer(x, y) {
   return {
     x, y, w: 10, h: PLAYER_H, vx: 0, vy: 0, onGround: false, facing: 1, prevX: x, prevY: y,
     coyote: 0, jumpBuf: 0, ride: null, anim: 0, combo: 0, inv: 0, hp: HEALTH.max, hurt: 0, safeX: x, safeY: y, prevBottom: y + PLAYER_H, fell: false,
-    attack: 0, slash: 0, comboT: 0, attackCd: 0, attackBuf: 0, sheathT: 0, jumpCuttable: false, squash: 0, stretch: 0,
+    attack: 0, slash: 0, comboT: 0, attackCd: 0, attackBuf: 0, sheathT: 0,
+    ghost: 0, dashCd: 0, riposte: 0, ink: 0, holdT: 0, vault: 0, // 絕技（arts.js）
+    jumpCuttable: false, squash: 0, stretch: 0,
   };
 }
 
@@ -226,7 +228,6 @@ function collectEmber(x, y) {
   if (G.emberCount % EXTRA_LIFE_EVERY === 0) {
     G.lives++;
     SFX.oneUp();
-    G.popups.push({ x, y: y - 16, text: '1UP', life: 70 });
   }
 }
 
@@ -315,14 +316,20 @@ const STRIDE = 32; // 疾行一步約多少像素
 function updatePlayer(p, c) {
   // 受傷硬直：短時間無法操作，只剩擊退
   if (p.hurt > 0) { p.hurt--; c = HURT_CTRL; }
+  if (p.vault > 0) { p.vault--; c = HURT_CTRL; } // 衝刺斬被魔王擋住，正在翻回來
   if (p.ride) p.x += p.ride.dx;
   if (p.inv > 0) p.inv--;
   p.squash = Math.max(0, p.squash - 0.12);
   p.stretch = Math.max(0, p.stretch - 0.08);
   applyAttack(p, c);
   updateSheath(p);
-  applyRunInput(p, c);
-  applyJump(p, c);
+  if (steering(p)) {
+    p.jumpBuf = c.jumpPressed ? PHYS.buffer : p.jumpBuf - 1; // 出招中按跳，結束時立刻跳
+    slashOf(p).steer(p);
+  } else {
+    applyRunInput(p, c);
+    applyJump(p, c);
+  }
   const wasGround = p.onGround;
   const fallSpeed = p.vy;
   p.prevBottom = p.y + p.h;
@@ -484,7 +491,7 @@ function checkInteractions() {
     return false;
   });
   trackSafeGround(p);
-  if (touchingSpikes(p) && !hitSpikes(p)) return;
+  if (!p.ghost && touchingSpikes(p) && !hitSpikes(p)) return;
   if (p.y > LH * TILE + 8) { killPlayer(true); return; }
   const cp = level.checkpoint;
   if (!G.checkpointReached && p.x > cp.tx * TILE) {

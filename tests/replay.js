@@ -13,10 +13,12 @@ const FINISHED = "G.state === 'clear' && G.result && G.result.saved && G.stateTi
 const SCENARIOS = {
   // 無敵機器人從頭玩到結算：涵蓋所有地形、敵人、魔王、過關與存檔
   全程過關: { seed: 1, max: 9000, before: 'G.player.inv = 2;', until: FINISHED, mustVisit: ['clear'] },
-  // 只有一條命、會受傷的機器人：涵蓋受傷、死亡、遊戲結束、從驛站接關
-  受傷與接關: { seed: 2, max: 9000, start: 'G.lives = 1;', until: FINISHED, mustVisit: ['gameover', 'clear'], before: "if (G.state === 'gameover' && G.stateTimer > 100) Input.pressed.Enter = true;" },
+  // 只有一條命、會受傷的機器人（接關前血量很低，確保會倒下）：涵蓋受傷、死亡、遊戲結束、從驛站接關
+  受傷與接關: { seed: 2, max: 9000, start: 'G.lives = 1;', until: FINISHED, mustVisit: ['gameover', 'clear'], before: "if (!G.continued) G.player.hp = Math.min(G.player.hp, 6); if (G.state === 'gameover' && G.stateTimer > 100) Input.pressed.Enter = true;" },
   // 固定種子的亂按
   亂按: { seed: 3, max: 4000, random: true },
+  // 亂按時混入按住斬（墨氣加速累積，會放出墨斬）
+  亂按絕技: { seed: 4, max: 4000, random: true, before: "if (Bot.tick % 150 === 0) { Input.pressed.KeyX = true; Input.down.KeyX = true; } if (Bot.tick % 150 === 30) Input.down.KeyX = false; if (G.frame % 5 === 0) gainInk(1);" },
 };
 
 const RANDOM_INPUT = `

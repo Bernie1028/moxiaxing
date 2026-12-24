@@ -3,14 +3,15 @@
 // 分數照常計算（影響最佳紀錄），但畫面上不顯示；想恢復飄字就把 SHOW_SCORE 改成 true
 const SHOW_SCORE = false;
 const HP_BAR = { x: 16, y: 17, w: 118, h: 5.2 };
+const LIVES = { y: 41, size: 24 }; // 主角頭像與剩餘命數，在血量下方
 const BOSS_BAR = { y: 254, w: 236, h: 4.4 };
-const REVEAL_FRAMES = 110; // 銅錢、命數變動後顯示多久
+const REVEAL_FRAMES = 110; // 命數變動後顯示多久
 const REVEAL_FADE = 25;
 const TIME_WARNING = 30; // 時辰剩幾秒才顯示
 const DANGER_PULSE = 0.09; // 低血量時畫面邊緣的脈動速度
 
 // 只影響顯示的狀態：血量消退、上次看到的數值
-const HudState = { hpTrail: 0, player: null, coins: 0, coinsUntil: 0, lives: 0, livesUntil: 0 };
+const HudState = { hpTrail: 0, player: null, lives: 0, livesUntil: 0 };
 
 // 依操作方式切換提示文字（觸控裝置顯示觸控說法）
 const hint = (keys, touch) => (typeof TOUCH !== 'undefined' && TOUCH.active ? touch : keys);
@@ -20,9 +21,7 @@ function trackHud() {
   const p = G.player;
   if (s.player !== p) { s.player = p; s.hpTrail = p.hp; }
   s.hpTrail = s.hpTrail > p.hp ? Math.max(p.hp, s.hpTrail - 0.15) : p.hp;
-  if (G.emberCount > s.coins) s.coinsUntil = G.frame + REVEAL_FRAMES;
   if (G.lives !== s.lives && G.runFrames > 0) s.livesUntil = G.frame + REVEAL_FRAMES;
-  s.coins = G.emberCount;
   s.lives = G.lives;
 }
 
@@ -31,12 +30,14 @@ function drawHUD() {
   drawPerf();
   if (G.state === 'title') { drawTitle(); return; }
   trackHud();
+  markInkReady();
   if (G.state === 'play' || G.state === 'dying') drawPlay();
   else drawScreen();
 }
 
 function drawPlay() {
   const left = SAFE.l + HP_BAR.x;
+  drawBurst();
   drawDanger();
   drawHealth(left);
   drawReveals(left);
@@ -52,6 +53,52 @@ function drawHealth(x) {
   const p = G.player;
   const color = p.hp <= LOW_HP ? VERMILION : MOONLIT;
   inkGauge(x, HP_BAR.y, HP_BAR.w, HP_BAR.h, { ratio: p.hp / HEALTH.max, trail: HudState.hpTrail / HEALTH.max, color });
+}
+
+// 墨斬：蓄勢時四周壓暗、只留主角周圍；放出時幾道刀痕劃過整個畫面
+const BURST_CUTS = [{ y: -44, h: 5, tilt: -0.3 }, { y: 2, h: 9, tilt: 0.1 }, { y: 30, h: 4, tilt: -0.12 }];
+const BURST_DARK = 0.72;
+function drawBurst() {
+  const p = G.player;
+  if (!p.attack || p.slash !== 'burst') return;
+  const s = ARTS.burst;
+  const at = Render3D.project(p.x + p.w / 2, p.y + p.h / 2);
+  const fade = clamp((s.total - p.attack) / (s.total - s.activeEnd), 0, 1);
+  drawSpotlight(at, BURST_DARK * Math.min(1, p.attack / 10) * fade);
+  if (p.attack < s.release) return;
+  const grow = clamp((p.attack - s.release + 1) / 4, 0, 1);
+  const thin = clamp((s.activeEnd + 8 - p.attack) / 10, 0, 1); // 劃過後很快收細消失
+  for (const k of BURST_CUTS) {
+    sctx.save();
+    sctx.translate(at.x * U(), at.y * U());
+    sctx.rotate(k.tilt * p.facing);
+    sctx.scale(p.facing, 1);
+    drawCut(k.y, k.h * 3 * thin, grow, OUTLINE);
+    drawCut(k.y, k.h * thin, grow, '#fff8e4');
+    sctx.restore();
+  }
+}
+
+// 一道刀痕：兩端尖、中段最粗；reach 0～1 是劃到哪裡
+function drawCut(y, h, reach, color) {
+  if (h <= 0) return;
+  const u = U();
+  const from = -VW * u;
+  const to = lerp(from, VW * u, reach);
+  sctx.fillStyle = color;
+  sctx.beginPath();
+  sctx.moveTo(from, y * u);
+  sctx.quadraticCurveTo((from + to) / 2, (y - h) * u, to, y * u);
+  sctx.quadraticCurveTo((from + to) / 2, (y + h * 0.4) * u, from, y * u);
+  sctx.fill();
+}
+
+function drawSpotlight(at, alpha) {
+  const u = U();
+  const g = sctx.createRadialGradient(at.x * u, at.y * u, 40 * u, at.x * u, at.y * u, VW * 0.5 * u);
+  g.addColorStop(0, 'rgba(8,10,18,0)');
+  g.addColorStop(1, 'rgba(8,10,18,1)');
+  faded(alpha, () => { sctx.fillStyle = g; sctx.fillRect(0, 0, screen.width, screen.height); });
 }
 
 // 畫面邊緣的朱紅墨暈：低血量時持續脈動，受傷瞬間加深；不必看血條也知道危險
@@ -71,12 +118,10 @@ function drawDanger() {
 const revealAlpha = (until) => clamp((until - G.frame) / REVEAL_FADE, 0, 1);
 
 function drawReveals(x) {
-  faded(revealAlpha(HudState.coinsUntil), () => {
-    coinIcon(x + 6, 36, 5);
-    text(String(G.emberCount), x + 16, 36.5, 13, MOONLIT, { align: 'left' });
-  });
   faded(revealAlpha(HudState.livesUntil), () => {
-    for (let i = 0; i < G.lives; i++) hatIcon(x + HP_BAR.w + 18 + i * 18, HP_BAR.y + 1);
+    heroIcon(x + LIVES.size / 2, LIVES.y, LIVES.size);
+    text('×', x + LIVES.size + 4, LIVES.y + 2, 11, MOONLIT, { align: 'left' });
+    text(String(G.lives), x + LIVES.size + 16, LIVES.y + 1, 20, MOONLIT, { align: 'left' });
   });
 }
 
@@ -85,14 +130,15 @@ function drawTime() {
   text(String(Math.ceil(G.time)), VW / 2, 24, 26, G.time <= 10 ? VERMILION : MOONLIT);
 }
 
-// 連斬數：命中時放大一下，快中斷時淡出
+// 連斬數：命中時放大一下，停手約一秒就淡出（連擊本身仍可接續）
+const CHAIN_HOLD = CHAIN.window - 60;
 function drawChain() {
   const { n, t, pop } = G.chain;
   if (n < CHAIN.showFrom) return;
   const right = VW - SAFE.r - 58;
-  faded(t / 40, () => {
-    text(String(n), right, 92, 40 + pop * 1.4, n >= CHAIN.bonusCap ? '#ff9a5a' : EMBER, { align: 'right' });
-    text('斬', right + 4, 97, 20, MOONLIT, { align: 'left' });
+  faded((t - CHAIN_HOLD) / 20, () => {
+    text(String(n), right, 92, 28 + pop, n >= CHAIN.bonusCap ? '#ff9a5a' : EMBER, { align: 'right' });
+    text('斬', right + 4, 95, 14, MOONLIT, { align: 'left' });
   });
 }
 
@@ -108,10 +154,10 @@ function drawToast() {
 }
 
 function drawPopups() {
+  if (!SHOW_SCORE) return;
   for (const p of G.popups) {
-    if (!SHOW_SCORE && p.text !== '1UP') continue;
     const s = Render3D.project(p.x, p.y); // 世界座標經 3D 鏡頭投影到畫面
-    faded(p.life / 20, () => text(p.text, s.x, s.y, 13, p.text === '1UP' ? '#9ff0a0' : MOONLIT));
+    faded(p.life / 20, () => text(p.text, s.x, s.y, 13, MOONLIT));
   }
 }
 

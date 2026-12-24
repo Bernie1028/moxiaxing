@@ -6,13 +6,13 @@ const HEALTH = { max: 28, invFrames: 90, stunFrames: 16, knockVx: 1.8, knockVy: 
 const DAMAGE = { enemy: 3, bossBody: 6, bite: 8, shock: 4, flame: 4, spike: 8 };
 // 回氣丹：小兵被擊倒時機率掉落；小顆 +4、大顆 +10
 const PICKUP = { smallChance: 0.3, largeChance: 0.08, small: 4, large: 10, life: 420, grav: 0.25, maxFall: 4, size: 8 };
-const HURT_CTRL = { left: false, right: false, jump: false, jumpPressed: false, run: false, attackPressed: false };
+const HURT_CTRL = { left: false, right: false, jump: false, jumpPressed: false, run: false, attackPressed: false, attack: false };
 const LOW_HP = 8; // 低於此值血條閃爍警示
 
 // 回傳 true 表示主角仍存活（含無敵中未受傷）
 function damagePlayer(amount, sourceX) {
   const p = G.player;
-  if (G.state !== 'play' || p.inv > 0) return true;
+  if (G.state !== 'play' || untouchable(p)) return true;
   p.hp = Math.max(0, p.hp - amount);
   G.hurtCount++;
   G.chain = freshChain();
@@ -29,6 +29,7 @@ function damagePlayer(amount, sourceX) {
   p.inv = HEALTH.invFrames;
   p.hurt = HEALTH.stunFrames;
   p.attack = 0;
+  p.riposte = 0;
   G.shake = Math.max(G.shake, 4);
   G.hitstop = Math.max(G.hitstop, 4);
   SFX.hurt();

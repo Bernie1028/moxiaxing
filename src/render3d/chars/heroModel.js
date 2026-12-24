@@ -6,6 +6,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import heroGlb from '../../../assets/models/hero.glb';
 import { toonMat, outlineMat, lineGeometry, heroRimUniforms } from '../toon.js';
 import { createFace } from './heroFace.js';
+import { createHeroGhosts } from './heroGhosts.js';
 import { withSurfaces } from './heroTextures.js';
 
 const SCALE = 1.4; // 換算成遊戲裡的身高
@@ -42,9 +43,11 @@ function toonify(model, face) {
   }
 }
 
-// 每個動作對應的表情
-const SLASH_CLIPS = ['Attack', 'Attack2', 'Attack3'];
-const EXPRESSION = { Attack: 'fierce', Attack2: 'fierce', Attack3: 'fierce', Hurt: 'hurt', Dead: 'down' };
+// 出招（p.slash：段數或絕技名稱）→ 動作片段
+const SLASH_CLIPS = { 0: 'Attack', 1: 'Attack2', 2: 'Attack3', dash: 'AttackDash', riposte: 'AttackRiposte', burst: 'AttackBurst' };
+const CLIP_NAMES = new Set(Object.values(SLASH_CLIPS));
+const EXPRESSION = { Hurt: 'hurt', Dead: 'down' }; // 出招一律是兇狠的表情，其餘平靜
+const expressionOf = (name) => (CLIP_NAMES.has(name) ? 'fierce' : EXPRESSION[name] || 'calm');
 
 // 走跑動畫每個循環踩地兩次：開頭與正中間（見 tools/blender/hero_gait.py）
 const STEPS_PER_CYCLE = 2;
@@ -69,13 +72,14 @@ function buildModel(gltf, scene) {
   model.scale.setScalar(SCALE);
   // 動畫風五官：透明底的表情貼圖貼在臉皮上，跟頭部一起受光
   const face = createFace((map) => toonMat('#ffffff', { map, transparent: true, depthWrite: false }, heroRimUniforms));
+  const ghosts = createHeroGhosts(scene, model); // 要在換材質、加墨線之前複製
   toonify(model, face);
   body.add(model);
   scene.add(root);
   const mixer = new THREE.AnimationMixer(model);
   const actions = {};
   for (const clip of gltf.animations) actions[clip.name] = mixer.clipAction(clip);
-  [...SLASH_CLIPS, 'Dead', 'Jump', 'Fall', 'Hurt'].forEach((n) => {
+  [...CLIP_NAMES, 'Dead', 'Jump', 'Fall', 'Hurt'].forEach((n) => {
     actions[n].setLoop(THREE.LoopOnce, 1);
     actions[n].clampWhenFinished = true;
   });
@@ -90,7 +94,7 @@ function buildModel(gltf, scene) {
     if (current === name) return;
     const next = actions[name];
     next.reset().play();
-    if (current) actions[current].crossFadeTo(next, SLASH_CLIPS.includes(name) ? SLASH_FADE : name === 'Idle' ? IDLE_FADE : FADE, false);
+    if (current) actions[current].crossFadeTo(next, CLIP_NAMES.has(name) ? SLASH_FADE : name === 'Idle' ? IDLE_FADE : FADE, false);
     current = name;
   }
 
@@ -113,14 +117,14 @@ function buildModel(gltf, scene) {
       yaw = lerp(yaw, p.facing * (name === 'Run' ? RUN_YAW : YAW), 1 - Math.exp(-TURN_RATE * dt));
       root.rotation.y = yaw;
       play(name);
-      face.update(EXPRESSION[name] || 'calm', t);
+      face.update(expressionOf(name), t);
       const act = actions[name];
       // 斬與倒地直接對時間軸（和遊戲邏輯的出招格數同步）；其餘照時間播放，走跑依速度調整快慢
       act.timeScale = name === 'Run' ? 0.6 + Math.abs(p.vx) * 0.38 : name === 'Walk' ? 0.6 + Math.abs(p.vx) * 0.45 : 1;
       // 先照實際經過時間更新（交叉淡化的權重才會推進），斬與倒地再把時間軸對回遊戲邏輯的格數重新套用
       mixer.update(dt);
       trackSteps(p, name);
-      const synced = SLASH_CLIPS.includes(name) ? (p.attack / slashOf(p).total) : name === 'Dead' ? Math.min(1, dyingT / DEAD_FPS / act.getClip().duration) : -1;
+      const synced = CLIP_NAMES.has(name) ? (p.attack / slashOf(p).total) : name === 'Dead' ? Math.min(1, dyingT / DEAD_FPS / act.getClip().duration) : -1;
       if (synced >= 0) {
         act.paused = false;
         act.time = synced * act.getClip().duration;
@@ -128,6 +132,7 @@ function buildModel(gltf, scene) {
       }
       sword.visible = !!p.attack;
       backHilt.visible = !p.attack;
+      ghosts.update(p, root, dt);
       const sqx = 1 + 0.16 * p.squash - 0.1 * p.stretch;
       const sqy = 1 - 0.16 * p.squash + 0.12 * p.stretch;
       body.scale.set(sqx, sqy, sqx);

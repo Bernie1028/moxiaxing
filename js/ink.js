@@ -83,28 +83,29 @@ function circle(x, y, r, color) {
   sctx.fill();
 }
 
-function coinIcon(x, y, r) {
-  const u = U();
-  circle(x, y, r + 1, OUTLINE);
-  circle(x, y, r, '#d9a84a');
-  sctx.fillStyle = OUTLINE;
-  sctx.fillRect((x - 1.5) * u, (y - 1.5) * u, 3 * u, 3 * u);
-}
-
-// 斗笠：代表一條命
-function hatIcon(x, y) {
-  const u = U();
-  const tri = (w, top, bottom, color) => {
+// 主角頭像：斗笠、黑髮、臉與眉眼、朱紅領巾。旁邊接數字代表剩幾條命；s 為頭像寬度
+const FACE = { skin: '#e8bd92', hair: '#1c1a22', straw: '#d9b368', strawDark: '#8f6a34' };
+function heroIcon(x, y, s) {
+  const u = U() * (s / 24); // 以 24 寬的格子設計
+  const shape = (color, points) => {
     sctx.fillStyle = color;
     sctx.beginPath();
-    sctx.moveTo((x - w) * u, (y + bottom) * u);
-    sctx.lineTo(x * u, (y + top) * u);
-    sctx.lineTo((x + w) * u, (y + bottom) * u);
+    points.forEach(([px, py]) => sctx.lineTo(px * u, py * u));
     sctx.closePath();
     sctx.fill();
   };
-  tri(8, -5, 3, OUTLINE);
-  tri(6, -3.5, 2, '#c9b27a');
+  const mirrored = (half) => [...half, ...half.map(([px, py]) => [-px, py]).reverse()];
+  sctx.save();
+  sctx.translate(x * U(), y * U());
+  shape(OUTLINE, mirrored([[0, -12.5], [13.5, -1], [12, 1.2], [8, 1.5], [7.6, 7], [10, 12.5]])); // 整體墨線
+  shape(VERMILION, mirrored([[0, 7], [6, 7], [8.4, 11.3]]));
+  shape(FACE.hair, mirrored([[0, -3], [6.8, -2], [6.4, 7]]));
+  shape(FACE.skin, mirrored([[0, -2], [5, -1], [4.8, 4.6], [2.4, 8], [0, 8.8]]));
+  shape(OUTLINE, [[-4.4, 1.2], [-1, 2.6], [-1.2, 4.2], [-4, 3.4]]); // 壓低的眉眼
+  shape(OUTLINE, [[4.4, 1.2], [1, 2.6], [1.2, 4.2], [4, 3.4]]);
+  shape(FACE.straw, mirrored([[0, -11], [12, -1], [6, 0.8], [0, 1.2]]));
+  shape(FACE.strawDark, mirrored([[0, -1], [6, -1.2], [12, -1], [6, 0.8], [0, 1.2]])); // 帽簷陰影
+  sctx.restore();
 }
 
 // 整個畫面蓋上一層淡墨

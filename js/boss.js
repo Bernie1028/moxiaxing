@@ -18,7 +18,7 @@ const BOSS_TIMING = {
   windSpit: [28, 26],
 };
 const BOSS_PATTERNS = [['charge', 'inhale', 'leap'], ['charge', 'spit', 'inhale', 'leap', 'spit']];
-const EMPTY_CTRL = { left: false, right: false, jump: false, jumpPressed: false, run: false, attackPressed: false };
+const EMPTY_CTRL = { left: false, right: false, jump: false, jumpPressed: false, run: false, attackPressed: false, attack: false };
 
 const bossEnraged = (b) => b.hp <= BOSS.hp / 2;
 const timing = (b, key) => BOSS_TIMING[key][bossEnraged(b) ? 1 : 0];
@@ -75,7 +75,7 @@ function startBossFight() {
 function hintParry() {
   if (G.parryHinted) return;
   G.parryHinted = true;
-  G.toast = { text: '拔刀可斬破震波與火球！', life: 170 };
+  G.toast = { text: '揮刀可斬飛火', life: 170 };
 }
 
 // ---------- 各狀態行為 ----------
@@ -250,7 +250,6 @@ function updateBoss() {
     b.enraged = true;
     SFX.bossRoar(b.x + b.w / 2);
     G.shake = 8;
-    G.toast = { text: '饕餮狂怒！', life: 100 };
   }
 }
 
@@ -353,7 +352,7 @@ function checkBossShots(p, box) {
       G.hitstop = Math.max(G.hitstop, 3);
       continue;
     }
-    if (!overlap(p, s) || p.inv > 0) continue;
+    if (!overlap(p, s) || untouchable(p)) continue;
     s.dead = true;
     if (!damagePlayer(DAMAGE[s.kind] || DAMAGE.shock, s.x + s.w / 2)) return false;
   }
@@ -375,7 +374,7 @@ function checkBossBody(p, box) {
   if (box && !p.hitIds.has('boss') && overlap(box, b)) {
     p.hitIds.add('boss');
     p.landed = true;
-    damageBoss(b, slashOf(p).dmg, p.facing);
+    damageBoss(b, slashOf(p).dmg, hitDir(p, b));
     return true;
   }
   if (!overlap(p, body)) return true;

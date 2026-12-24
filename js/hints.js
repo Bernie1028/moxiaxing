@@ -10,6 +10,8 @@ const IDLE_FRAMES = 60; // 開場站著不動多久才提示移動
 const ACTION_HINTS = [
   { id: 'slash', label: '斬', key: 'X', when: foeAhead, done: (c) => c.attackPressed },
   { id: 'jump', label: '躍', key: '空白鍵', when: pitAhead, done: (c) => c.jumpPressed },
+  // touch：觸控時也要寫字說明的提示（其他的讓按鈕發亮就夠）
+  { id: 'burst', label: '墨斬', key: '按住 X', touch: '按住 斬', when: (p) => inkFull(p) && (foeAhead(p) || bossTouchable()), done: () => G.player.attack > 0 && G.player.slash === 'burst' },
   { id: 'move', label: '行', key: '← →', when: () => G.runFrames > IDLE_FRAMES, done: (c) => c.left || c.right },
 ];
 const Hints = { learned: loadLearned(), current: null };
@@ -65,11 +67,18 @@ function updateHints(c) {
   setHint(ACTION_HINTS.find((h) => !Hints.learned.has(h.id) && h.when(G.player)) || null);
 }
 
+// 墨氣滿時觸控的「斬」轉金色（touch.js）
+function markInkReady() {
+  const ink = inkFull(G.player) ? 'full' : '';
+  if (document.body.dataset.ink !== ink) document.body.dataset.ink = ink;
+}
+
 function drawActionHint() {
   const h = Hints.current;
-  if (!h || G.state !== 'play' || !hint(true, false)) return;
+  const how = h && hint(h.key, h.touch);
+  if (!how || G.state !== 'play') return;
   const p = G.player;
   const s = Render3D.project(p.x + p.w / 2, p.y - 24);
   text(h.label, s.x, s.y - 12, 24, EMBER);
-  text(h.key, s.x, s.y + 8, 12);
+  text(how, s.x, s.y + 8, 12);
 }

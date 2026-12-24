@@ -74,7 +74,7 @@ const Input = {
   down: Object.create(null),
   pressed: Object.create(null),
   pad: { left: false, right: false, jump: false, attack: false, start: false },
-  padPressed: { jump: false, attack: false, start: false },
+  padPressed: {}, // 這一格剛按下的手把按鈕（欄位同 PAD_BUTTONS）
   holdFrames: 0, // 方向鍵持續按住的格數（點按走、按住疾行）
   touchRun: null, // 觸控方向鍵的走跑狀態；沒在用觸控時為 null
 };
@@ -106,26 +106,24 @@ window.addEventListener('blur', () => { Input.down = Object.create(null); });
 const isDown = (list) => list.some((k) => Input.down[k]);
 const wasPressed = (list) => list.some((k) => Input.pressed[k]);
 
+// 手把按鈕編號（標準配置）：下／右 跳、左 斬
+const PAD_BUTTONS = { jump: [0, 1], attack: [2], start: [9] };
+const NO_PAD = { left: false, right: false, jump: false, attack: false, start: false };
+
 function pollGamepad() {
   const pads = navigator.getGamepads ? Array.from(navigator.getGamepads() || []) : [];
   const gp = pads.find(Boolean);
-  const pad = { left: false, right: false, jump: false, attack: false, start: false };
+  const pad = { ...NO_PAD };
   if (gp) {
     const btn = (i) => !!(gp.buttons[i] && gp.buttons[i].pressed);
     const ax = gp.axes[0] || 0;
     pad.left = ax < -0.4 || btn(14);
     pad.right = ax > 0.4 || btn(15);
-    pad.jump = btn(0) || btn(1);
-    pad.attack = btn(2);
-    pad.start = btn(9);
+    for (const [name, ids] of Object.entries(PAD_BUTTONS)) pad[name] = ids.some(btn);
     if (pad.jump || pad.start) initAudio();
   }
   const keep = Input.keepPresses ? Input.padPressed : {};
-  Input.padPressed = {
-    jump: (pad.jump && !Input.pad.jump) || !!keep.jump,
-    attack: (pad.attack && !Input.pad.attack) || !!keep.attack,
-    start: (pad.start && !Input.pad.start) || !!keep.start,
-  };
+  Input.padPressed = Object.fromEntries(Object.keys(PAD_BUTTONS).map((k) => [k, (pad[k] && !Input.pad[k]) || !!keep[k]]));
   Input.pad = pad;
 }
 
@@ -147,6 +145,7 @@ function readControls() {
     // 觸控方向鍵自己決定走或跑（內圈走、外圈跑）；鍵盤與手把為按住疾行
     run: Input.touchRun !== null ? Input.touchRun : Input.holdFrames >= RUN_HOLD_FRAMES,
     attackPressed: wasPressed(KEYS.attack) || Input.padPressed.attack,
+    attack: isDown(KEYS.attack) || p.attack, // 是否按住（墨斬用）
   };
 }
 

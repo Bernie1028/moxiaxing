@@ -42,11 +42,33 @@ const edgeStrokes = (k) => [
 ];
 
 // 三刀各自的刀光：由上而下、反手由下往右上的扁弧（h 為負＝弧線反向掃）、又大又久的重劈
-const ARCS = [
-  { w: 3.5, h: 3.5, from: 1.3, to: -0.65, fade: 3, quick: 0, cy: 10 },
-  { w: 4.0, h: -2.3, from: -0.7, to: 0.45, fade: 4, quick: 1, cy: 11 },
-  { w: 5.0, h: 5.0, from: 2.1, to: 0.15, fade: 8, quick: 3, cy: 18 },
-];
+const ARCS = {
+  0: { w: 3.5, h: 3.5, from: 1.3, to: -0.65, fade: 3, quick: 0, cy: 10 },
+  1: { w: 4.0, h: -2.3, from: -0.7, to: 0.45, fade: 4, quick: 1, cy: 11 },
+  2: { w: 5.0, h: 5.0, from: 2.1, to: 0.15, fade: 8, quick: 3, cy: 18 },
+  // lead 是刀光比判定提早幾格出現。絕技：貼地的扁長弧、由下往上的大弧、繞身一整圈
+  dash: { w: 5.6, h: 1.5, from: 0.5, to: -0.3, fade: 6, quick: 6, cy: 10 },
+  riposte: { w: 7.6, h: -7.6, from: -1.7, to: 0.7, fade: 9, quick: 4, cy: 16 },
+  burst: { w: 17, h: 8, from: 3.4, to: -2.9, fade: 12, quick: 3, cy: 14, lead: 4 },
+};
+// 狀態畫在主角背後的刀柄上，不另外占畫面：可以反擊時白光快閃；墨氣滿時金光緩緩明滅、金星往上飄
+const RIPOSTE_GLOW = { rgb: '255,250,235', r: 20, beat: 0.5 };
+const INK_GLOW = { rgb: '255,70,2', r: 18, beat: 0.1 };
+const INK_MOTES = { count: 5, rise: 30, period: 70, r: 3.2 };
+function heroGlow(glows, p, x, y, t) {
+  const ready = p.riposte > 0 ? RIPOSTE_GLOW : inkFull(p) ? INK_GLOW : null;
+  if (!ready) return;
+  const cx = x + p.w / 2 - p.facing * 5;
+  const beat = 0.75 + 0.25 * Math.sin(t * ready.beat);
+  glows.add(cx, y + 4, Z.fx, ready.r, ready.rgb, beat);
+  glows.add(cx, y + 4, Z.fx, ready.r * 0.35, '255,150,30', beat);
+  if (ready !== INK_GLOW) return;
+  for (let i = 0; i < INK_MOTES.count; i++) {
+    const k = (t / INK_MOTES.period + i / INK_MOTES.count) % 1;
+    const sway = Math.sin(t * 0.08 + i * 2.4) * 3;
+    glows.add(x + p.w / 2 + (hash2(i, 7) - 0.5) * 20 + sway, y + p.h - k * INK_MOTES.rise, Z.fx, INK_MOTES.r, '255,105,6', Math.sin(k * Math.PI));
+  }
+}
 
 const RUSH_ARC = 1.2; // 疾行斬的刀光放大
 const EDGE_GAIN = 1.7; // 刃光亮度（超過 1 才會泛光）
@@ -65,7 +87,7 @@ function createSlash(scene) {
   return (p, x, y) => {
     const s = slashOf(p);
     const arc = ARCS[p.slash];
-    const start = s.activeStart - 1;
+    const start = s.activeStart - 1 - (arc.lead || 0);
     const on = p.attack >= start && p.attack <= s.activeEnd + arc.fade;
     mesh.visible = on;
     if (!on) return null;
@@ -119,6 +141,7 @@ export function createActors(scene) {
     hero.update(view, t, G.state === 'dying' ? G.stateTimer : 0);
     hero.root.updateMatrixWorld(true);
     emitMarkers(glows, hero.markers);
+    heroGlow(glows, p, x, y, t);
     const tip = slash(view, x + p.w / 2, y + p.h);
     if (tip) glows.addWorld(tip.x, tip.y, Z.fx, 0.5, '200,220,255', 0.8 * tip.a);
     heroLight.set(wx(x + p.w / 2 + p.facing * 4), wy(y + 6), 1.2);

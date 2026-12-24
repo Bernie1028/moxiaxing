@@ -9,10 +9,17 @@ function drawTitle() {
   faded(breathe(), () => text('啟 程', VW / 2, 212, 20));
 }
 
+// 三個絕技都用「斬」觸發，忘了可以在暫停時看
+const ARTS_NOTE = [['疾行近敵　斬', '穿敵而過'], ['彈刀之後　斬', '反擊'], ['刀泛金光　按住斬', '墨斬']];
+
 const SCREENS = {
   paused() {
     wash(0.5);
-    text('暫 停', VW / 2, 118, 44);
+    text('暫 停', VW / 2, 96, 44);
+    ARTS_NOTE.forEach(([when, art], i) => {
+      text(when, VW / 2 - 8, 146 + i * 18, 12, MOONLIT, { align: 'right' });
+      text(art, VW / 2 + 8, 146 + i * 18, 12, EMBER, { align: 'left' });
+    });
     drawNext('繼 續');
   },
   gameover() {

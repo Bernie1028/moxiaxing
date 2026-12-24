@@ -97,11 +97,12 @@ function staggerGuard(e, dir, knock) {
 
 function hurtGuard(p, e, s) {
   e.hp -= s.dmg;
-  e.kx = p.facing * s.knock;
+  const dir = hitDir(p, e);
+  e.kx = dir * s.knock;
   e.turnT = 0;
-  hitFeedback(p, e.x + e.w / 2, e.y + e.h / 2);
+  hitFeedback(p, e.x + e.w / 2, e.y + e.h / 2, dir);
   if (e.hp <= 0) {
-    defeatEnemy(e, false, p.facing);
+    defeatEnemy(e, false, dir);
     scoreSlashKill(p, e, GUARD.bonus);
     SFX.guardShatter(e.x);
     return;
@@ -112,13 +113,13 @@ function hurtGuard(p, e, s) {
 
 function slashGuard(p, e) {
   const s = slashOf(p);
-  const frontal = p.facing === -e.dir;
-  const shielded = frontal && e.state !== 'stagger';
+  const dir = hitDir(p, e);
+  const shielded = dir === -e.dir && e.state !== 'stagger' && !s.pierce;
   if (shielded && !s.heavy) { blockSlash(p, e); return; }
   if (shielded) {
     SFX.guardBreak(e.x);
     sparkle(e.x + e.w / 2 + e.dir * 8, e.y + 10, 10, '#c9b48a', null);
-    staggerGuard(e, p.facing, s.knock);
+    staggerGuard(e, dir, s.knock);
   }
   hurtGuard(p, e, s);
 }
@@ -134,7 +135,7 @@ function blockSlash(p, e) {
   G.hitstop = Math.max(G.hitstop, GUARD.blockHitstop);
   if (G.guardHinted) return;
   G.guardHinted = true;
-  G.toast = { text: '盾擋住了！連斬第三刀可破盾', life: 200 };
+  G.toast = { text: '第三刀破盾', life: 200 };
 }
 
 function stompGuard(p, e) {

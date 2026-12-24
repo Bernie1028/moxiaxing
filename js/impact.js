@@ -10,14 +10,15 @@ const IMPACT = {
   relay: 0.85, // 被撞倒的敵人接著飛出去時保留的速度
 };
 // 連擊：斬中、踏頂、撞倒都算；window 格內沒有再命中，或受傷，就中斷
-const CHAIN = { window: 180, bonus: 50, bonusCap: 10, showFrom: 2, pop: 10 };
-const BUZZ = { light: 12, heavy: 30, parry: 22, hurt: 45 }; // 震動毫秒數
+const CHAIN = { window: 180, bonus: 50, bonusCap: 10, showFrom: 3, pop: 10 };
+const BUZZ = { light: 12, heavy: 30, parry: 22, hurt: 45, burst: 70 }; // 震動毫秒數
 
 const freshChain = () => ({ n: 0, t: 0, pop: 0 });
 
 function registerHit() {
   G.chain = { n: G.chain.n + 1, t: CHAIN.window, pop: CHAIN.pop };
   SFX.chain(G.chain.n);
+  gainInk(inkPerHit());
 }
 
 function updateChain() {

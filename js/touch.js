@@ -29,6 +29,8 @@ const TOUCH_CSS = `
   #t-jump, #t-attack { border-radius: 50%; font-family: "${CALLI_FONT}", "Xingkai TC", "STXingkai", "Kaiti TC", serif; font-weight: 400; line-height: 1; padding: 0 0 3px; }
   #t-jump { right: calc(100px + env(safe-area-inset-right)); bottom: calc(36px + env(safe-area-inset-bottom)); width: 88px; height: 88px; font-size: 80px; }
   #t-attack { right: calc(28px + env(safe-area-inset-right)); bottom: calc(107px + env(safe-area-inset-bottom)); width: 82px; height: 82px; font-size: 74px; }
+  /* 墨氣滿：「斬」轉金色，按住放墨斬 */
+  body[data-ink=full] #t-attack { color: #ffcf7a; }
   #t-pause { right: calc(8px + env(safe-area-inset-right)); top: calc(6px + env(safe-area-inset-top)); width: 48px; height: 48px; }
   #t-pause::before { content: ''; width: 5px; height: 18px; border: solid rgba(241,232,210,0.72); border-width: 0 5px; filter: drop-shadow(0 0 2px rgba(8,10,18,0.9)); }
   #t-home { right: calc(14px + env(safe-area-inset-right)); top: calc(8px + env(safe-area-inset-top)); height: 48px; padding: 0 10px;
@@ -38,7 +40,7 @@ const TOUCH_CSS = `
   body:not([data-state=play]):not([data-state=dying]) :is(#t-move, #t-ring, #t-knob, #t-jump, #t-attack, #t-pause) { opacity: 0; pointer-events: none; }
   body:is([data-state=title], [data-state=play], [data-state=dying]) #t-home { display: none; }
   /* 情境教學（hints.js）：需要用到的按鈕發亮 */
-  body[data-hint=jump] #t-jump, body[data-hint=slash] #t-attack { color: #ffcf7a; animation: t-glow 0.9s ease-in-out infinite alternate; }
+  body[data-hint=jump] #t-jump, body:is([data-hint=slash], [data-hint=burst]) #t-attack { color: #ffcf7a; animation: t-glow 0.9s ease-in-out infinite alternate; }
   body[data-hint=move][data-state=play] :is(#t-ring, #t-knob) { opacity: 1; }
   body[data-hint=move] #touch:not(.moving) #t-knob { animation: t-slide 1.4s ease-in-out infinite alternate; }
   @keyframes t-glow { to { text-shadow: 0 0 18px #ff9a4a, 0 0 6px #ff9a4a; } }

@@ -208,7 +208,6 @@ function continueRun() {
   G.continued = true;
   spawnActors();
   setState('play');
-  G.toast = { text: '再 戰', life: 90 };
 }
 
 function updateGameOver() {
@@ -290,7 +289,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) autoP
 window.addEventListener('blur', autoPause);
 
 // 畫質四級循環：流暢 → 標準 → 高 → 極致（Q 鍵；一般不需要，卡頓時會自動降低解析度）
-const QUALITY_NAMES = ['流暢', '標準', '高（環境光遮蔽）', '極致（高解析陰影）'];
+const QUALITY_NAMES = ['流暢', '標準', '高', '極致'];
 function toggleQuality() {
   const next = (Render3D.quality + 1) % QUALITY_NAMES.length;
   Render3D.setQuality(next);

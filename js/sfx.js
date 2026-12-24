@@ -7,9 +7,9 @@ const PITCH_SPREAD = 0.07; // 音高上下浮動的比例，避免連斬聽起�
 const PAN_WIDTH = 0.65; // 畫面最左／最右對應的左右聲道偏移（1 為完全單邊）
 const REPEAT_GAP = 0.035; // 同名音效在這段時間內只播一次（秒），一刀斬到多個敵人時不會爆音
 // 有旋律的音效要保持音準
-const MELODIC = new Set(['ember', 'chain', 'heal', 'rune', 'die', 'checkpoint', 'clear', 'oneUp', 'pause']);
+const MELODIC = new Set(['ember', 'chain', 'heal', 'rune', 'die', 'checkpoint', 'clear', 'oneUp', 'pause', 'inkFull']);
 // 播放時把配樂壓低多久（秒）
-const DUCKING = { heavyHit: 0.16, guardBreak: 0.2, perfectParry: 0.4, bossRoar: 0.8, bossSlam: 0.25, bossDie: 1.5, die: 0.8 };
+const DUCKING = { heavyHit: 0.16, guardBreak: 0.2, perfectParry: 0.4, bossRoar: 0.8, bossSlam: 0.25, riposte: 0.25, burstCharge: 0.5, burst: 1, bossDie: 1.5, die: 0.8 };
 
 const voice = { out: null, pitch: 1 }; // 目前這個音效的輸出與音高倍率
 const lastPlayed = {};
@@ -82,6 +82,18 @@ const SOUNDS = {
   // 第二刀更尖更短；第三刀低沉有份量
   slash2: () => { whoosh(0.13, 0.85, 2000, 6600); metal(3100, 0.09, 0.03, 0.02); },
   slash3: () => { whoosh(0.3, 1.15, 600, 4200); tone(170, 0.25, 'sine', 0.22, -80); metal(2100, 0.2, 0.04, 0.08); },
+  // 絕技：衝刺是一道長風切；反擊先出鞘再重劈；墨斬蓄勢由低往高捲，放出時鑼鼓齊鳴
+  dash: () => { whoosh(0.26, 0.95, 900, 5600); metal(2300, 0.14, 0.04, 0.03); tone(130, 0.16, 'sine', 0.2, -60); },
+  riposte: () => { metal(1750, 0.3, 0.09); whoosh(0.3, 1.5, 700, 5400, 0.03); tone(120, 0.32, 'sine', 0.36, -60, 0.03); },
+  burstCharge: () => { whoosh(0.6, 1.2, 180, 2600); tone(58, 0.65, 'sine', 0.4, 70); pluck(0, 0.14, 0.8); },
+  burst: () => {
+    crack(0.6, 1200, 0.12);
+    whoosh(0.5, 1.9, 4200, 260);
+    tone(48, 0.8, 'sine', 0.6, -16);
+    metal(1250, 0.7, 0.07, 0.02);
+    gong(actx.currentTime, 0.16, voice.out);
+  },
+  inkFull: () => [5, 8, 10].forEach((d, i) => pluck(d, 0.15, 1, i * 0.07)),
   // 命中：刀刃脆響 → 中頻厚度 → 低頻重量 → 金屬餘韻，與命中停頓同時發生
   hit: () => {
     crack(0.45, 2200, 0.05);
