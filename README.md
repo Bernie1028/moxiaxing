@@ -1,6 +1,6 @@
 # 墨俠行 — 第一章 楓林晚照
 
-武俠橫向動作遊戲。three.js 真 3D 場景（黃昏秋景、茂密隨風植被、光束與景深），角色是程式組成的 3D 卡通渲染模型（分階明暗＋描邊）。
+武俠橫向動作遊戲。three.js 真 3D 場景（黃昏秋景、茂密隨風植被、光束與景深），角色是 Blender 腳本產生的 3D 卡通渲染模型（分階明暗＋描邊）。
 
 ## 遊玩
 
@@ -51,6 +51,20 @@ npm run build
 `npm run build` 也會依檔案內容為 `index.html` 裡的程式檔加上版本號（`?v=…`），避免瀏覽器和手機快取到舊版。只改了 `js/` 時，提交前執行 `npm run stamp` 更新版本號即可。
 
 - `legacy-2d/`：改成 3D 之前的 2D 版本備份，同樣可雙擊 `legacy-2d/index.html` 遊玩。
+
+### 角色模型
+
+角色由 `tools/blender/` 的腳本建模、綁骨架、做動作，輸出到 `assets/models/*.glb`，打包時內嵌進 `dist/render3d.js`（離線可玩）。只有要改模型或動作時才需要安裝 [Blender](https://www.blender.org/)（指令以 macOS 預設安裝路徑為準）：
+
+| 角色 | 指令 | 腳本 |
+|---|---|---|
+| 主角 | `npm run model:hero` | `build_hero.py`、`hero_*.py` |
+| 持盾墨俑 | `npm run model:guard` | `build_guard.py`、`guard_actions.py` |
+| 墨魘 | `npm run model:wraith` | `build_wraith.py`、`wraith_actions.py` |
+| 骷髏鴉 | `npm run model:crow` | `build_crow.py`、`crow_actions.py` |
+| 饕餮 | `npm run model:taotie` | `build_taotie.py`、`taotie_*.py` |
+
+產生模型後要再執行 `npm run build`。墨魘、骷髏鴉、饕餮共用 `creature_kit.py`；遊戲端由 `src/render3d/chars/creature.js` 載入，動作進度跟著遊戲狀態走，改動作不會影響判定時間。
 
 ### 介面字型
 

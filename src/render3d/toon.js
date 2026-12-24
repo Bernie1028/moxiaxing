@@ -80,7 +80,12 @@ export function outlineMat(thickness = 0.022, color = '#1c140f') {
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nuniform vec2 uOutlineRes;')
       .replace('#include <project_vertex>', `#include <project_vertex>
-  vec4 nClip = projectionMatrix * vec4(normalize(normalMatrix * normal), 0.0);
+  #ifdef USE_SKINNING
+    vec3 lineNormal = objectNormal; // 蒙皮後的法線：肢體轉動時墨線才會跟著轉
+  #else
+    vec3 lineNormal = normal;
+  #endif
+  vec4 nClip = projectionMatrix * vec4(normalize(normalMatrix * lineNormal), 0.0);
   vec2 nDir = nClip.xy / max(length(nClip.xy), 1e-5);
   float px = ${(thickness * OUTLINE_PX).toFixed(5)} * uOutlineRes.y;
   gl_Position.xy += nDir * px * 2.0 / uOutlineRes * gl_Position.w;`);

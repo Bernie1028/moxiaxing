@@ -1,190 +1,161 @@
-// ===== 3D 魔王：饕餮（依 references/饕餮.jpg：人身獸軀、青銅獸面盔與牛角、帶眼肩甲、火喉巨口、長尾） =====
-// 《山海經》：羊身人面，其目在腋下，虎齒人爪。這裡的「腋下之目」做在肩甲上。
-// 部件造型在 taotieParts.js；這裡負責組裝、動作與煙霧。碰撞範圍 52×44px，外形不可大幅超出。
+// ===== 3D 魔王：饕餮（Blender 製作，tools/blender/build_taotie.py 產生 taotie.glb） =====
+// 《山海經》：羊身人面，其目在腋下，虎齒人爪。「腋下之目」做在肩甲上。
+// 這裡負責依魔王狀態播放動作，加上鼻息、瘴氣與腳下黑影。碰撞範圍 52×44px，外形不可大幅超出。
 import * as THREE from 'three';
-import { collectMaterials, setFlash, setOpacity } from '../toon.js';
+import taotieGlb from '../../../assets/models/taotie.glb';
+import { setFlash, setDissolve } from '../toon.js';
 import { radialGlowTexture } from '../util.js';
-import {
-  createMaterials, buildHead, buildTorso, buildArm, buildLeg, buildHindBody, buildTail,
-} from './taotieParts.js';
+import { loadCreature, buildCreature, createClock, dissolveAmount, GAME_FPS } from './creature.js';
 
-const SCALE = 1.7; // 外觀放大（碰撞範圍 52×44px 不變）；衝撞時上身前壓，跳過時不會穿過身體
+const SCALE = 1.62; // 外觀放大（碰撞範圍不變）
 const YAW = Math.PI / 2 - 0.65;
-const LEG_Y = 0.84;
-const HUNCH = 0.2;
+const ATTACK_YAW = Math.PI / 2 - 0.4; // 往前撲的招式轉得更側面，攻擊方向才清楚
+const SIDE_ON = ['windCharge', 'charge', 'bite', 'leap'];
+const FORWARD = 0.45; // 獸軀在後面：往前挪，讓整隻對準碰撞框中心
+// 輪廓光比一般角色弱：銅綠底色在夕陽下才不會泛白像塑膠
+const RIM = { uRimColor: { value: new THREE.Color('#ffcf9a') }, uRimStrength: { value: 0.22 } };
+const EYE_GLOW = 1.7;
+const EYE_DIM = 0.15;
+const LEAP_FRAMES = 42;
+const WALK_SPEED = 0.5; // Walk 動作對應的移動速度（px／格）
+const WALK_RATE = 1.2;
+const CHARGE_RATE = 1.15;
+const DYING = { total: 160, dissolveStart: 70, dissolveFrames: 85, flashFrames: 40 };
 
-function buildBody(mats, body) {
-  buildHindBody(mats, body);
-  const tail = buildTail(mats, body);
-  const legs = [
-    buildLeg(mats, -0.28, LEG_Y, -0.68, false), buildLeg(mats, 0.28, LEG_Y, -0.68, false),
-    buildLeg(mats, -0.3, LEG_Y, 0.28, true), buildLeg(mats, 0.3, LEG_Y, 0.28, true),
-  ];
-  legs.forEach((l) => body.add(l.hipPivot));
-  const torso = new THREE.Group();
-  torso.position.set(0, 0.9, 0.3);
-  torso.scale.setScalar(1.25);
-  body.add(torso);
-  const { plaqueEyes } = buildTorso(mats, torso);
-  const arms = [buildArm(mats, -1), buildArm(mats, 1)];
-  arms.forEach((a) => torso.add(a.shoulder));
-  const { head, eyes, jaw } = buildHead(mats);
-  head.position.set(0, 0.74, 0.12);
-  torso.add(head);
-  return { tail, legs, torso, arms, head, eyes, jaw, plaqueEyes };
+// 依魔王狀態決定動作：[片段, 進度 0～1] 或 [循環片段, null, 播放速率]
+function pickClip(b) {
+  const at = (key) => b.t / timing(b, key);
+  switch (b.state) {
+    case 'intro': return ['Intro', b.t / BOSS.introFrames];
+    case 'windCharge': return ['WindCharge', at('windCharge')];
+    case 'charge': return ['Charge', null, CHARGE_RATE];
+    case 'stunned': return ['Stunned', at('stunned')];
+    case 'inhale': return ['Inhale', at('inhale')];
+    case 'bite': return ['Bite', at('bite')];
+    case 'biteRecover': return ['BiteRecover', at('biteRecover')];
+    case 'windLeap': return ['WindLeap', at('windLeap')];
+    case 'leap': return ['Leap', b.t / LEAP_FRAMES];
+    case 'land': return ['Land', at('land')];
+    case 'windSpit': return ['WindSpit', at('windSpit')];
+    case 'spit': return ['Spit', b.t / 50];
+    case 'dying': return ['Dying', b.t / DYING.total];
+    default: return Math.abs(b.vx) > 0 ? ['Walk', null, (Math.abs(b.vx) / WALK_SPEED) * WALK_RATE] : ['Idle', null, 1];
+  }
 }
 
-export function createTaotie(scene) {
-  const mats = createMaterials();
-  const root = new THREE.Group();
-  root.scale.setScalar(SCALE);
-  const body = new THREE.Group();
-  root.add(body);
-  const { tail, legs, torso, arms, head, eyes, jaw, plaqueEyes } = buildBody(mats, body);
-  const shadow = new THREE.Mesh(new THREE.CircleGeometry(1.1, 32), new THREE.MeshBasicMaterial({ color: '#000000', transparent: true, opacity: 0.35, depthWrite: false }));
-  shadow.material.userData.keepOpacity = true;
-  shadow.rotation.x = -Math.PI / 2;
-  shadow.position.set(0, 0.02, -0.3);
-  shadow.scale.set(0.8, 1.5, 1);
-  root.add(shadow);
-  const nostril = new THREE.Object3D();
-  nostril.position.set(0, -0.03, 0.48);
-  head.add(nostril);
-  scene.add(root);
-  const smokeTex = radialGlowTexture();
-  const smoke = Array.from({ length: 10 }, () => {
-    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: smokeTex, color: '#4a4440', transparent: true, depthWrite: false, opacity: 0 }));
-    scene.add(sp);
-    return { sp, life: 0, vel: new THREE.Vector3() };
+function sprite(scene, map, color, opacity) {
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map, color, transparent: true, depthWrite: false, opacity }));
+  scene.add(sp);
+  return sp;
+}
+
+// 繞身的瘴氣
+function createMiasma(scene, map) {
+  const list = Array.from({ length: 8 }, (_, k) => sprite(scene, map, k % 2 ? '#2a1838' : '#140c1a', 0.4));
+  return (t, center, visible) => list.forEach((sp, k) => {
+    sp.visible = visible;
+    if (!visible) return;
+    const a = t * 0.012 + (k / list.length) * Math.PI * 2;
+    sp.position.set(center.x + Math.cos(a) * 1.7, center.y + 0.5 + Math.sin(t * 0.03 + k) * 0.3 + (k % 3) * 0.35, center.z + Math.sin(a) * 0.9);
+    sp.scale.setScalar(1.4 + Math.sin(t * 0.04 + k * 1.7) * 0.4);
   });
-  const miasma = Array.from({ length: 8 }, (_, k) => {
-    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: smokeTex, color: k % 2 ? '#2a1838' : '#140c1a', transparent: true, depthWrite: false, opacity: 0.4 }));
-    scene.add(sp);
-    return sp;
-  });
-  function updateMiasma(t, visible) {
-    miasma.forEach((sp, k) => {
-      sp.visible = visible;
-      if (!visible) return;
-      const a = t * 0.012 + (k / miasma.length) * Math.PI * 2;
-      sp.position.set(root.position.x + Math.cos(a) * 1.7, root.position.y + 0.5 + Math.sin(t * 0.03 + k) * 0.3 + (k % 3) * 0.35, root.position.z + Math.sin(a) * 0.9);
-      const sc = 1.4 + Math.sin(t * 0.04 + k * 1.7) * 0.4;
-      sp.scale.set(sc, sc, 1);
-    });
-  }
-  let smokeIdx = 0;
-  const tmpV = new THREE.Vector3();
-  function puffSmoke(t, active) {
-    if (active && t % 34 === 0) {
+}
+
+// 鼻息：每隔一段時間從口鼻噴出兩團煙
+function createBreath(scene, map) {
+  const list = Array.from({ length: 10 }, () => ({ sp: sprite(scene, map, '#4a4440', 0), life: 0, vx: 0, vy: 0 }));
+  let next = 0;
+  return (t, active, visible, from, facing) => {
+    if (active && from && t % 34 === 0) {
       for (let k = 0; k < 2; k++) {
-        const p = smoke[smokeIdx++ % smoke.length];
-        nostril.getWorldPosition(p.sp.position);
-        p.life = 1;
-        tmpV.set(Math.cos(root.rotation.y) * 0 + Math.sin(root.rotation.y) * 0.03, 0.02 + k * 0.01, 0.01);
-        p.vel.copy(tmpV);
+        const p = list[next++ % list.length];
+        from.getWorldPosition(p.sp.position);
+        Object.assign(p, { life: 1, vx: facing * 0.03, vy: 0.02 + k * 0.01 });
       }
     }
-    for (const p of smoke) {
-      if (p.life <= 0) { p.sp.visible = false; continue; }
+    for (const p of list) {
       p.life -= 0.02;
-      p.sp.visible = root.visible;
-      p.sp.position.add(p.vel);
-      const sc = 0.4 + (1 - p.life) * 1.2;
-      p.sp.scale.set(sc, sc, 1);
+      p.sp.visible = visible && p.life > 0;
+      if (p.life <= 0) continue;
+      p.sp.position.x += p.vx;
+      p.sp.position.y += p.vy;
+      p.sp.scale.setScalar(0.4 + (1 - p.life) * 1.2);
       p.sp.material.opacity = p.life * 0.55;
     }
-  }
-  const materials = collectMaterials(root);
-  const glowMarkers = [
-    ...eyes.map((obj) => ({ obj, r: 0.4, rgb: '255,180,50', a: 0.9 })),
-    ...arms.map((a) => ({ obj: a.eye, r: 0.25, rgb: '255,190,60', a: 0.7 })),
-    ...plaqueEyes.map((obj) => ({ obj, r: 0.12, rgb: '255,190,60', a: 0.5 })),
-  ];
-  const mouthMarker = { obj: jaw, r: 0.7, rgb: '255,150,60', a: 0.6 };
+  };
+}
 
-  // 手臂姿勢：[肩 x, 肩 z（往外張）, 肘 x]
-  function armPose(s, b, t) {
-    if (s === 'windCharge' || s === 'charge') return [0.9, 0.25, -0.5];
-    if (s === 'inhale' || s === 'windSpit' || s === 'spit') return [-0.5, 0.9, -0.6];
-    if (s === 'bite') return [-1.1, 0.2, -0.3];
-    if (s === 'leap' || s === 'windLeap') return [-2.3, 0.4, -0.4];
-    if (s === 'land') return [-0.3, 0.6, -1.0];
-    if (s === 'stunned') return [0.2, 0.05, -0.1 + Math.sin(t * 0.1) * 0.1];
-    return [-0.15 + Math.sin(t * 0.04) * 0.05, 0.2, -0.5];
-  }
+function createShadow() {
+  const shadow = new THREE.Mesh(new THREE.CircleGeometry(1.1, 32), new THREE.MeshBasicMaterial({ color: '#000000', transparent: true, opacity: 0.35, depthWrite: false }));
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.position.set(0, 0.03, 0);
+  shadow.scale.set(1.3, 2.2, 1);
+  return shadow;
+}
 
-  function torsoPose(s, t) {
-    if (s === 'windCharge' || s === 'charge') return { lean: 0.55, headX: -0.3 };
-    if (s === 'inhale' || s === 'windSpit' || s === 'spit') return { lean: -0.12, headX: -0.25 };
-    if (s === 'bite') return { lean: 0.5, headX: 0.15 };
-    if (s === 'land') return { lean: 0.45, headX: -0.1 };
-    if (s === 'stunned') return { lean: 0.35 + Math.sin(t * 0.1) * 0.05, headX: 0.35 };
-    return { lean: HUNCH + Math.sin(t * 0.04) * 0.02, headX: 0 };
-  }
+const BREATHING = ['idle', 'windCharge', 'stunned', 'land'];
+const MOUTH_OPEN = ['inhale', 'windSpit', 'spit'];
 
-  function legPose(s, b) {
-    const air = s === 'leap';
-    const crouch = s === 'land' || s === 'windLeap';
-    const gait = s === 'charge' ? b.anim * 0.55 : s === 'idle' && Math.abs(b.vx) > 0 ? b.anim * 0.2 : 0;
-    legs.forEach((l, i) => {
-      const phase = gait + (i % 2 ? Math.PI : 0) + (i > 1 ? Math.PI / 2 : 0);
-      const swing = gait ? Math.sin(phase) * 0.5 : 0;
-      if (air) {
-        l.hipPivot.rotation.x = i > 1 ? -0.9 : 0.8;
-        l.knee.rotation.x = i > 1 ? 1.2 : -1.0;
-      } else {
-        const bend = crouch ? 0.5 : 0;
-        l.hipPivot.rotation.x = swing - bend * (i > 1 ? 1 : -1);
-        l.knee.rotation.x = (Math.max(0, -Math.sin(phase)) * 0.6 * (gait ? 1 : 0) + bend * 1.4) * (i > 1 ? 1 : -1);
-      }
-    });
-    body.position.y = crouch ? -0.12 : 0;
+export function createTaotie(scene) {
+  const source = loadCreature(taotieGlb, '饕餮');
+  const root = new THREE.Group();
+  const shadow = createShadow();
+  root.add(shadow);
+  scene.add(root);
+  const smoke = radialGlowTexture();
+  const updateMiasma = createMiasma(scene, smoke);
+  const updateBreath = createBreath(scene, smoke);
+  const clock = createClock();
+  let body = null;
+  let marks = null;
+  let yaw = -YAW;
+  let lastAnim = 0;
+
+  function build() {
+    body = buildCreature(source, { scale: SCALE, glow: { Eye: EYE_GLOW, Maw: 1.3 }, rim: RIM });
+    body.model.position.z = FORWARD;
+    root.add(body.model);
+    const glow = (r, rgb, a) => (n) => ({ obj: body.bone(n), r, rgb, a });
+    marks = {
+      eyes: ['eyeL', 'eyeR'].map(glow(0.3, '255,140,20', 0.3)),
+      shoulders: ['sEyeL', 'sEyeR'].map(glow(0.2, '255,140,20', 0.25)),
+      mouth: glow(0.6, '255,110,30', 0.5)('jaw'),
+    };
   }
 
-  function pose(b, t) {
-    const s = b.state;
-    const open = s === 'inhale' || s === 'windSpit' || s === 'spit' || (s === 'bite' && b.t < 3);
-    const stunned = s === 'stunned';
-    legPose(s, b);
-    const { lean, headX } = torsoPose(s, t);
-    torso.rotation.x = lerp(torso.rotation.x, lean, 0.25);
-    head.rotation.x = lerp(head.rotation.x, headX - lean * 0.6, 0.25);
-    head.rotation.z = stunned ? Math.sin(t * 0.15) * 0.18 : 0;
-    const [sx, sz, ex] = armPose(s, b, t);
-    arms.forEach((a, i) => {
-      const side = i ? 1 : -1;
-      a.shoulder.rotation.x = lerp(a.shoulder.rotation.x, sx, 0.3);
-      a.shoulder.rotation.z = lerp(a.shoulder.rotation.z, -side * sz, 0.3);
-      a.elbow.rotation.x = lerp(a.elbow.rotation.x, ex, 0.3);
-    });
-    jaw.rotation.x = lerp(jaw.rotation.x, open ? 0.7 : 0, 0.35);
-    const whip = s === 'charge' ? 0.35 : 0.12;
-    tail.forEach((seg, k) => {
-      seg.rotation.y = Math.sin(t * 0.06 - k * 0.6) * whip;
-      seg.rotation.x = k === 0 ? -0.55 : k < 3 ? 0.05 : 0.32;
-    });
-    const glow = stunned ? 0.2 : 3.4;
-    eyes.forEach((e) => { e.material.emissiveIntensity = glow; });
-    return open;
+  function animate(b, dt) {
+    const [name, progress, rate = 1] = pickClip(b);
+    const steps = Math.max(0, b.anim - lastAnim);
+    lastAnim = b.anim;
+    body.play(name, dt, { progress, advance: (steps / GAME_FPS) * rate, fade: name === 'Bite' || name === 'Land' ? 0.03 : 0.12 });
+  }
+
+  function paint(b) {
+    // 白閃會覆寫自發光強度，所以先處理白閃、再調整眼睛
+    setFlash(body.toonMaterials, b.flash > 0 || (b.state === 'dying' && b.t < DYING.flashFrames && b.t % 8 < 4));
+    if (b.state === 'stunned' || b.state === 'dying') body.materials.Eye.emissiveIntensity = EYE_DIM;
+    setDissolve(root, body.toonMaterials, b.state === 'dying' ? dissolveAmount(b.t, DYING.dissolveStart, DYING.dissolveFrames) : 0);
   }
 
   return {
     root,
     markers(b) {
-      if (b.state === 'dying') return [];
-      const list = b.state === 'stunned' ? glowMarkers.slice(2) : glowMarkers.slice();
-      if (b.state === 'inhale' || b.state === 'spit' || b.state === 'windSpit') list.push(mouthMarker);
-      return list;
+      if (!body || b.state === 'dying') return [];
+      const list = b.state === 'stunned' ? [...marks.shoulders] : [...marks.eyes, ...marks.shoulders];
+      return MOUTH_OPEN.includes(b.state) ? [...list, marks.mouth] : list;
     },
     update(b, t) {
-      root.rotation.y = b.facing * YAW;
-      const flash = b.flash > 0 || (b.state === 'dying' && b.t < 40 && b.t % 8 < 4);
-      setFlash(materials, flash);
-      pose(b, t);
-      setOpacity(root, b.state === 'dying' ? Math.max(0, 1 - b.t / 160) : 1);
+      const dt = clock();
+      yaw = lerp(yaw, b.facing * (SIDE_ON.includes(b.state) ? ATTACK_YAW : YAW), 0.2);
+      root.rotation.y = yaw;
+      if (!body && source.gltf) build();
+      if (body) {
+        animate(b, dt);
+        paint(b);
+      }
       shadow.visible = b.state !== 'dying';
-      updateMiasma(t, root.visible && b.state !== 'dying' && b.state !== 'intro');
-      puffSmoke(t, b.state === 'idle' || b.state === 'windCharge' || b.state === 'stunned' || b.state === 'land');
+      updateMiasma(t, root.position, b.state !== 'dying' && b.state !== 'intro');
+      updateBreath(t, BREATHING.includes(b.state), root.visible, body && marks.mouth.obj, b.facing);
     },
   };
 }

@@ -4,13 +4,13 @@ import { makeCanvas, smoothTexture, wx, wy } from './util.js';
 import { createGlows, createCoins, createParticles, createBossFx, createClouds } from './fx.js';
 import { createHero } from './chars/hero.js';
 import { createHeroWithModel } from './chars/heroModel.js';
-import { createWraith } from './chars/wraith.js';
+import { createWraith, preloadWraith } from './chars/wraith.js';
 import { createGuard, preloadGuard } from './chars/guard.js';
-import { createCrow } from './chars/crow.js';
+import { createCrow, preloadCrow } from './chars/crow.js';
 import { createTaotie } from './chars/taotie.js';
 import { createPickups } from './pickups.js';
 
-const Z = { hero: 0.12, enemy: 0.02, boss: -0.15, fx: 0.35 };
+const Z = { hero: 0.12, enemy: 0.02, boss: -0.45, fx: 0.35 };
 
 // 刀光：墨色筆刷弧（頭濃尾淡、筆鋒由細漸粗），刀口一道朱紅與米白高光；依出招進度旋轉掃過。
 // 用一般混色而非加法混色：墨色在明亮的黃昏背景上才看得見
@@ -79,7 +79,9 @@ function emitMarkers(glows, markers) {
 export function createActors(scene) {
   const hero = createHeroWithModel(scene, createHero);
   const boss = createTaotie(scene);
+  preloadWraith();
   preloadGuard();
+  preloadCrow();
   const createEnemy = { blob: createWraith, guard: createGuard, bat: createCrow };
   const enemies = new Map();
   const glows = createGlows(scene);
@@ -141,7 +143,7 @@ export function createActors(scene) {
     boss.update(b, t);
     boss.root.updateMatrixWorld(true);
     emitMarkers(glows, boss.markers(b));
-    bossLight = { pos: new THREE.Vector3(wx(b.x + b.w / 2 + b.facing * 14), wy(b.y + 16), 1.5), intensity: b.state === 'dying' ? 0 : 3 };
+    bossLight = { pos: new THREE.Vector3(wx(b.x + b.w / 2 + b.facing * 14), wy(b.y + 16), 3.2), intensity: b.state === 'dying' ? 0 : 3 };
   }
 
   return {
