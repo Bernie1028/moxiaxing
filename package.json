@@ -11,9 +11,10 @@
     "model:wraith": "/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P tools/blender/build_wraith.py",
     "model:crow": "/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P tools/blender/build_crow.py",
     "model:taotie": "/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P tools/blender/build_taotie.py",
-    "test": "node tests/levels.js && node tests/replay.js && node tests/audio.js && node tests/shots.js",
+    "test": "node tests/levels.js && node tests/replay.js && node tests/music.js && node tests/audio.js && node tests/shots.js",
     "test:levels": "node tests/levels.js",
     "test:replay": "node tests/replay.js",
+    "test:music": "node tests/music.js",
     "test:audio": "node tests/audio.js",
     "test:shots": "node tests/shots.js",
     "stamp": "node tools/stamp-version.js"

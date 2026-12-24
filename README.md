@@ -49,7 +49,8 @@
 
 ## 修改程式
 
-- `js/sfx.js`：音效配方，在 `SOUNDS` 加一筆就能用 `SFX.名稱(x)` 播放；`js/audio.js`：混音、樂器與配樂。調音時用 `node tests/audio.js --list` 看每個音效的響度。
+- `js/sfx.js`：音效配方，在 `SOUNDS` 加一筆就能用 `SFX.名稱(x)` 播放；`js/audio.js`：混音與樂器。調音時用 `node tests/audio.js --list` 看每個音效的響度。
+- `js/songs.js`：樂譜，用簡譜記，改旋律或加段落只要改這裡，寫法在檔案開頭；`js/music.js`：依戰況選曲、換段與加入戰鬥鼓點。
 - `js/`：遊戲邏輯（一般 script）——物理、敵人、魔王饕餮、音樂音效、介面。改完直接重新整理即可。
 - `src/render3d/`：3D 繪圖（ES module）——場景、光影、後製、角色造型。**改完需要重新打包**：
 
@@ -78,6 +79,7 @@ npm test
 
 - `npm run test:levels`：關卡資料是否正確。
 - `npm run test:replay`：機器人以固定操作玩遊戲，逐格比對數值是否和基準相同。
+- `npm run test:music`：樂譜格式與長度，以及換曲、換段、戰鬥鼓點的時機。
 - `npm run test:audio`：離線算出音效與配樂，檢查響度、手機喇叭聽不聽得到、左右聲道與是否破音。
 - `npm run test:shots`：直接開啟 `index.html`，比對標題、六段景色、魔王登場與過關畫面。
 

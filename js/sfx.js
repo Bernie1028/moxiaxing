@@ -13,7 +13,6 @@ const DUCKING = { heavyHit: 0.16, guardBreak: 0.2, perfectParry: 0.4, bossRoar: 
 
 const voice = { out: null, pitch: 1 }; // 目前這個音效的輸出與音高倍率
 const lastPlayed = {};
-let noiseBuffer = null;
 
 // ---------- 基本聲音 ----------
 function tone(freq, dur, type = 'square', vol = 0.15, slide = 0, delay = 0) {
@@ -28,20 +27,6 @@ function tone(freq, dur, type = 'square', vol = 0.15, slide = 0, delay = 0) {
   g.connect(voice.out);
   o.start(t);
   o.stop(t + dur + 0.03);
-}
-
-const NOISE_SECONDS = 3;
-function noiseSource(t, dur) {
-  if (!noiseBuffer) {
-    noiseBuffer = actx.createBuffer(1, actx.sampleRate * NOISE_SECONDS, actx.sampleRate);
-    const data = noiseBuffer.getChannelData(0);
-    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
-  }
-  const src = actx.createBufferSource();
-  src.buffer = noiseBuffer;
-  // 每次從不同位置開始，同一個音效的質地就不會完全一樣
-  src.start(t, Math.random() * (NOISE_SECONDS - dur), dur);
-  return src;
 }
 
 function filteredNoise(t, dur, filter, gain) {

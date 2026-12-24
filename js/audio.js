@@ -1,11 +1,13 @@
 'use strict';
-// ===== 混音、樂器與背景音樂：中國風五聲音階（古箏、笛、鼓），WebAudio 即時合成，無外部檔案；音效在 sfx.js =====
+// ===== 混音與樂器：中國風五聲音階（古箏、笛、鼓），WebAudio 即時合成，無外部檔案 =====
+// 音效在 sfx.js；樂譜在 songs.js，播放在 music.js
 // 混音流程：配樂 → 壓低（重擊時）┐
 //           音效 ─────────────────┴→ 殘響＋總音量 → 限幅（防破音）→ 喇叭
 let actx = null;
 let master = null;
 let musicGain = null;
 let musicDuck = null;
+let battleGain = null; // 戰鬥鼓點的音量，由 music.js 淡入淡出
 let sfxBus = null;
 const MUSIC_VOLUME = 0.22;
 const MASTER_VOLUME = 0.5;
@@ -63,8 +65,11 @@ function initAudio() {
     reverb.connect(wet);
     wet.connect(master);
     musicGain = actx.createGain();
-    musicGain.gain.value = G.musicOn === false ? 0 : MUSIC_VOLUME;
+    musicGain.gain.value = 0;
     musicDuck = actx.createGain();
+    battleGain = actx.createGain();
+    battleGain.gain.value = 0;
+    battleGain.connect(musicGain);
     musicGain.connect(musicDuck);
     musicDuck.connect(master);
     musicDuck.connect(reverb);
@@ -194,50 +199,7 @@ function gliss(t, from, to, base, out, vol = 0.08, gap = 0.035) {
   for (let d = from, i = 0; d !== to + dir; d += dir, i++) zheng(scaleFreq(d, base), t + i * gap, vol, out, 1.2);
 }
 
-// ---------- 背景音樂：原創小曲〈煙雨竹林〉 ----------
-const Music = { step: 0, nextTime: 0, tempo: 78, mode: 'field' };
-// 笛子主旋律（相對 A4 的半音；null 表示延長）
-const DIZI = [
-  7, null, null, null, 5, null, 3, null,
-  5, null, null, null, null, null, null, null,
-  0, null, 3, null, 5, null, 7, null,
-  10, null, null, null, 7, null, null, null,
-  12, null, null, 10, 7, null, 5, null,
-  7, null, null, null, null, null, 3, 5,
-  3, null, 0, null, -2, null, 0, null,
-  0, null, null, null, null, null, null, null,
-];
-const ROOT_DEG = [0, 2, 0, 3, 1, 4, 2, 0]; // 每小節古箏根音（音階級數）
-const ZHENG_PATTERN = [0, 2, 4, 5, 7, 5, 4, 2];
-
-function playMusicStep(s, t) {
-  const eighth = 60 / Music.tempo / 2;
-  const n = DIZI[s];
-  if (n !== null) {
-    let len = 1;
-    while (len < DIZI.length && DIZI[(s + len) % DIZI.length] === null) len++;
-    dizi(440 * 2 ** (n / 12), t, len * eighth * 0.95);
-  }
-  const root = ROOT_DEG[Math.floor(s / 8) % ROOT_DEG.length];
-  zheng(scaleFreq(root + ZHENG_PATTERN[s % 8], 110), t, s % 2 ? 0.09 : 0.14);
-  if (s % 8 === 0) zheng(scaleFreq(root - 5, 110), t, 0.18, musicGain, 2.4);
-  if (s % 32 === 0) gliss(t, 5, 14, 110, musicGain, 0.06, 0.03);
-  if (s % 8 === 0) drum(t, 0.45);
-  else if (s % 8 === 4) drum(t, 0.18, 120);
-  if (s % 16 === 14) woodblock(t, 0.1);
-}
-
-// ---------- 魔王戰配樂：原創〈饕餮〉——大鼓、低音古箏急奏、嗩吶般的尖銳旋律 ----------
-const BOSS_TEMPO = 140;
-const SUONA = [
-  0, null, 0, 3, 5, null, 3, 0,
-  -2, null, -5, null, 0, null, null, null,
-  7, null, 5, 7, 10, null, 7, 5,
-  3, null, 5, 3, 0, null, -2, null,
-];
-const BOSS_ROOTS = [0, 0, -2, -1];
-const TAIKO = [1, 0, 0, 1, 0, 0, 1, 0];
-
+// 嗩吶：尖銳明亮，魔王戰的主旋律
 function suona(freq, t, dur, vol = 0.07) {
   const o = actx.createOscillator();
   const f = actx.createBiquadFilter();
@@ -260,40 +222,29 @@ function suona(freq, t, dur, vol = 0.07) {
   [o, lfo].forEach((x) => { x.start(t); x.stop(t + dur + 0.15); });
 }
 
-function playBossStep(s, t) {
-  const eighth = 60 / BOSS_TEMPO / 2;
-  const n = SUONA[s];
-  if (n !== null) {
-    let len = 1;
-    while (len < SUONA.length && SUONA[(s + len) % SUONA.length] === null) len++;
-    suona(440 * 2 ** (n / 12), t, len * eighth * 0.9);
+// ---------- 噪音（風切、脆響、鈸共用） ----------
+let noiseBuffer = null;
+const NOISE_SECONDS = 3;
+function noiseSource(t, dur) {
+  if (!noiseBuffer) {
+    noiseBuffer = actx.createBuffer(1, actx.sampleRate * NOISE_SECONDS, actx.sampleRate);
+    const data = noiseBuffer.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
   }
-  const root = BOSS_ROOTS[Math.floor(s / 8) % BOSS_ROOTS.length];
-  zheng(scaleFreq(root + (s % 2 ? 5 : 0), 55), t, 0.16, musicGain, 0.4);
-  if (TAIKO[s % 8]) drum(t, 0.7, 75);
-  if (s % 8 === 4) drum(t, 0.3, 140);
-  if (s % 2 === 1) woodblock(t, 0.06);
-  if (s === 0) gong(t, 0.4);
+  const src = actx.createBufferSource();
+  src.buffer = noiseBuffer;
+  // 每次從不同位置開始，同一個音效的質地就不會完全一樣
+  src.start(t, Math.random() * (NOISE_SECONDS - dur), dur);
+  return src;
 }
 
-function musicMode() {
-  if (G.state === 'play' && G.bossStarted && !G.bossDefeated) return 'boss';
-  return 'field';
-}
-
-function scheduleMusic() {
-  if (!actx) return;
-  const playing = G.musicOn && (G.state === 'play' || G.state === 'title');
-  musicGain.gain.setTargetAtTime(playing ? MUSIC_VOLUME : 0, actx.currentTime, 0.2);
-  const mode = musicMode();
-  if (mode !== Music.mode) { Music.mode = mode; Music.step = 0; }
-  const boss = mode === 'boss';
-  const eighth = 60 / (boss ? BOSS_TEMPO : Music.tempo) / 2;
-  const length = boss ? SUONA.length : DIZI.length;
-  if (Music.nextTime < actx.currentTime - 1) Music.nextTime = actx.currentTime + 0.05;
-  while (Music.nextTime < actx.currentTime + 0.15) {
-    if (playing) (boss ? playBossStep : playMusicStep)(Music.step, Music.nextTime);
-    Music.nextTime += eighth;
-    Music.step = (Music.step + 1) % length;
-  }
+// 鈸：短促的高頻金屬噪音
+function cymbal(t, vol = 0.08, out = musicGain) {
+  const f = actx.createBiquadFilter();
+  const g = envGain(t, vol, 0.002, 0.22);
+  f.type = 'highpass';
+  f.frequency.value = 5200;
+  noiseSource(t, 0.25).connect(f);
+  f.connect(g);
+  g.connect(out);
 }

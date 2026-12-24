@@ -41,8 +41,17 @@ const HELPERS = `
     const peak = Math.max(...[l, r].map((d) => d.reduce((m, v) => Math.max(m, Math.abs(v)), 0)));
     return { peak: db(peak), left: loudest(l), right: loudest(r), mid: loudest(highPassed(l)) };
   };
-  window.fieldBar = () => { for (let i = 0; i < 16; i++) playMusicStep(i, actx.currentTime + 0.01 + (i * 30) / Music.tempo); };
-  window.bossBar = () => { for (let i = 0; i < 14; i++) playBossStep(i, actx.currentTime + 0.01 + (i * 30) / BOSS_TEMPO); };
+  // 從第 from 格起演奏 count 格；battle 為 true 時疊上戰鬥鼓點
+  window.playBars = (id, from, count, battle = false) => {
+    const song = SONGS[id];
+    musicGain.gain.value = MUSIC_VOLUME;
+    battleGain.gain.value = battle ? 1 : 0;
+    for (let i = 0; i < count; i++) {
+      const t = actx.currentTime + 0.01 + i * song.stepSeconds;
+      playStep(song, from + i, t);
+      if (battle) playBattleStep(from + i, t);
+    }
+  };
   0`;
 
 const ATTACKS = ['slash', 'slash2', 'slash3', 'hit', 'heavyHit', 'bossHit'];
@@ -60,19 +69,31 @@ withGamePage(async (evaluate) => {
   const sounds = {};
   for (const name of await evaluate('Object.keys(SFX)')) sounds[name] = await measure(1.5, `SFX.${name}(${name === 'chain' ? 5 : ''});`);
   if (process.argv.includes('--list')) for (const [k, v] of Object.entries(sounds)) console.log(k.padEnd(14), JSON.stringify(v));
-  const field = await measure(6, 'fieldBar();');
-  const boss = await measure(3, 'bossBar();');
+  const loudestMusic = async (id, battle) => {
+    const starts = await evaluate(`SONGS.${id}.steps.flatMap((s, i) => (s.first ? [i] : []))`);
+    let max = null;
+    for (const from of starts) {
+      const v = await measure(4, `playBars('${id}', ${from}, 16, ${battle});`);
+      if (!max || v.mid > max.mid) max = v;
+    }
+    return max;
+  };
+  const field = await loudestMusic('field', true);
+  const boss = await loudestMusic('boss', false);
+  const rage = await loudestMusic('rage', false);
 
   const quiet = Object.entries(sounds).filter(([, v]) => v.left < QUIETEST).map(([k]) => k);
   check('沒有聽不見的音效', !quiet.length, quiet.join('、') || `都高於 ${QUIETEST} dB`);
-  const masked = ATTACKS.filter((k) => sounds[k].mid < field.mid + 3);
-  check('手機喇叭上，揮刀與命中都比配樂清楚', !masked.length, masked.join('、') || `配樂 ${field.mid}，揮刀 ${sounds.slash.mid}，命中 ${sounds.hit.mid}`);
+  const loudest = Math.max(field.mid, boss.mid, rage.mid);
+  const masked = ATTACKS.filter((k) => sounds[k].mid < loudest + 3);
+  check('手機喇叭上，揮刀與命中都比配樂清楚', !masked.length, masked.join('、') || `一般曲加鼓點 ${field.mid}，饕餮 ${boss.mid}，狂怒 ${rage.mid}，揮刀 ${sounds.slash.mid}，命中 ${sounds.hit.mid}`);
   check('命中比揮空有力、重擊比命中有力', sounds.hit.left > sounds.slash.left + 3 && sounds.heavyHit.left > sounds.hit.left, `揮刀 ${sounds.slash.left}，命中 ${sounds.hit.left}，重擊 ${sounds.heavyHit.left}`);
 
-  const busy = await measure(3, 'bossBar(); SFX.slash3(200); SFX.heavyHit(220); SFX.bossHit(240); SFX.bossSlam(240); SFX.bossRoar(240); SFX.guardBreak(200); SFX.chain(10);');
-  check('最吵的時候也不破音', busy.peak <= -0.3, `峰值 ${busy.peak} dB，魔王配樂 ${boss.left}`);
+  const busy = await measure(3, "playBars('rage', 0, 16); SFX.slash3(200); SFX.heavyHit(220); SFX.bossHit(240); SFX.bossSlam(240); SFX.bossRoar(240); SFX.guardBreak(200); SFX.chain(10);");
+  check('最吵的時候也不破音', busy.peak <= -0.3, `峰值 ${busy.peak} dB，狂怒配樂 ${rage.left}`);
   // 只播一個持續音當配樂，量壓低期間與之後的響度
   const [ducked, recovered] = await evaluate(`renderSound(3, () => {
+    musicGain.gain.value = MUSIC_VOLUME;
     const o = actx.createOscillator();
     o.connect(musicGain);
     o.start();
