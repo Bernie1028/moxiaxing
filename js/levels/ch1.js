@@ -8,8 +8,8 @@ defineLevel({
   title: '楓林晚照',
   clearText: '劍 塚 得 劍',
   width: 190,
-  timeLimit: 180, // 每條命的時限（秒）
-  rating: { fastSec: 90, okSec: 140 }, // 用時評分：幾秒內得 2 分、1 分
+  timeLimit: 240, // 每條命的時限（秒）
+  rating: { fastSec: 125, okSec: 195 }, // 用時評分：幾秒內得 2 分、1 分
 
   // 環境聲：鏡頭中心走到 x（格）時各種聲音的音量，定點之間漸變
   ambience: [
@@ -53,9 +53,15 @@ defineLevel({
     {
       name: '小高台', // 前面是坑 25–27
       ground: [28, 45],
+      ambush: { // 第一場圍攻：只有墨魘，先左後右再夾擊
+        arena: [28, 46],
+        waves: [
+          [{ type: 'blob', x: 41, y: 13, count: 3 }],
+          [{ type: 'blob', x: 30, y: 13, count: 2 }, { type: 'blob', x: 42, y: 13, count: 2 }],
+        ],
+      },
       tiles: [{ x: [36, 40], y: [12, 13], fill: '#' }],
       coins: [{ x: [37, 39], y: 10 }],
-      enemies: [{ type: 'blob', x: 33, y: 13 }, { type: 'blob', x: 39, y: 11 }, { type: 'blob', x: 44, y: 13 }],
       props: [{ type: 'lamp', x: 30, y: 13 }, { type: 'stone', x: 42, y: 13 }],
     },
     {
@@ -71,7 +77,7 @@ defineLevel({
         { x: 59, y: [11, 13], fill: 'B' },
       ],
       coins: [{ x: 54, y: 10 }, { x: 59, y: 9 }],
-      enemies: [{ type: 'blob', x: 57, y: 13 }, { type: 'bat', x: 57, y: 8 }],
+      enemies: [{ type: 'blob', x: 55, y: 13, count: 3 }, { type: 'bat', x: 57, y: 8 }],
       props: [{ type: 'lamp', x: 52, y: 13 }, { type: 'stone', x: 61, y: 13 }],
     },
     {
@@ -83,16 +89,20 @@ defineLevel({
       name: '驛站',
       ground: [72, 92],
       tiles: [
-        { x: 80, y: 13, row: '^^^' },
+        { x: 76, y: 13, row: '^^' },
         { x: 85, y: 10, row: '?B?' },
         { x: 88, y: 7, row: '====' },
       ],
-      coins: [{ x: [80, 82], y: 10 }, { x: [88, 91], y: 5 }],
-      enemies: [
-        { type: 'blob', x: 78, y: 13 },
-        { type: 'guard', x: 88, y: 13 }, // 第一隻持盾墨俑：平地單獨出現，讓玩家學會破盾
-      ],
-      props: [{ type: 'lamp', x: 77, y: 13 }, { type: 'stone', x: 84, y: 13 }, { type: 'lamp', x: 92, y: 13 }],
+      coins: [{ x: [76, 77], y: 10 }, { x: 82, y: 12 }, { x: [88, 91], y: 5 }],
+      ambush: {
+        arena: [78, 93],
+        waves: [
+          [{ type: 'guard', x: 88, y: 13 }], // 第一隻持盾墨俑：單獨出現，讓玩家學會破盾
+          [{ type: 'blob', x: 79, y: 13, count: 2 }, { type: 'blob', x: 90, y: 13, count: 2 }],
+          [{ type: 'blob', x: 80, y: 13, count: 3 }, { type: 'guard', x: 90, y: 13 }],
+        ],
+      },
+      props: [{ type: 'lamp', x: 78, y: 13 }, { type: 'stone', x: 84, y: 13 }, { type: 'lamp', x: 92, y: 13 }],
     },
     {
       name: '驛道缺口', // 坑 93–97
@@ -111,7 +121,10 @@ defineLevel({
         { x: 108, y: 6, row: 'B?B' },
       ],
       coins: [{ x: [107, 112], y: 8 }],
-      enemies: [{ type: 'blob', x: 110, y: 9 }, { type: 'guard', x: 121, y: 13 }, { type: 'bat', x: 118, y: 7 }],
+      enemies: [
+        { type: 'brute', x: 111, y: 9 }, // 第一隻厲魘：山丘上單獨出現
+        { type: 'blob', x: 118, y: 13, count: 4 }, { type: 'guard', x: 123, y: 13 }, { type: 'bat', x: 118, y: 7 },
+      ],
       props: [
         { type: 'lamp', x: 99, y: 13 }, { type: 'stone', x: 107, y: 9 },
         { type: 'lamp', x: 112, y: 9 }, { type: 'stone', x: 121, y: 13 },
@@ -126,17 +139,19 @@ defineLevel({
       coins: [{ x: [126, 127], y: 10 }, { x: [130, 132], y: 8 }],
     },
     {
-      name: '尖刺與蝙蝠群',
+      name: '荒村',
       ground: [134, 152],
-      tiles: [
-        { x: 138, y: 10, row: 'B?B' },
-        { x: 143, y: 13, row: '^^' },
-      ],
+      ambush: { // 最後一場圍攻：所有敵人混編
+        arena: [134, 153],
+        attackers: 2,
+        waves: [
+          [{ type: 'blob', x: 146, y: 13, count: 3 }, { type: 'bat', x: 143, y: 10 }],
+          [{ type: 'brute', x: 148, y: 13 }, { type: 'blob', x: 135, y: 13, count: 2 }],
+          [{ type: 'guard', x: 137, y: 13 }, { type: 'brute', x: 149, y: 13 }, { type: 'blob', x: 144, y: 13, count: 2 }],
+        ],
+      },
+      tiles: [{ x: 138, y: 10, row: 'B?B' }],
       coins: [{ x: [143, 144], y: 10 }],
-      enemies: [
-        { type: 'blob', x: 141, y: 13 }, { type: 'guard', x: 149, y: 13 },
-        { type: 'bat', x: 145, y: 8 }, { type: 'bat', x: 150, y: 9 },
-      ],
       props: [
         { type: 'lamp', x: 135, y: 13 }, { type: 'stone', x: 137, y: 13 },
         { type: 'lamp', x: 146, y: 13 }, { type: 'stone', x: 152, y: 13 },

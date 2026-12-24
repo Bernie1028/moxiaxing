@@ -94,6 +94,9 @@ export function createClock() {
   };
 }
 
+// 圍攻戰從墨裡爬出時，由墨散凝聚成形
+export const riseAmount = (e) => (e.rise ? Math.min(0.85, e.rise / RISE.frames) : 0);
+
 // 被打倒後的墨散溶解進度
 export function dissolveAmount(dead, start, frames) {
   return dead ? Math.min(1, Math.max(0, (dead - start) / frames)) : 0;

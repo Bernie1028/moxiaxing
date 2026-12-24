@@ -11,9 +11,11 @@ const PIXEL_TOLERANCE = 24; // 單一像素的色差超過這個值才算不同
 const MAX_DIFF = 0.001; // 不同的像素超過這個比例就算失敗
 
 // 主角站在第 tx 格（ty 為腳下那一列）的畫面；敵人先移走，只比場景
-const at = (tx, ty = 13) => `startNewRun(); G.toast = null; G.enemies = [];
+const at = (tx, ty = 13, siege = false) => `startNewRun(); G.toast = null; G.enemies = [];
+  ${siege ? '' : 'level.ambushes.forEach((a) => G.ambushCleared.add(a.id));'}
   Object.assign(G.player, { x: ${tx} * TILE, prevX: ${tx} * TILE, y: ${ty + 1} * TILE - G.player.h, prevY: ${ty + 1} * TILE - G.player.h });
   G.camX = clamp(G.player.x - VW * 0.4, 0, level.width * TILE - VW); testStep(40);`;
+// 新的截圖加在最後：每張的亂數種子依順序決定
 const SHOTS = {
   title: 'testStep(30);',
   'zone1-farm': at(12),
@@ -24,6 +26,7 @@ const SHOTS = {
   'zone6-temple': at(160, 6),
   'boss-intro': `${at(168)} testStep(90);`,
   clear: `${at(184)} G.bossDefeated = true; G.boss.state = 'dead'; G.arenaLock = false; G.bossTitle = 0; reachGoal(); testStep(260);`,
+  siege: `${at(142, 13, true)} testStep(90);`,
 };
 
 // 頁面裡的輔助函式：等模型與字型就緒、合成場景與介面、計算差異

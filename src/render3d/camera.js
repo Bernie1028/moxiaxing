@@ -15,6 +15,7 @@ const SMALL_SCREEN = 520;
 const zoom = () => (window.innerHeight < SMALL_SCREEN ? ZOOM_MOBILE : ZOOM_DESKTOP);
 const PUNCH_ZOOM = 0.07; // 重擊瞬間鏡頭推近的比例
 const ARENA_PULLBACK = 1.1; // 魔王戰至少拉遠這麼多
+const ARENA_EASE = 5; // 封場、放行時鏡頭移到定位的速度（每秒）
 const ARENA_MARGIN = 16; // 魔王場地左右各多露出的像素，牆邊的主角與魔王不貼畫面邊緣
 // 跟隨速度（每秒），依實際經過時間計算：掉格或高更新率螢幕上快慢都一樣
 const FOLLOW_X = 14;
@@ -36,15 +37,24 @@ export function createCamera() {
   // 標題畫面與魔王戰鎖定時沿用 2D 鏡頭
   function targetX(cam2D, alpha) {
     const p = G.player;
-    if (G.arenaLock) return arenaCenter();
     if (G.state === 'title' || !p) return cam2D + VW / 2;
-    return lerp(p.prevX, p.x, alpha) + p.w / 2 + VW * aheadRatio() + (G.look || 0);
+    const free = lerp(p.prevX, p.x, alpha) + p.w / 2 + VW * aheadRatio() + (G.look || 0);
+    return lerp(free, arena.center, arena.mix);
   }
 
-  // 魔王戰：取景對準場地中央，並依畫面寬高比拉遠到整個場地都入鏡（16:9 小螢幕也不會切到）
-  const arenaCenter = () => ((level.boss.arenaL + level.boss.arenaR) / 2) * TILE;
+  // 魔王戰、圍攻戰：取景對準場地中央，並依畫面寬高比拉遠到整個場地都入鏡（16:9 小螢幕也不會切到）。
+  // mix 是「跟著主角 0 → 鎖定場地 1」的比例，封場與放行時平順過渡
+  const arena = { mix: 0, center: 0, pull: 1 };
+  function trackArena(k) {
+    if (G.arenaLock) {
+      arena.center = (arenaLeft() + arenaRight()) / 2;
+      arena.pull = arenaPull();
+    }
+    arena.mix = lerp(arena.mix, G.arenaLock ? 1 : 0, k);
+    return lerp(1, arena.pull, arena.mix);
+  }
   function arenaPull() {
-    const needHalfW = ((level.boss.arenaR - level.boss.arenaL) * TILE) / 2 + ARENA_MARGIN;
+    const needHalfW = (arenaRight() - arenaLeft()) / 2 + ARENA_MARGIN;
     const halfWAtOne = (VH / (2 * zoom())) * camera.aspect;
     return Math.max(ARENA_PULLBACK, needHalfW / halfWAtOne);
   }
@@ -53,15 +63,17 @@ export function createCamera() {
   let lastPlayer = null;
   let last = performance.now();
   const ease = (rate, dt) => 1 - Math.exp(-rate * dt);
-  function framing(cam2D, pull, alpha) {
+  function framing(cam2D, alpha) {
     const now = performance.now();
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
+    const p = G.player;
+    const fresh = p !== lastPlayer && G.state !== 'title';
+    const pull = trackArena(fresh ? 1 : ease(ARENA_EASE, dt));
     const halfH = (VH * pull) / (2 * zoom());
     const halfW = halfH * camera.aspect;
-    const p = G.player;
     // 開場或重生（角色換新）時直接對準，不從舊位置慢慢滑過來
-    if (p !== lastPlayer && G.state !== 'title') {
+    if (fresh) {
       follow.x = null;
       follow.y = null;
       lastPlayer = p;
@@ -69,7 +81,7 @@ export function createCamera() {
     const wantY = p && G.state !== 'title' ? lerp(p.prevY, p.y, alpha) + p.h / 2 - halfH * PLAYER_BELOW_CENTER : G.camY + VH / 2;
     follow.x = smooth(follow.x, clamp(targetX(cam2D, alpha), halfW, level.width * TILE - halfW), ease(FOLLOW_X, dt));
     follow.y = smooth(follow.y, clamp(wantY, halfH, LH * TILE - halfH), ease(FOLLOW_Y, dt));
-    return { x: follow.x / TILE, y: wy(follow.y) };
+    return { x: follow.x / TILE, y: wy(follow.y), pull };
   }
 
   function bossCloseup() {
@@ -83,8 +95,7 @@ export function createCamera() {
 
   function update(alpha) {
     const cam2D = lerp(G.prevCamX, G.camX, alpha);
-    const pull = G.arenaLock ? arenaPull() : 1;
-    const { x: baseX, y: baseY } = framing(cam2D, pull, alpha);
+    const { x: baseX, y: baseY, pull } = framing(cam2D, alpha);
     const target = debug || bossCloseup();
     closeup.mix = lerp(closeup.mix, target ? 1 : 0, 0.05);
     if (target) Object.assign(closeup, { x: target.x, y: target.y, dist: target.dist });

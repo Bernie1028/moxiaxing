@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import crowGlb from '../../../assets/models/crow.glb';
 import { setFlash, setDissolve } from '../toon.js';
 import { disposeTree } from '../util.js';
-import { loadCreature, buildCreature, createClock, dissolveAmount, GAME_FPS } from './creature.js';
+import { loadCreature, buildCreature, createClock, dissolveAmount, riseAmount, GAME_FPS } from './creature.js';
 
 const SCALE = 0.92;
 const YAW = Math.PI / 2 - 0.85; // 偏正面，讓張開的翅膀看得到
@@ -53,7 +53,7 @@ export function createCrow(scene) {
         lastT = e.t;
       }
       setFlash(body.toonMaterials, e.flash > 0);
-      setDissolve(root, body.toonMaterials, dissolveAmount(e.dead, DISSOLVE_START, DISSOLVE_FRAMES));
+      setDissolve(root, body.toonMaterials, e.rise ? riseAmount(e) : dissolveAmount(e.dead, DISSOLVE_START, DISSOLVE_FRAMES));
     },
     dispose() { scene.remove(root); disposeTree(root); },
   };

@@ -27,7 +27,11 @@
 
 **持盾墨俑**（驛站之後，3 滴血）：正面擋下前兩刀。用第三刀破盾、看準出矛彈刀，或衝刺、跳到背後斬（`js/guard.js`；模型由 `npm run model:guard` 產生）。
 
-**時辰與評等**：每條命限時 180 秒。過關依用時、銅錢收集率、受傷與失手次數評為甲／乙／丙，並在瀏覽器保存最佳分數與最快用時（`js/results.js`）。魔王戰的斬擊可以斬破震波與火球；重試魔王戰時會略過大部分登場演出。
+**成群的敵人**（`js/pack.js`）：墨魘三、五隻一起追上來，輪流撲擊；出手前會舉爪、雙眼發亮。**厲魘**是大一號的墨魘，一套三刀斬倒，爪擊可以彈刀；用重擊斬倒會飛出去撞倒同伴（數值在 `js/guard.js` 的 `BRUTE`）。
+
+**圍攻戰**（`js/ambush.js`）：走進特定場地時前後會被符咒封住，敵人一波波從墨裡爬出，全部擊倒才放行，並掉一顆大回氣丹。清過的不會再觸發；中途失手則重打該場。第一關有三處：小高台、驛站、荒村。
+
+**時辰與評等**：每條命限時 240 秒。過關依用時、銅錢收集率、受傷與失手次數評為甲／乙／丙，並在瀏覽器保存最佳分數與最快用時（`js/results.js`）。魔王戰的斬擊可以斬破震波與火球；重試魔王戰時會略過大部分登場演出。
 
 ### 手機觸控
 
@@ -88,10 +92,11 @@ npm test
 - `npm run test:levels`：關卡資料是否正確。
 - `npm run test:replay`：機器人以固定操作玩遊戲，逐格比對數值是否和基準相同。
 - `npm run test:arts`：衝刺斬、反擊、墨斬的規則（穿過敵人不受傷、不衝下坑、時限、墨氣累積與消耗）。
+- `npm run test:siege`：成群敵人輪流出手、不會卡住，以及圍攻戰的封場、波次、放行與重來。
 - `npm run test:music`：樂譜格式與長度，以及換曲、換段、戰鬥鼓點的時機。
 - `npm run test:audio`：離線算出音效與配樂，檢查響度、樂器音準、環境聲與腳步的大小、手機喇叭聽不聽得到、左右聲道與是否破音。
 - `npm run test:balance`：逐段比較主旋律與全部伴奏的響度，並檢查低音夠不夠；會列出每段數值，調整配樂音量時使用。
-- `npm run test:shots`：直接開啟 `index.html`，比對標題、六段景色、魔王登場與過關畫面。
+- `npm run test:shots`：直接開啟 `index.html`，比對標題、六段景色、圍攻戰、魔王登場與過關畫面。
 
 刻意改了手感或畫面時，確認結果符合預期後，用 `node tests/replay.js --update` 或 `node tests/shots.js --update` 更新 `tests/baseline/` 的基準。截圖基準在不同電腦或顯示卡上可能有些微差異。
 
@@ -111,7 +116,7 @@ npm test
 |---|---|---|
 | 主角 | `npm run model:hero` | `build_hero.py`、`hero_*.py` |
 | 持盾墨俑 | `npm run model:guard` | `build_guard.py`、`guard_actions.py` |
-| 墨魘 | `npm run model:wraith` | `build_wraith.py`、`wraith_actions.py` |
+| 墨魘、厲魘 | `npm run model:wraith` | `build_wraith.py`、`wraith_actions.py` |
 | 骷髏鴉 | `npm run model:crow` | `build_crow.py`、`crow_actions.py` |
 | 饕餮 | `npm run model:taotie` | `build_taotie.py`、`taotie_*.py` |
 

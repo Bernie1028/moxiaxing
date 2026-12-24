@@ -65,7 +65,9 @@ const G = {
   bossStarted: false,
   bossDefeated: false,
   bossCheckpoint: false,
-  arenaLock: false,
+  arenaLock: false, // 場地封住（魔王戰、圍攻戰）
+  ambush: null, // 進行中的圍攻戰（ambush.js）
+  ambushCleared: new Set(),
   bossTitle: 0,
 };
 

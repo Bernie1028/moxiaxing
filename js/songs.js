@@ -164,3 +164,5 @@ const SONGS = {
 
 // 戰鬥鼓點：疊在一般曲上，有敵人靠近時淡入（music.js）
 const BATTLE_PERC = { bars: ['D.dDr.Dd', 'D.dDrdDr'], drums: { D: 0.6, d: 0.34, w: 0.12, c: 0.06 } };
+// 圍攻戰：滾奏更密，每兩小節一記鈸
+const SIEGE_PERC = { bars: ['C.dDrdDd', 'D.dDrdrr'], drums: { D: 0.68, d: 0.38, w: 0.12, c: 0.09 } };

@@ -64,6 +64,7 @@ function spawnActors() {
   G.player = makePlayer(pos.tx * TILE + 3, (pos.ty + 1) * TILE - PLAYER_H);
   G.player.inv = G.checkpointReached ? 60 : 0;
   resetBoss();
+  G.ambush = null;
   G.enemies = level.spawns.map(makeEnemy);
   G.pickups = [];
   G.platforms = level.platforms.map(makePlatform);
@@ -88,6 +89,7 @@ function resetGame() {
   G.goalLit = false;
   G.bossDefeated = false;
   G.bossCheckpoint = false;
+  G.ambushCleared = new Set();
   G.embers = level.embers.map(makeEmber);
   G.totalEmbers = G.embers.length + level.grid.flat().filter((c) => c === '?').length;
   G.particles = [];
@@ -112,7 +114,7 @@ function updateCamera() {
   G.lookWait = p.facing === G.lookDir ? 0 : G.lookWait + 1;
   if (G.lookWait > LOOK_TURN_DELAY) { G.lookDir = p.facing; G.lookWait = 0; }
   G.look = lerp(G.look, G.lookDir * 28 + p.vx * 6, 0.06);
-  // 魔王戰時鏡頭固定在場地中央；場地可以在關卡的任何位置
+  // 魔王戰與圍攻戰時鏡頭固定在場地中央；場地可以在關卡的任何位置
   const target = G.arenaLock ? (arenaLeft() + arenaRight() - VW) / 2 : p.x + p.w / 2 - VW * 0.45 + G.look;
   G.camX = clamp(lerp(G.camX, target, 0.1), 0, level.width * TILE - VW);
 }
@@ -132,6 +134,7 @@ function updatePlay() {
   updatePlatforms();
   updatePlayer(G.player, c);
   updateEnemies();
+  updateAmbush();
   updatePickups();
   updateBoss();
   updateBossShots();

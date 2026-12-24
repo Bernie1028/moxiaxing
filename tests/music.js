@@ -69,6 +69,12 @@ const TESTS = {
     assert.strictEqual(listen(3).battle, 0);
     assert.strictEqual((listen(4), listen(2)).drums, 0);
   },
+  '圍攻戰全程都有鼓點，兩波之間也不停': () => {
+    const { run, listen } = musicGame();
+    run('startNewRun(); G.enemies = []; G.ambush = { wave: 0, foes: [] };');
+    assert.strictEqual(listen(4).battle, 1);
+    assert.ok(listen(4).drums > 0);
+  },
   '饕餮半血後在小節開頭換成狂怒段': () => {
     const { run, listen } = musicGame();
     run(START_BOSS);

@@ -1,4 +1,4 @@
-"""墨魘的動作：Float（飄浮逼近的循環）、Hit（被斬飛：弓身、四肢甩開）。
+"""墨魘的動作：Float（飄浮逼近的循環）、Claw（舉爪蓄勢後揮下）、Hit（被斬飛：弓身、四肢甩開）。
 袍擺、長髮、袖口各自落後身體一點，像泡在水裡的墨。
 """
 import math
@@ -65,6 +65,23 @@ LIMP = sym({
 })
 
 
+# 蓄勢：身體後仰拉高、雙爪高舉過頭，剪影要和平常前傾的樣子明顯不同
+REAR = sym({
+    'root': (-10, 0, 0, 0, 0, 0.1), 'spine': (-20, 0, 0), 'head': (12, 0, 0), 'jaw': (26, 0, 0),
+    'upperarm.L': (-150, -20, 0), 'forearm.L': (-38, 0, 0), 'hand.L': (-20, 0, 0), 'claw.L': (-28, 0, 0), 'sleeve.L': (24, 0, 0),
+    'skirtF1': (18, 0, 0), 'skirtF2': (22, 0, 0), 'skirtB1': (4, 0, 0), 'skirtB2': (-6, 0, 0),
+    'hairB1': (18, 0, 0), 'hairB2': (22, 0, 0), 'hair.L': (12, 0, 0),
+})
+# 揮下：整個人往前撲，雙爪由上往下撕開
+RAKE = sym({
+    'root': (22, 0, 0), 'spine': (26, 0, 0), 'head': (-34, 0, 0), 'jaw': (30, 0, 0),
+    'upperarm.L': (-58, 10, 0), 'forearm.L': (-6, 0, 0), 'hand.L': (12, 0, 0), 'claw.L': (30, 0, 0), 'sleeve.L': (-34, 0, 0),
+    'skirtF1': (26, 0, 0), 'skirtF2': (30, 0, 0), 'skirtB1': (34, 0, 0), 'skirtB2': (46, 0, 0), 'skirt1.L': (20, 0, 0), 'skirt2.L': (34, 0, 0),
+    'hairB1': (30, 0, 0), 'hairB2': (40, 0, 0), 'hair.L': (22, 0, 0),
+})
+
+
 def build_wraith_actions(arm):
     bake(arm, 'Float', LOOP, float_pose)
+    bake(arm, 'Claw', 40, track([(0, float_pose(0)), (16, REAR), (24, REAR), (29, RAKE), (34, RAKE), (40, float_pose(0))]))
     bake(arm, 'Hit', 20, track([(0, float_pose(0)), (3, HIT), (9, HIT), (20, LIMP)]))

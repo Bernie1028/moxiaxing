@@ -19,7 +19,7 @@ function pickSong() {
 
 function inBattle() {
   if (G.state !== 'play' || !G.player) return false;
-  return G.chain.t > 0 || G.enemies.some((e) => e.active && !e.dead && Math.abs(e.x - G.player.x) < BATTLE.range);
+  return !!G.ambush || G.chain.t > 0 || G.enemies.some((e) => e.active && !e.dead && Math.abs(e.x - G.player.x) < BATTLE.range);
 }
 
 // 進入狂怒要等這一小節奏完才換，節拍才接得上；其他情況立即換
@@ -34,7 +34,7 @@ function changeSong(want) {
 const LEADS = {
   dizi: (f, t, dur) => dizi(f, t, dur),
   zheng: (f, t, dur) => zheng(f, t, 0.42, musicGain, Math.max(dur, 0.5)),
-  suona: (f, t, dur) => suona(f, t, dur, 0.42),
+  suona: (f, t, dur) => suona(f, t, dur, 0.445),
 };
 const PERCUSSION = {
   D: (t, drums, out) => bigDrum(t, velocity(drums.D), out),
@@ -97,8 +97,9 @@ function playStep(song, index, t) {
 }
 
 function playBattleStep(index, t, stepSeconds) {
-  const bar = BATTLE_PERC.bars[Math.floor(index / STEPS_PER_BAR) % BATTLE_PERC.bars.length];
-  strike(bar[index % STEPS_PER_BAR], BATTLE_PERC.drums, t, battleGain, stepSeconds);
+  const perc = G.ambush ? SIEGE_PERC : BATTLE_PERC;
+  const bar = perc.bars[Math.floor(index / STEPS_PER_BAR) % perc.bars.length];
+  strike(bar[index % STEPS_PER_BAR], perc.drums, t, battleGain, stepSeconds);
 }
 
 // ---------- 音量 ----------

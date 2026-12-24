@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { radialGlowTexture, wx, wy, parseColor, makeCanvas, smoothTexture } from './util.js';
 import { inkDotTexture } from './impactFx.js';
-import { coinFaceTexture, talismanTexture } from './textures.js';
+import { coinFaceTexture } from './textures.js';
+import { createBarriers } from './barrier.js';
 import { outlineMat } from './toon.js';
 
 const Z = { fx: 0.35 };
@@ -169,17 +170,7 @@ export function createBossFx(scene) {
   const wall = new THREE.Mesh(new THREE.PlaneGeometry(1, 2.2), warnMat);
   const pool = new THREE.Mesh(new THREE.CircleGeometry(1, 32), new THREE.MeshBasicMaterial({ color: '#060508', transparent: true, opacity: 0.9 }));
   pool.rotation.x = -Math.PI / 2;
-  const barrier = new THREE.Group();
-  const column = new THREE.Mesh(new THREE.PlaneGeometry(0.35, 14), new THREE.MeshBasicMaterial({ color: '#ff2a18', transparent: true, opacity: 0.25, depthWrite: false, blending: THREE.AdditiveBlending }));
-  column.position.y = 7;
-  barrier.add(column);
-  const talisTex = talismanTexture();
-  const talismans = [0, 1, 2, 3].map((k) => {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 1.25), new THREE.MeshLambertMaterial({ map: talisTex, emissive: '#5a3010', side: THREE.DoubleSide }));
-    m.position.set(0, 3.2 + k * 2.4, 0.1);
-    barrier.add(m);
-    return m;
-  });
+  const updateBarriers = createBarriers(scene);
   const flameGeo = new THREE.SphereGeometry(0.32, 12, 10);
   // 吐焰：外層青綠鬼火（加亮混合）＋內層熔金白熱核心，和魔王的青銅綠／金配色一致
   const flameOuterMat = new THREE.MeshBasicMaterial({ color: '#3ad0a0', transparent: true, opacity: 0.75, depthWrite: false, blending: THREE.AdditiveBlending });
@@ -187,7 +178,7 @@ export function createBossFx(scene) {
   const coneGeo = new THREE.ConeGeometry(0.14, 0.6, 5);
   const coneMat = new THREE.MeshLambertMaterial({ color: '#3a5a48', emissive: '#1a2a20' }); // 震波碎岩：青銅色
   const shotMeshes = [];
-  scene.add(line, ring, pool, barrier, pillar, wall);
+  scene.add(line, ring, pool, pillar, wall);
 
   function shotMesh(i, kind) {
     let m = shotMeshes[i];
@@ -260,7 +251,7 @@ export function createBossFx(scene) {
 
   function update(t, glows) {
     const b = G.boss;
-    const groundY = b ? wy(arenaGround()) : 0; // 沒有魔王的關卡用不到
+    const groundY = b ? wy((level.boss.ty + 1) * TILE) : 0; // 沒有魔王的關卡用不到
     const pulse = 0.5 + 0.5 * Math.sin(t * 0.5);
     line.visible = !!b && b.state === 'windCharge';
     wall.visible = line.visible;
@@ -288,13 +279,7 @@ export function createBossFx(scene) {
       pool.scale.set(s, s * 0.6, 1);
       pool.position.set(wx(b.x + b.w / 2), groundY + 0.02, 0);
     }
-    barrier.visible = !!G.arenaLock;
-    if (barrier.visible) {
-      barrier.position.set(wx(arenaRight()), groundY, 0);
-      talismans.forEach((m, k) => { m.rotation.z = Math.sin(t * 0.03 + k) * 0.08; });
-      column.material.opacity = 0.18 + 0.1 * Math.sin(t * 0.2);
-      glows.add(arenaRight(), arenaGround() - 60, 0.2, 22, '255,60,40', 0.35);
-    }
+    updateBarriers(t, glows);
     G.bossShots.forEach((s, i) => {
       const m = shotMesh(i, s.kind);
       if (s.kind === 'flame') {

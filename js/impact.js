@@ -58,7 +58,7 @@ function strikeByBody(e, target) {
   SFX.hit(x);
   G.hitstop = Math.max(G.hitstop, HITSTOP.stomp);
   G.shake = Math.max(G.shake, 5);
-  if (target.type === 'guard') { staggerGuard(target, dir, 1.7); return; }
+  if (SOLDIERS[target.type]) { staggerGuard(target, dir, 1.7); return; }
   defeatEnemy(target, true, dir);
   launchEnemy(target, dir, Math.abs(e.kx) * IMPACT.relay);
   addScore(COMBO_POINTS[1] + chainBonus(), x, target.y);

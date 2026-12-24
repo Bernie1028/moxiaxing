@@ -76,11 +76,27 @@ function botFight(p, b) {
   return { right: d > 0 && gap > 8, left: d < 0 && gap > 8, attack: gap < 16 && Bot.tick % 4 === 0 };
 }
 
+// 圍攻戰：走向最近的敵人出刀；碰到高台跳上去，敵人在頭上時跳起來斬
+function botSiege(p) {
+  const foes = G.enemies.filter((e) => e.active && !e.dead);
+  if (!foes.length) return {};
+  const gapTo = (e) => Math.abs(e.x + e.w / 2 - p.x - p.w / 2);
+  const e = foes.reduce((a, b) => (gapTo(b) < gapTo(a) ? b : a));
+  const d = e.x + e.w / 2 - p.x - p.w / 2;
+  const dir = Math.sign(d) || 1;
+  const wall = solidAt(Math.floor((p.x + p.w / 2 + dir * 16) / TILE), Math.floor((p.y + p.h - 4) / TILE));
+  const above = Math.abs(d) < 24 && e.y + e.h < p.y;
+  const start = p.onGround && (wall || above);
+  const keys = { jump: start || p.vy < 0, jumpPress: start, attack: Math.abs(d) < 40 && Bot.tick % 5 === 0 };
+  const close = Math.abs(d) < 20 && p.facing === dir;
+  return close ? keys : { ...keys, right: d > 0, left: d < 0 };
+}
+
 function botStep() {
   const p = G.player;
   Bot.tick++;
   const fighting = typeof bossActive === 'function' && bossActive() && G.boss;
-  botKeys(G.state !== 'play' ? {} : fighting ? botFight(p, G.boss) : botTravel(p));
+  botKeys(G.state !== 'play' ? {} : fighting ? botFight(p, G.boss) : G.ambush ? botSiege(p) : botTravel(p));
 }
 
 // 每格記下所有會影響玩法的數值（不含只影響畫面的粒子）
@@ -94,6 +110,6 @@ function botSnapshot() {
     G.enemies.map((e) => [e.type, r(e.x), r(e.y), e.dead, e.active]),
     G.platforms.map((pl) => r(pl.x)), G.embers.length, G.pickups.length,
     b && [b.state, b.t, r(b.x), r(b.y), b.hp], G.bossShots.map((s) => [s.kind, r(s.x), r(s.y)]),
-    G.toast && G.toast.text, G.result && [G.result.grade, r(G.result.sec), G.result.hint, G.result.saved],
+    G.ambush && [G.ambush.wave, G.ambush.foes.length], G.toast && G.toast.text, G.result && [G.result.grade, r(G.result.sec), G.result.hint, G.result.saved],
   ]);
 }

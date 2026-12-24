@@ -121,6 +121,7 @@ function makeBlob(s) {
   return {
     type: 'blob', x: s.tx * TILE + 2, y: (s.ty + 1) * TILE - 15, w: 12, h: 15,
     vx: 0, vy: 0, kx: 0, dir: -1, active: false, dead: 0, flip: false, flash: 0, anim: hash2(s.tx, 1) * 60,
+    state: 'stalk', t: 0, trait: hash2(s.tx, 3), rest: Math.floor(hash2(s.tx, 4) * PACK.rest[1]), // 成群時才用到（pack.js）
   };
 }
 
@@ -129,9 +130,10 @@ function makeBlob(s) {
 const ENEMIES = {
   blob: { make: makeBlob, update: (e) => updateBlob(e) },
   bat: { make: makeBat, update: (e) => updateBat(e), flying: true },
-  guard: { make: (s) => makeGuard(s), update: (e) => updateGuard(e) },
+  guard: { make: (s) => makeSoldier(s), update: (e) => updateGuard(e) },
+  brute: { make: (s) => makeSoldier(s), update: (e) => updateGuard(e) },
 };
-const makeEnemy = (s) => ENEMIES[s.type].make(s);
+const makeEnemy = (s) => ({ ...ENEMIES[s.type].make(s), pack: !!s.pack });
 
 function makePlatform(d) {
   const x0 = d.tx * TILE;
@@ -348,13 +350,23 @@ function updatePlayer(p, c) {
 }
 
 // ---------- 敵人 ----------
+// 被斬飛後在空中翻滾
+function flyDead(e) {
+  e.dead++;
+  e.vy += deadGravity(e);
+  e.y += e.vy;
+  e.x += e.kx;
+  e.kx *= 0.95;
+}
+
 function updateBlob(e) {
   if (e.flash > 0) e.flash--;
   if (e.dead) {
-    e.dead++;
-    if (e.flip) { e.vy += deadGravity(e); e.y += e.vy; e.x += e.kx; e.kx *= 0.95; }
+    if (e.flip) flyDead(e);
+    else e.dead++;
     return;
   }
+  if (e.pack) { updateHunter(e); return; }
   e.anim++;
   e.vx = e.dir * BLOB_SPEED;
   e.vy = Math.min(e.vy + 0.35, 6);
@@ -386,6 +398,7 @@ function updateBat(e) {
 
 function updateEnemies() {
   for (const e of G.enemies) {
+    if (e.rise > 0) { riseEnemy(e); continue; }
     if (!e.active) {
       if (e.x > G.camX + VW + 32) continue;
       e.active = true;
@@ -469,7 +482,7 @@ function checkEnemies(p) {
   const box = attackBox(p);
   for (const e of G.enemies) {
     if (!e.active || e.dead) continue;
-    if (e.type === 'guard') {
+    if (SOLDIERS[e.type]) {
       if (!checkGuard(p, e, box)) return false;
       continue;
     }
@@ -484,6 +497,7 @@ function checkEnemies(p) {
 function checkInteractions() {
   const p = G.player;
   if (!checkEnemies(p)) return;
+  confineToArena();
   if (!checkBossInteractions(p)) return;
   G.embers = G.embers.filter((em) => {
     if (!overlap(p, em)) return true;

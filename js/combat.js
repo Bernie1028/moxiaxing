@@ -140,7 +140,7 @@ function hitFeedback(p, x, y, dir = p.facing) {
 function slash(p, e) {
   if (p.hitIds.has(e)) return;
   p.hitIds.add(e);
-  if (e.type === 'guard') { slashGuard(p, e); return; }
+  if (SOLDIERS[e.type]) { slashGuard(p, e); return; }
   const dir = hitDir(p, e);
   defeatEnemy(e, true, dir);
   if (isPowerHit(p)) launchEnemy(e, dir);

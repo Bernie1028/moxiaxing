@@ -7,9 +7,9 @@ const PITCH_SPREAD = 0.07; // 音高上下浮動的比例，避免連斬聽起�
 const PAN_WIDTH = 0.65; // 畫面最左／最右對應的左右聲道偏移（1 為完全單邊）
 const REPEAT_GAP = 0.035; // 同名音效在這段時間內只播一次（秒），一刀斬到多個敵人時不會爆音
 // 有旋律的音效要保持音準
-const MELODIC = new Set(['ember', 'chain', 'heal', 'rune', 'die', 'checkpoint', 'clear', 'oneUp', 'pause', 'inkFull']);
+const MELODIC = new Set(['ember', 'chain', 'heal', 'rune', 'die', 'checkpoint', 'clear', 'oneUp', 'pause', 'inkFull', 'ambushStart', 'ambushClear']);
 // 播放時把配樂壓低多久（秒）
-const DUCKING = { heavyHit: 0.16, guardBreak: 0.2, perfectParry: 0.4, bossRoar: 0.8, bossSlam: 0.25, riposte: 0.25, burstCharge: 0.5, burst: 1, bossDie: 1.5, die: 0.8 };
+const DUCKING = { heavyHit: 0.16, guardBreak: 0.2, perfectParry: 0.4, bossRoar: 0.8, bossSlam: 0.25, riposte: 0.25, burstCharge: 0.5, burst: 1, bossDie: 1.5, die: 0.8, ambushStart: 0.5, ambushClear: 0.6 };
 
 const voice = { out: null, pitch: 1 }; // 目前這個音效的輸出與音高倍率
 const lastPlayed = {};
@@ -123,6 +123,13 @@ const SOUNDS = {
   guardThrust: () => whoosh(0.16, 1.3, 700, 3600),
   perfectParry: () => { crack(0.4, 4000, 0.03); metal(1550, 0.75, 0.13); whoosh(0.1, 1, 4000, 8000); },
   parry: () => { crack(0.25, 3000, 0.03); metal(1800, 0.3, 0.1); },
+  // 成群的敵人：蓄勢低吼、撲擊風聲、從墨裡爬出的悶響
+  foeWind: () => { tone(210, 0.34, 'sawtooth', 0.16, 190); whoosh(0.3, 1, 500, 1700); },
+  foeStrike: () => { whoosh(0.18, 1.2, 900, 3400); tone(240, 0.14, 'sawtooth', 0.07, -120); },
+  foeRise: () => { whoosh(0.7, 0.8, 160, 700); tone(62, 0.6, 'sine', 0.3, 30); },
+  // 圍攻戰：封場兩記大鼓加鑼；清場鑼聲後琴音上行
+  ambushStart: () => { [0, 0.16].forEach((d) => bigDrum(actx.currentTime + d, 0.32, voice.out)); gong(actx.currentTime + 0.16, 0.2, voice.out); },
+  ambushClear: () => { gong(actx.currentTime, 0.2, voice.out); gliss(actx.currentTime + 0.12, 5, 14, 220, voice.out, 0.1, 0.045); },
   // 妖邪消散：顫抖下滑的嘶鳴
   demonDie: () => { tone(620, 0.35, 'sawtooth', 0.07, -480); tone(655, 0.35, 'sawtooth', 0.06, -500, 0.02); whoosh(0.35, 0.5, 2400, 500); },
   // ---- 拾取與關卡 ----

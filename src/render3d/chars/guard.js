@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import guardGlb from '../../../assets/models/guard.glb';
+import { riseAmount } from './creature.js';
 import { toonMat, outlineMat, collectMaterials, setFlash, setDissolve } from '../toon.js';
 import { disposeTree } from '../util.js';
 
@@ -124,7 +125,7 @@ export function createGuard(scene) {
       marker.r = 0.28 + 0.5 * k;
       if (e.dead) markers = [];
       setFlash(body.materials, e.flash > 0);
-      setDissolve(root, body.materials, e.dead ? Math.min(1, Math.max(0, (e.dead - DISSOLVE_START) / DISSOLVE_FRAMES)) : 0);
+      setDissolve(root, body.materials, e.dead ? Math.min(1, Math.max(0, (e.dead - DISSOLVE_START) / DISSOLVE_FRAMES)) : riseAmount(e));
     },
     dispose() { scene.remove(root); disposeTree(root); },
   };

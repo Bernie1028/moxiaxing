@@ -5,7 +5,7 @@ import { createGlows, createCoins, createParticles, createBossFx } from './fx.js
 import { createClouds } from './clouds.js';
 import { createHero } from './chars/hero.js';
 import { createHeroWithModel } from './chars/heroModel.js';
-import { createWraith, preloadWraith } from './chars/wraith.js';
+import { createWraith, createBrute, preloadWraith } from './chars/wraith.js';
 import { createGuard, preloadGuard } from './chars/guard.js';
 import { createCrow, preloadCrow } from './chars/crow.js';
 import { createTaotie } from './chars/taotie.js';
@@ -70,6 +70,8 @@ function heroGlow(glows, p, x, y, t) {
   }
 }
 
+const RISE_DEPTH = 26; // 圍攻戰的敵人從地下多深的地方爬出來（像素）
+const OFFSCREEN = 48; // 離可視範圍多遠就不畫敵人（像素）
 const RUSH_ARC = 1.2; // 疾行斬的刀光放大
 const EDGE_GAIN = 1.7; // 刃光亮度（超過 1 才會泛光）
 
@@ -117,7 +119,7 @@ export function createActors(scene) {
   preloadWraith();
   preloadGuard();
   preloadCrow();
-  const createEnemy = { blob: createWraith, guard: createGuard, bat: createCrow };
+  const createEnemy = { blob: createWraith, brute: createBrute, guard: createGuard, bat: createCrow };
   const enemies = new Map();
   const glows = createGlows(scene);
   const coins = createCoins(scene);
@@ -150,15 +152,19 @@ export function createActors(scene) {
   function updateEnemies(t) {
     const seen = new Set();
     for (const e of G.enemies) {
-      if (!e.active) continue;
+      if (!e.active && !e.rise) continue;
       seen.add(e);
       let model = enemies.get(e);
       if (!model) {
         model = createEnemy[e.type](scene);
         enemies.set(e, model);
       }
+      // 畫面外的不更新也不畫：敵人成群之後，走過沒打的會累積很多隻
+      model.root.visible = e.x + e.w > G.camX - OFFSCREEN && e.x < G.camX + VW + OFFSCREEN;
+      if (!model.root.visible) continue;
       const py = e.type === 'bat' ? e.y + e.h / 2 : e.y + e.h;
-      model.root.position.set(wx(e.x + e.w / 2), wy(py), Z.enemy);
+      const sink = e.rise ? (e.rise / RISE.frames) ** 2 * RISE_DEPTH : 0;
+      model.root.position.set(wx(e.x + e.w / 2), wy(py + sink), Z.enemy);
       model.update(e, t);
       model.root.updateMatrixWorld(true);
       emitMarkers(glows, model.markers());

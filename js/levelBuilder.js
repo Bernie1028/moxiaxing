@@ -8,9 +8,12 @@ const SURFACE_TYPES = new Set(['grass', 'stone', 'wood']);
 const DEFAULT_AMBIENCE = [{ x: 0, wind: 0.5 }];
 const GROUND_TOP = 14; // 一般地面的頂端列
 const STAIR_BASE = 13; // 階梯第一階所在列
+const AMBUSH_WIDTH = { min: 12, max: 22 }; // 太窄躲不開，太寬鏡頭會拉得太遠
 
 const asRange = (v) => (Array.isArray(v) ? v : [v, v]);
 const spot = ({ x, y }) => ({ tx: x, ty: y });
+// count：從 x 起往右一格一隻的一群
+const groupOf = ({ count = 1, ...e }) => Array.from({ length: count }, (_, i) => ({ ...e, x: e.x + i, pack: count > 1 }));
 
 // ---------- 圖塊 ----------
 function createGrid(width, report) {
@@ -70,13 +73,18 @@ function createSpotChecks(def, grid, report) {
   return { inside, ground };
 }
 
-function checkSection(s, { inside, ground }, report) {
-  for (const e of s.enemies || []) {
+function checkFoes(where, enemies, { inside, ground }, report) {
+  for (const e of enemies.flatMap(groupOf)) {
     const kind = ENEMIES[e.type];
-    if (!kind) report(s.name, `不認得的敵人「${e.type}」`);
-    else if (!kind.flying) ground(s.name, `敵人 ${e.type}`, e);
-    else if (!inside(e)) report(s.name, `敵人 ${e.type} (${e.x}, ${e.y}) 超出關卡範圍`);
+    if (!kind) report(where, `不認得的敵人「${e.type}」`);
+    else if (!kind.flying) ground(where, `敵人 ${e.type}`, e);
+    else if (!inside(e)) report(where, `敵人 ${e.type} (${e.x}, ${e.y}) 超出關卡範圍`);
   }
+}
+
+function checkSection(s, checks, report) {
+  const { inside, ground } = checks;
+  checkFoes(s.name, s.enemies || [], checks, report);
   for (const p of s.props || []) {
     if (!PROP_TYPES.has(p.type)) report(s.name, `不認得的擺設「${p.type}」`);
     else ground(s.name, `擺設 ${p.type}`, p);
@@ -84,6 +92,21 @@ function checkSection(s, { inside, ground }, report) {
   for (const p of s.platforms || []) {
     if (!inside(p) || !(p.range > 0) || !(p.speed > 0)) report(s.name, `浮石 (${p.x}, ${p.y}) 的位置、range 或 speed 不正確`);
   }
+}
+
+// 圍攻戰：場地內要全是地面（坑會讓敵人和主角掉出去），每一波都要有敵人
+function checkAmbush(section, def, grid, checks, report) {
+  const { arena = [], waves = [] } = section.ambush;
+  const [left, right] = arena;
+  if (!(left >= 0 && right <= def.width && right - left >= AMBUSH_WIDTH.min && right - left <= AMBUSH_WIDTH.max)) {
+    report(section.name, `圍攻場地 arena 要在關卡內，寬 ${AMBUSH_WIDTH.min}～${AMBUSH_WIDTH.max} 格`);
+    return;
+  }
+  for (let x = left; x < right; x++) if (!SOLID.has(grid[GROUND_TOP][x])) report(section.name, `圍攻場地第 ${x} 格沒有地面`);
+  if (!waves.length || waves.some((w) => !w.length)) report(section.name, '圍攻戰的每一波都要有敵人');
+  const foes = waves.flat();
+  checkFoes(section.name, foes, checks, report);
+  if (foes.some((e) => e.x < left || e.x + (e.count || 1) > right)) report(section.name, '圍攻戰的敵人要在場地內');
 }
 
 function checkBoss(def, { ground }, report) {
@@ -102,7 +125,10 @@ function checkLevel(def, grid, report) {
   checks.ground('整關', '起點 start', def.start);
   checks.ground('整關', '驛站 checkpoint', def.checkpoint);
   checks.ground('整關', '終點 goal', def.goal);
-  def.sections.forEach((s) => checkSection(s, checks, report));
+  def.sections.forEach((s) => {
+    checkSection(s, checks, report);
+    if (s.ambush) checkAmbush(s, def, grid, checks, report);
+  });
   if (def.boss) checkBoss(def, checks, report);
 }
 
@@ -114,6 +140,12 @@ const coinsOf = ({ x, y }) => {
 
 const bossOf = (b) => ({
   type: b.type, ...spot(b), arenaL: b.arena[0], arenaR: b.arena[1], respawn: spot(b.respawn), defeatText: b.defeatText,
+});
+
+const spawnsOf = (e) => groupOf(e).map((o) => ({ type: o.type, pack: o.pack, ...spot(o) }));
+
+const ambushOf = (s) => ({
+  id: s.name, arenaL: s.ambush.arena[0], arenaR: s.ambush.arena[1], ty: STAIR_BASE, attackers: s.ambush.attackers, waves: s.ambush.waves.map((w) => w.flatMap(spawnsOf)),
 });
 
 function buildLevel(def) {
@@ -130,7 +162,8 @@ function buildLevel(def) {
   return {
     id, chapter, title, clearText, width, timeLimit, rating, ambience, surfaces,
     grid: canvas.grid,
-    spawns: collect('enemies', (e) => ({ type: e.type, ...spot(e) })),
+    spawns: collect('enemies', spawnsOf),
+    ambushes: def.sections.filter((s) => s.ambush).map(ambushOf),
     embers: collect('coins', coinsOf),
     platforms: collect('platforms', (p) => ({ ...spot(p), range: p.range * TILE, speed: p.speed, phase: p.phase || 0 })),
     props: collect('props', (p) => ({ type: p.type, ...spot(p) })),

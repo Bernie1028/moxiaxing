@@ -41,7 +41,7 @@ function knockDirection(p, sourceX) {
   const dir = p.x + p.w / 2 < sourceX ? -1 : 1;
   const ahead = dir > 0 ? p.x + p.w + 4 : p.x - 4;
   const wall = solidInColumn(Math.floor(ahead / TILE), p.y, p.y + p.h - 0.01);
-  const arenaEdge = bossActive() && (ahead > arenaRight() || ahead < arenaLeft());
+  const arenaEdge = G.arenaLock && (ahead > arenaRight() || ahead < arenaLeft());
   const go = wall || arenaEdge ? -dir : dir;
   const start = go > 0 ? p.x + p.w + 4 : p.x - 4;
   return pitAlongKnock(start, go, p.y + p.h) ? 0 : go; // 擊退路線上有坑：只往上彈，不把人推下去
@@ -101,7 +101,10 @@ function healPlayer(amount) {
 function dropPickup(x, y) {
   const r = Math.random();
   const big = r < PICKUP.largeChance;
-  if (!big && r >= PICKUP.largeChance + PICKUP.smallChance) return;
+  if (big || r < PICKUP.largeChance + PICKUP.smallChance) spawnPickup(x, y, big);
+}
+
+function spawnPickup(x, y, big) {
   const s = PICKUP.size;
   G.pickups.push({ x: x - s / 2, y: y - s, w: s, h: s, vy: -2.4, big, life: PICKUP.life });
 }

@@ -1,17 +1,28 @@
 'use strict';
-// ===== 持盾墨俑：正面舉盾擋下前兩刀，逼玩家用「第三刀破盾、彈刀、繞到背後」應對 =====
+// ===== 要打好幾刀的敵人：持盾墨俑與厲魘。共用「逼近 → 蓄勢 → 出招（可彈刀）→ 收招」 =====
+// 持盾墨俑：正面舉盾擋下前兩刀，逼玩家用「第三刀破盾、彈刀、繞到背後」應對
+// 厲魘：沒有盾，剛好一套三刀斬倒；揮爪時會往前撲，倒下時飛出去能撞倒同伴
 // thrustHit：矛刺出後第幾格才會傷人（之前只能被彈開，彈刀時機因此較寬鬆）
 // blockStall：舉矛時每擋一刀，出矛延後這麼多格，讓連斬來得及打出第三刀
 const GUARD = {
   w: 14, h: 20, hp: 3, speed: 0.35, sight: 130, stopGap: 20, edge: 2,
   wind: 30, thrust: 10, thrustHit: 5, recover: 34, rest: 40, stagger: 60, flinch: 16, turnDelay: 32,
-  reach: 24, thrustH: 8, dmg: 4, bonus: 300, blockPush: 1.3, blockHitstop: 3, blockStall: 10,
+  reach: 24, thrustY: 7, thrustH: 8, dmg: 4, bonus: 300, blockPush: 1.3, blockHitstop: 3, blockStall: 10,
+  shield: true,
 };
+const BRUTE = {
+  w: 16, h: 26, hp: 4, speed: 0.6, sight: 170, stopGap: 34, edge: 2,
+  wind: 34, thrust: 12, thrustHit: 3, recover: 40, rest: 46, stagger: 60, flinch: 18, turnDelay: 14,
+  reach: 22, thrustY: 8, thrustH: 14, lunge: 2.4, dmg: 5, bonus: 300, launch: true,
+};
+const SOLDIERS = { guard: GUARD, brute: BRUTE };
+const STOMP_HIT = { dmg: 2, knock: 0 }; // 踩厲魘的頭
 
-function makeGuard(s) {
+function makeSoldier(s) {
+  const k = SOLDIERS[s.type];
   return {
-    type: 'guard', x: s.tx * TILE + 1, y: (s.ty + 1) * TILE - GUARD.h, w: GUARD.w, h: GUARD.h, vx: 0, vy: 0, kx: 0,
-    hp: GUARD.hp, dir: -1, state: 'walk', t: 0, rest: 0, turnT: 0, blockT: 0, moving: false,
+    type: s.type, x: s.tx * TILE + (TILE - k.w) / 2, y: (s.ty + 1) * TILE - k.h, w: k.w, h: k.h, vx: 0, vy: 0, kx: 0,
+    hp: k.hp, dir: -1, state: 'walk', t: 0, rest: 0, turnT: 0, blockT: 0, moving: false,
     active: false, dead: 0, flip: false, flash: 0, anim: 0,
   };
 }
@@ -22,7 +33,7 @@ function setGuardState(e, state) {
 }
 
 function guardHasFooting(e, dir) {
-  const x = dir > 0 ? e.x + e.w + GUARD.edge : e.x - GUARD.edge;
+  const x = dir > 0 ? e.x + e.w + SOLDIERS[e.type].edge : e.x - SOLDIERS[e.type].edge;
   const below = tileAt(Math.floor(x / TILE), Math.floor((e.y + e.h + 1) / TILE));
   return isSolid(below) || below === '=';
 }
@@ -30,39 +41,44 @@ function guardHasFooting(e, dir) {
 // 主角繞到背後時不會立刻轉身，留出斬背的空檔
 function guardFacePlayer(e, dx) {
   if (Math.sign(dx) === e.dir || Math.abs(dx) < 4) { e.turnT = 0; return; }
-  if (++e.turnT < GUARD.turnDelay) return;
+  if (++e.turnT < SOLDIERS[e.type].turnDelay) return;
   e.dir = -e.dir;
   e.turnT = 0;
 }
 
 const GUARD_STATES = {
   walk(e, p) {
+    const k = SOLDIERS[e.type];
     const dx = p.x + p.w / 2 - (e.x + e.w / 2);
-    const near = Math.abs(dx) < GUARD.sight && Math.abs(p.y + p.h - (e.y + e.h)) < 40;
+    const near = Math.abs(dx) < k.sight * (e.pack ? 2 : 1) && Math.abs(p.y + p.h - (e.y + e.h)) < 40;
     if (!near) return 0;
     guardFacePlayer(e, dx);
     if (Math.sign(dx) !== e.dir) return 0;
     const gap = Math.abs(dx) - (e.w + p.w) / 2;
-    if (gap > GUARD.stopGap) return e.dir * GUARD.speed;
-    if (e.rest === 0) { setGuardState(e, 'wind'); SFX.guardWind(e.x); }
+    if (gap > k.stopGap) return e.dir * k.speed;
+    if (e.rest === 0 && mayAttack(e)) { setGuardState(e, 'wind'); (k.shield ? SFX.guardWind : SFX.foeWind)(e.x); }
     return 0;
   },
   wind(e) {
-    if (e.t >= GUARD.wind) { setGuardState(e, 'thrust'); SFX.guardThrust(e.x); }
+    const k = SOLDIERS[e.type];
+    if (e.t >= k.wind) { setGuardState(e, 'thrust'); (k.shield ? SFX.guardThrust : SFX.foeStrike)(e.x); }
     return 0;
   },
   thrust(e) {
-    if (e.t >= GUARD.thrust) setGuardState(e, 'recover');
-    return 0;
+    const k = SOLDIERS[e.type];
+    if (e.t >= k.thrust) setGuardState(e, 'recover');
+    return e.dir * (k.lunge || 0);
   },
-  recover(e) { return endGuardState(e, GUARD.recover); },
-  stagger(e) { return endGuardState(e, GUARD.stagger); },
-  flinch(e) { return endGuardState(e, GUARD.flinch); },
+  recover: endGuardState,
+  stagger: endGuardState,
+  flinch: endGuardState,
 };
 
-function endGuardState(e, frames) {
-  if (e.t >= frames) {
-    e.rest = GUARD.rest;
+// 收招、踉蹌、挨打：格數就寫在同名的設定裡
+function endGuardState(e) {
+  const k = SOLDIERS[e.type];
+  if (e.t >= k[e.state]) {
+    e.rest = k.rest;
     setGuardState(e, 'walk');
   }
   return 0;
@@ -72,6 +88,7 @@ function updateGuard(e) {
   if (e.flash > 0) e.flash--;
   if (e.blockT > 0) e.blockT--;
   if (e.rest > 0) e.rest--;
+  if (e.dead && e.flip) { flyDead(e); return; }
   if (e.dead) e.dead++;
   else e.t++;
   const walk = e.dead ? 0 : GUARD_STATES[e.state](e, G.player);
@@ -87,7 +104,8 @@ function updateGuard(e) {
 
 function guardThrustBox(e) {
   if (e.state !== 'thrust' || e.dead) return null;
-  return { x: e.dir > 0 ? e.x + e.w : e.x - GUARD.reach, y: e.y + 7, w: GUARD.reach, h: GUARD.thrustH };
+  const k = SOLDIERS[e.type];
+  return { x: e.dir > 0 ? e.x + e.w : e.x - k.reach, y: e.y + k.thrustY, w: k.reach, h: k.thrustH };
 }
 
 function staggerGuard(e, dir, knock) {
@@ -96,15 +114,17 @@ function staggerGuard(e, dir, knock) {
 }
 
 function hurtGuard(p, e, s) {
+  const k = SOLDIERS[e.type];
   e.hp -= s.dmg;
   const dir = hitDir(p, e);
   e.kx = dir * s.knock;
   e.turnT = 0;
   hitFeedback(p, e.x + e.w / 2, e.y + e.h / 2, dir);
   if (e.hp <= 0) {
-    defeatEnemy(e, false, dir);
-    scoreSlashKill(p, e, GUARD.bonus);
-    SFX.guardShatter(e.x);
+    defeatEnemy(e, !!k.launch, dir);
+    if (k.launch && s !== STOMP_HIT && isPowerHit(p)) launchEnemy(e, dir);
+    scoreSlashKill(p, e, k.bonus);
+    if (k.shield) SFX.guardShatter(e.x);
     return;
   }
   e.flash = 6;
@@ -114,7 +134,7 @@ function hurtGuard(p, e, s) {
 function slashGuard(p, e) {
   const s = slashOf(p);
   const dir = hitDir(p, e);
-  const shielded = dir === -e.dir && e.state !== 'stagger' && !s.pierce;
+  const shielded = SOLDIERS[e.type].shield && dir === -e.dir && e.state !== 'stagger' && !s.pierce;
   if (shielded && !s.heavy) { blockSlash(p, e); return; }
   if (shielded) {
     SFX.guardBreak(e.x);
@@ -139,11 +159,11 @@ function blockSlash(p, e) {
 }
 
 function stompGuard(p, e) {
-  // 頭盔擋住踩踏：不受傷，但主角會彈起，可藉此躍到背後
-  e.blockT = 8;
+  // 墨俑的頭盔擋住踩踏：不受傷，但主角會彈起，可藉此躍到背後；厲魘沒有頭盔，照樣受傷
+  if (!SOLDIERS[e.type].shield) hurtGuard(p, e, STOMP_HIT);
+  else { e.blockT = 8; SFX.block(e.x); }
   p.vy = readControls().jump ? -PHYS.stompHold : -PHYS.stomp;
   p.stretch = 1;
-  SFX.block(e.x);
 }
 
 // 回傳 false 表示主角被擊倒
@@ -158,7 +178,7 @@ function checkGuard(p, e, box) {
   }
   if (box && overlap(box, e)) slash(p, e);
   if (e.dead) return true;
-  if (thrust && e.t >= GUARD.thrustHit && overlap(thrust, p)) return damagePlayer(GUARD.dmg, e.x + e.w / 2);
+  if (thrust && e.t >= SOLDIERS[e.type].thrustHit && overlap(thrust, p)) return damagePlayer(SOLDIERS[e.type].dmg, e.x + e.w / 2);
   if (!overlap(p, e) || e.state === 'stagger') return true;
   if (p.vy > 0 && p.prevBottom <= e.y + 7) { stompGuard(p, e); return true; }
   return damagePlayer(DAMAGE.enemy, e.x + e.w / 2);

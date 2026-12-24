@@ -23,9 +23,6 @@ const EMPTY_CTRL = { left: false, right: false, jump: false, jumpPressed: false,
 const bossEnraged = (b) => b.hp <= BOSS.hp / 2;
 const timing = (b, key) => BOSS_TIMING[key][bossEnraged(b) ? 1 : 0];
 const INHALE_STREAKS = 2; // 吸氣時每格產生的氣流線數
-const arenaLeft = () => level.boss.arenaL * TILE;
-const arenaRight = () => level.boss.arenaR * TILE;
-const arenaGround = () => (level.boss.ty + 1) * TILE;
 // 關卡可以沒有魔王（level.boss 為 null）：這時 G.boss 也是 null，終點一開始就開放
 const bossActive = () => G.bossStarted && !G.bossDefeated;
 const goalOpen = () => !level.boss || G.bossDefeated;
@@ -238,7 +235,7 @@ function updateBoss() {
   if (!b || b.state === 'dead') return;
   const p = G.player;
   if (b.state === 'dormant') {
-    if (p.x > arenaLeft() + 40) startBossFight();
+    if (!G.ambush && p.x > level.boss.arenaL * TILE + 40) startBossFight();
     return;
   }
   b.t++;
@@ -392,9 +389,6 @@ function checkBossBody(p, box) {
 // 回傳 false 表示主角被擊倒
 function checkBossInteractions(p) {
   if (!bossActive()) return true;
-  // 場地兩側都封住：避免踩魔王頭彈起後跳上左側石柱、躲到畫面外
-  if (p.x + p.w > arenaRight()) { p.x = arenaRight() - p.w; p.vx = Math.min(0, p.vx); }
-  if (p.x < arenaLeft()) { p.x = arenaLeft(); p.vx = Math.max(0, p.vx); }
   const box = attackBox(p);
   if (!checkBossShots(p, box) || !checkBossBody(p, box)) {
     killPlayer(false);
