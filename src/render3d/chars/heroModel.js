@@ -4,40 +4,36 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import heroGlb from '../../../assets/models/hero.glb';
-import { toonMat, outlineMat, heroRimUniforms } from '../toon.js';
+import { toonMat, outlineMat, lineGeometry, heroRimUniforms } from '../toon.js';
 import { createFace } from './heroFace.js';
+import { withSurfaces } from './heroTextures.js';
 
-const SCALE = 1.4; // Q 版約 3 頭身後身高變矮，放大維持在畫面上的大小
+const SCALE = 1.4; // 換算成遊戲裡的身高
 const YAW = Math.PI / 2 - 0.85; // 約 40 度的 3/4 側面：Q 版臉要多朝向鏡頭，表情才讀得到
-const OUTLINE = 0.014;
+const OUTLINE = 0.011; // 部件比以前細（草帽、纏布、手指），墨線太粗會糊成一團
 const FADE = 0.12; // 動作切換的交叉淡化秒數
 const RUN_SPEED = 1.9; // 水平速度超過此值用跑步動作
 const MOVE_EPS = 0.2;
-const SWORD_PARTS = ['Blade', 'Guard', 'Hilt'];
 const DEAD_FPS = 30;
 
-// 換成卡通分階材質（保留 Blender 裡設定的底色），並加上螢幕空間固定寬度的墨線
+// 換成卡通分階材質（底色寫在頂點上，再疊上布、草、皮革等材質貼圖），並加上螢幕空間固定寬度的墨線；臉皮改貼表情貼圖
 function toonify(model, face) {
-  const cache = new Map();
+  const painted = withSurfaces(toonMat('#ffffff', { vertexColors: true }, heroRimUniforms));
   const meshes = [];
-  model.traverse((o) => { if (o.isMesh) meshes.push(o); });
+  model.traverse((o) => { if (o.isSkinnedMesh) meshes.push(o); });
   for (const mesh of meshes) {
-    const src = mesh.material;
-    if (src.name === 'Face') {
+    mesh.frustumCulled = false;
+    if (mesh.material.name === 'Face') {
       mesh.material = face.material;
       mesh.renderOrder = 1;
       continue;
     }
-    if (!cache.has(src.name)) cache.set(src.name, toonMat(`#${src.color.getHexString()}`, { side: THREE.DoubleSide }, heroRimUniforms));
-    mesh.material = cache.get(src.name);
+    mesh.material = painted;
     mesh.castShadow = true;
-    if (src.name === 'Blade' || src.name === 'Eye') continue;
-    const line = mesh.isSkinnedMesh ? new THREE.SkinnedMesh(mesh.geometry, outlineMat(OUTLINE)) : new THREE.Mesh(mesh.geometry, outlineMat(OUTLINE));
-    if (mesh.isSkinnedMesh) line.bind(mesh.skeleton, mesh.bindMatrix);
+    const line = new THREE.SkinnedMesh(lineGeometry(mesh.geometry), outlineMat(OUTLINE));
+    line.bind(mesh.skeleton, mesh.bindMatrix);
     line.frustumCulled = false;
-    mesh.frustumCulled = false;
     mesh.add(line);
-    if (mesh.isSkinnedMesh) { line.position.set(0, 0, 0); }
   }
 }
 
@@ -75,7 +71,7 @@ function buildModel(gltf, scene) {
     actions[n].setLoop(THREE.LoopOnce, 1);
     actions[n].clampWhenFinished = true;
   });
-  const sword = SWORD_PARTS.map((n) => model.getObjectByName(n)).filter(Boolean);
+  const sword = model.getObjectByName('Sword');
   const backHilt = model.getObjectByName('BackHilt');
   let current = null;
   let yaw = YAW;
@@ -112,8 +108,8 @@ function buildModel(gltf, scene) {
         act.time = synced * act.getClip().duration;
         mixer.update(0);
       }
-      sword.forEach((o) => { o.visible = !!p.attack; });
-      if (backHilt) backHilt.visible = !p.attack;
+      sword.visible = !!p.attack;
+      backHilt.visible = !p.attack;
       const sqx = 1 + 0.16 * p.squash - 0.1 * p.stretch;
       const sqy = 1 - 0.16 * p.squash + 0.12 * p.stretch;
       body.scale.set(sqx, sqy, sqx);

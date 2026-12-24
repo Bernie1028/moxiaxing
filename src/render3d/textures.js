@@ -64,11 +64,8 @@ function brush(ctx, w, h, seed, colors, count, size) {
 // 土壁：暖褐色、水平地層、小石與草根（可平鋪）
 export function earthTexture() {
   return painted(256, 256, (ctx, w, h) => {
-    const g = ctx.createLinearGradient(0, 0, 0, h);
-    // 土坡正面：上緣暖、往下漸暗，把視線留在上方的遊玩層
-    g.addColorStop(0, '#8a5a38');
-    g.addColorStop(1, '#3a2418');
-    ctx.fillStyle = g;
+    // 底色均勻才能上下無縫重複；越深越暗由 terrain.js 的著色器依高度處理
+    ctx.fillStyle = '#7a5034';
     ctx.fillRect(0, 0, w, h);
     brush(ctx, w, h, 3, ['#a87650', '#7e5038', '#94643f', '#b88a5e'], 420, 7);
     ctx.strokeStyle = 'rgba(90,56,36,0.25)';
@@ -232,6 +229,27 @@ export function grassBladeTexture() {
       ctx.quadraticCurveTo(x + lean * 0.3, 128 - hgt * 0.6, x + lean, 128 - hgt);
       ctx.quadraticCurveTo(x + lean * 0.3 + 3, 128 - hgt * 0.6, x + 4, 128);
       ctx.fill();
+    }
+  });
+}
+
+// 竹葉叢：數片狹長的葉子由枝節散開下垂
+export function bambooLeafTexture() {
+  return painted(128, 128, (ctx) => {
+    for (let i = 0; i < 9; i++) {
+      const a = Math.PI * (0.05 + (i / 8) * 0.9) + (hash2(i, 66) - 0.5) * 0.3;
+      const len = 40 + hash2(66, i) * 22;
+      const v = 175 + Math.floor(hash2(i, 67) * 80);
+      ctx.save();
+      ctx.translate(64, 50);
+      ctx.rotate(a);
+      ctx.fillStyle = `rgb(${v},${v},${v})`;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.quadraticCurveTo(len * 0.4, -7, len, 0);
+      ctx.quadraticCurveTo(len * 0.4, 7, 0, 0);
+      ctx.fill();
+      ctx.restore();
     }
   });
 }

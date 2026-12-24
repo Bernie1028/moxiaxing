@@ -1,18 +1,21 @@
-// ===== 主角的動畫風臉部貼圖與表情 =====
+// ===== 主角的臉部貼圖與表情 =====
 // 五官畫在一張貼圖上（模型的「臉皮」網格展開成 0～1），依動作切換表情：
-// 平常（沉穩、眉壓低）、出招（怒目吶喊）、受傷（緊閉雙眼、咬牙）、眨眼、倒地（失神）。
+// 平常（濃眉壓眼、冷視）、出招（怒目咬牙吼）、受傷（緊閉雙眼、咬牙）、眨眼、倒地（失神）。
 // 底色透明，皮膚的明暗由底下的頭部模型負責；這裡只畫線條與眼睛。
 import * as THREE from 'three';
 import { makeCanvas } from '../util.js';
 
 const SIZE = 512;
 const INK = '#1c1412';
-const IRIS = '#5a3a24';
+const IRIS = '#3a2417';
+const WHITE = '#efe3cf';
+const CREASE = 'rgba(70, 34, 20, 0.75)'; // 法令紋、眉間、顴骨下的皺摺
 const MOUTH = '#6a2a22';
-// 版面（貼圖座標 0～1；畫布的 y 由上往下）
-const EYE_Y = 0.53;
-const EYE_DX = 0.13; // 兩眼往臉中央集中：3/4 側面時遠側的眼睛才不會被推到輪廓邊緣
-const MOUTH_Y = 0.79;
+// 版面（貼圖座標 0～1；畫布的 y 由上往下）。臉皮範圍見 tools/blender/hero_head.py 的 FACE_YAW、FACE_Z
+const EYE_Y = 0.36;
+const EYE_DX = 0.185;
+const EYE_W = 0.098;
+const MOUTH_Y = 0.795;
 
 const px = (u) => u * SIZE;
 
@@ -26,107 +29,123 @@ function line(ctx, pts, width, color = INK) {
   ctx.stroke();
 }
 
-// 濃眉：外端高、內端低（side：-1 畫面左、+1 畫面右）；angle 越大越兇
-function brow(ctx, side, lift, angle) {
-  const cx = 0.5 + side * EYE_DX;
-  const y = EYE_Y - 0.115 - lift;
-  ctx.fillStyle = INK;
+function shape(ctx, pts, color) {
+  ctx.fillStyle = color;
   ctx.beginPath();
-  ctx.moveTo(px(cx - side * 0.085), px(y + angle));
-  ctx.quadraticCurveTo(px(cx), px(y - 0.03), px(cx + side * 0.085), px(y - angle * 0.6));
-  ctx.lineTo(px(cx + side * 0.08), px(y - angle * 0.6 + 0.03));
-  ctx.quadraticCurveTo(px(cx), px(y), px(cx - side * 0.075), px(y + angle + 0.035));
+  pts.forEach(([x, y], i) => (i ? ctx.lineTo(px(x), px(y)) : ctx.moveTo(px(x), px(y))));
   ctx.closePath();
   ctx.fill();
 }
 
-// 睜開的眼：白眼、大瞳孔、雙高光、粗上眼線（內眼角往下壓，帶點兇氣）；open 0～1 控制睜開程度
-function eye(ctx, side, open) {
-  const cx = px(0.5 + side * EYE_DX);
-  const cy = px(EYE_Y);
-  const w = px(0.085);
-  const h = px(0.08) * open;
-  ctx.save();
-  ctx.beginPath();
-  ctx.ellipse(cx, cy, w, h, 0, 0, Math.PI * 2);
-  ctx.fillStyle = '#fbf6ec';
-  ctx.fill();
-  ctx.clip();
-  ctx.fillStyle = IRIS;
-  ctx.beginPath();
-  ctx.arc(cx - side * px(0.012), cy, px(0.06), 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = INK;
-  ctx.beginPath();
-  ctx.arc(cx - side * px(0.012), cy, px(0.03), 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#ffffff';
-  ctx.beginPath();
-  ctx.arc(cx - side * px(0.03), cy - px(0.026), px(0.016), 0, Math.PI * 2);
-  ctx.arc(cx + side * px(0.008), cy + px(0.022), px(0.007), 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
-  // 上眼線：外眼角略上揚、內眼角往下壓
-  line(ctx, [[0.5 + side * (EYE_DX + 0.085), EYE_Y - 0.035], [0.5 + side * EYE_DX, EYE_Y - 0.075 * open], [0.5 + side * (EYE_DX - 0.08), EYE_Y - 0.02]], px(0.022));
-  line(ctx, [[0.5 + side * (EYE_DX + 0.06), EYE_Y + 0.05 * open], [0.5 + side * (EYE_DX - 0.05), EYE_Y + 0.055 * open]], px(0.008));
+// 劍眉：內端壓到眼頭、外端揚起成尖（side：-1 畫面左、+1 畫面右）；press 越大眉頭壓得越低
+function brow(ctx, side, press) {
+  const at = (dx, y) => [0.5 + side * dx, y];
+  const inner = EYE_Y - 0.075 + press;
+  shape(ctx, [at(0.062, inner - 0.028), at(0.17, EYE_Y - 0.132), at(0.265, EYE_Y - 0.158), at(0.335, EYE_Y - 0.128),
+    at(0.262, EYE_Y - 0.108), at(0.17, EYE_Y - 0.075), at(0.07, inner + 0.03)], INK);
 }
 
-// 閉眼：shape 'line' 平閉、'squeeze' 緊閉成 > < 、'swirl' 失神
-function closedEye(ctx, side, shape) {
-  const cx = 0.5 + side * EYE_DX;
-  if (shape === 'squeeze') {
-    line(ctx, [[cx + side * 0.07, EYE_Y - 0.04], [cx - side * 0.05, EYE_Y], [cx + side * 0.07, EYE_Y + 0.04]], px(0.02));
-  } else if (shape === 'swirl') {
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = px(0.012);
+// 細長的眼：上緣是一道往內下壓的直線（被眉骨蓋住），下緣微彎；瞳孔小、上半被遮，眼神才銳利
+function eye(ctx, side, open) {
+  const at = (dx, y) => [px(0.5 + side * dx), px(y)];
+  const inner = EYE_DX - EYE_W;
+  const outer = EYE_DX + EYE_W;
+  const top = EYE_Y - 0.052 * open;
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(...at(inner, EYE_Y + 0.022));
+  ctx.lineTo(...at(EYE_DX + 0.03, top));
+  ctx.lineTo(...at(outer, EYE_Y - 0.028));
+  ctx.quadraticCurveTo(...at(EYE_DX + 0.02, EYE_Y + 0.062 * open), ...at(inner, EYE_Y + 0.022));
+  ctx.closePath();
+  ctx.fillStyle = WHITE;
+  ctx.fill();
+  ctx.clip();
+  const [cx, cy] = at(EYE_DX - 0.004, EYE_Y - 0.006);
+  for (const [r, color] of [[0.047, IRIS], [0.024, '#0d0807']]) {
+    ctx.fillStyle = color;
     ctx.beginPath();
-    for (let a = 0; a < Math.PI * 5; a += 0.2) {
-      const r = px(0.01 + a * 0.004);
-      ctx.lineTo(px(cx) + Math.cos(a) * r, px(EYE_Y) + Math.sin(a) * r);
-    }
-    ctx.stroke();
-  } else {
-    line(ctx, [[cx - 0.075, EYE_Y + 0.005], [cx, EYE_Y + 0.02], [cx + 0.075, EYE_Y + 0.005]], px(0.02));
+    ctx.arc(cx, cy, px(r), 0, Math.PI * 2);
+    ctx.fill();
   }
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.arc(cx - px(0.014), cy - px(0.012), px(0.01), 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+  // 上眼線粗、眼尾上挑；下眼線細
+  const p = (dx, y) => [0.5 + side * dx, y];
+  line(ctx, [p(inner - 0.012, EYE_Y + 0.03), p(EYE_DX + 0.03, top), p(outer + 0.022, EYE_Y - 0.045)], px(0.021));
+  line(ctx, [p(inner + 0.02, EYE_Y + 0.034), p(EYE_DX + 0.02, EYE_Y + 0.046 * open), p(outer - 0.015, EYE_Y + 0.004)], px(0.007));
+}
+
+// 閉眼：'line' 平閉、'squeeze' 緊閉（眨眼與倒地）
+function closedEye(ctx, side, kind) {
+  const p = (dx, y) => [0.5 + side * dx, y];
+  if (kind === 'squeeze') {
+    line(ctx, [p(EYE_DX + 0.09, EYE_Y - 0.04), p(EYE_DX - 0.07, EYE_Y + 0.012), p(EYE_DX + 0.08, EYE_Y + 0.042)], px(0.02));
+  } else {
+    line(ctx, [p(EYE_DX - 0.09, EYE_Y + 0.022), p(EYE_DX, EYE_Y + 0.024), p(EYE_DX + 0.1, EYE_Y - 0.012)], px(0.02));
+  }
+}
+
+// 臉上的歲月與殺氣：眉間直紋、眼下與法令紋、顴骨下的陰影、左頰一道舊刀疤
+function creases(ctx, tense) {
+  for (const s of [-1, 1]) {
+    const p = (dx, y) => [0.5 + s * dx, y];
+    line(ctx, [p(0.026, EYE_Y - 0.13), p(0.02, EYE_Y - 0.06)], px(0.009), CREASE);
+    line(ctx, [p(0.1, EYE_Y + 0.085), p(0.2, EYE_Y + 0.1)], px(0.007), CREASE);
+    line(ctx, [p(0.115, 0.6), p(0.165 + tense, 0.7), p(0.16 + tense, 0.77)], px(0.009), CREASE);
+    shape(ctx, [p(0.44, 0.54), p(0.29, 0.64), p(0.25, 0.8), p(0.36, 0.72)], 'rgba(74, 38, 24, 0.32)');
+  }
+  line(ctx, [[0.755, 0.49], [0.70, 0.665]], px(0.014), 'rgba(120, 48, 34, 0.95)');
+}
+
+// 鬍碴、唇上短鬚與下巴的山羊鬚
+function beard(ctx, drop) {
+  ctx.fillStyle = 'rgba(34, 24, 22, 0.3)';
+  ctx.beginPath();
+  ctx.ellipse(px(0.5), px(0.93), px(0.3), px(0.15), 0, 0, Math.PI * 2);
+  ctx.fill();
+  for (const s of [-1, 1]) {
+    const p = (dx, y) => [0.5 + s * dx, y];
+    shape(ctx, [p(0.012, MOUTH_Y - 0.052), p(0.075, MOUTH_Y - 0.042), p(0.125, MOUTH_Y + 0.02 + drop), p(0.06, MOUTH_Y - 0.018)], INK);
+  }
+  shape(ctx, [[0.455, MOUTH_Y + 0.075 + drop], [0.545, MOUTH_Y + 0.075 + drop], [0.535, 0.96], [0.5, 1], [0.465, 0.96]], INK);
 }
 
 function mouth(ctx, kind) {
-  if (kind === 'shout') {
-    ctx.fillStyle = MOUTH;
-    ctx.beginPath();
-    ctx.moveTo(px(0.44), px(MOUTH_Y - 0.03));
-    ctx.lineTo(px(0.56), px(MOUTH_Y - 0.03));
-    ctx.quadraticCurveTo(px(0.55), px(MOUTH_Y + 0.07), px(0.5), px(MOUTH_Y + 0.07));
-    ctx.quadraticCurveTo(px(0.45), px(MOUTH_Y + 0.07), px(0.44), px(MOUTH_Y - 0.03));
-    ctx.fill();
-    ctx.fillStyle = '#fbf6ec';
-    ctx.fillRect(px(0.448), px(MOUTH_Y - 0.03), px(0.104), px(0.022));
+  beard(ctx, kind === 'shout' ? 0.03 : 0);
+  if (kind === 'shout') { // 齜牙怒吼：方口、上下排牙
+    shape(ctx, [[0.405, MOUTH_Y - 0.012], [0.595, MOUTH_Y - 0.012], [0.575, MOUTH_Y + 0.08], [0.425, MOUTH_Y + 0.08]], MOUTH);
+    shape(ctx, [[0.42, MOUTH_Y - 0.01], [0.58, MOUTH_Y - 0.01], [0.565, MOUTH_Y + 0.018], [0.435, MOUTH_Y + 0.018]], WHITE);
+    shape(ctx, [[0.445, MOUTH_Y + 0.076], [0.555, MOUTH_Y + 0.076], [0.545, MOUTH_Y + 0.058], [0.455, MOUTH_Y + 0.058]], WHITE);
   } else if (kind === 'grit') {
-    line(ctx, [[0.44, MOUTH_Y], [0.47, MOUTH_Y - 0.015], [0.5, MOUTH_Y + 0.005], [0.53, MOUTH_Y - 0.015], [0.56, MOUTH_Y]], px(0.012));
+    shape(ctx, [[0.41, MOUTH_Y + 0.01], [0.43, MOUTH_Y - 0.012], [0.57, MOUTH_Y - 0.012], [0.59, MOUTH_Y + 0.01], [0.57, MOUTH_Y + 0.036], [0.43, MOUTH_Y + 0.036]], WHITE);
+    line(ctx, [[0.41, MOUTH_Y + 0.012], [0.59, MOUTH_Y + 0.012]], px(0.009));
   } else if (kind === 'open') {
-    ctx.fillStyle = MOUTH;
-    ctx.beginPath();
-    ctx.ellipse(px(0.5), px(MOUTH_Y + 0.01), px(0.025), px(0.03), 0, 0, Math.PI * 2);
-    ctx.fill();
-  } else {
-    line(ctx, [[0.465, MOUTH_Y], [0.535, MOUTH_Y - 0.008]], px(0.012));
+    shape(ctx, [[0.45, MOUTH_Y], [0.55, MOUTH_Y], [0.53, MOUTH_Y + 0.045], [0.47, MOUTH_Y + 0.045]], MOUTH);
+  } else { // 緊抿、嘴角下拉
+    line(ctx, [[0.405, MOUTH_Y + 0.024], [0.45, MOUTH_Y + 0.004], [0.55, MOUTH_Y + 0.004], [0.595, MOUTH_Y + 0.024]], px(0.014));
   }
-  // 山羊鬚：下巴一小撮（設定圖的特徵）
-  ctx.fillStyle = INK;
-  ctx.beginPath();
-  ctx.moveTo(px(0.485), px(MOUTH_Y + 0.085));
-  ctx.lineTo(px(0.515), px(MOUTH_Y + 0.085));
-  ctx.lineTo(px(0.5), px(MOUTH_Y + 0.15));
-  ctx.closePath();
-  ctx.fill();
+}
+
+function features(ctx, { press, eyes, lips, tense = 0 }) {
+  creases(ctx, tense);
+  for (const s of [-1, 1]) {
+    if (typeof eyes === 'number') eye(ctx, s, eyes);
+    else closedEye(ctx, s, eyes);
+    brow(ctx, s, press);
+  }
+  mouth(ctx, lips);
 }
 
 const EXPRESSIONS = {
-  calm: (ctx) => { [-1, 1].forEach((s) => { brow(ctx, s, 0, 0.03); eye(ctx, s, 1); }); mouth(ctx, 'flat'); },
-  fierce: (ctx) => { [-1, 1].forEach((s) => { brow(ctx, s, -0.01, 0.055); eye(ctx, s, 0.75); }); mouth(ctx, 'shout'); },
-  hurt: (ctx) => { [-1, 1].forEach((s) => { brow(ctx, s, 0.02, -0.03); closedEye(ctx, s, 'squeeze'); }); mouth(ctx, 'grit'); },
-  blink: (ctx) => { [-1, 1].forEach((s) => { brow(ctx, s, 0, 0.03); closedEye(ctx, s, 'line'); }); mouth(ctx, 'flat'); },
-  down: (ctx) => { [-1, 1].forEach((s) => { brow(ctx, s, 0.02, -0.02); closedEye(ctx, s, 'swirl'); }); mouth(ctx, 'open'); },
+  calm: (ctx) => features(ctx, { press: 0.012, eyes: 0.85, lips: 'flat' }),
+  fierce: (ctx) => features(ctx, { press: 0.03, eyes: 1.05, lips: 'shout', tense: 0.02 }),
+  hurt: (ctx) => features(ctx, { press: 0.02, eyes: 'squeeze', lips: 'grit', tense: 0.02 }),
+  blink: (ctx) => features(ctx, { press: 0.012, eyes: 'line', lips: 'flat' }),
+  down: (ctx) => features(ctx, { press: -0.02, eyes: 'line', lips: 'open' }),
 };
 
 function draw(fn) {

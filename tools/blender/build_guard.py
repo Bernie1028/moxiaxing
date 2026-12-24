@@ -15,8 +15,7 @@ import bpy
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import hero_common  # noqa: E402
-from hero_common import add_mesh  # noqa: E402
-from hero_props import segment  # noqa: E402
+from hero_common import add_mesh, segment  # noqa: E402
 from hero_rig import build_armature  # noqa: E402
 from guard_actions import build_guard_actions  # noqa: E402
 

@@ -1,7 +1,8 @@
 // ===== 3D 角色總管：刀客、墨魘、骷髏鴉、饕餮（卡通渲染）、刀光；並驅動特效 =====
 import * as THREE from 'three';
 import { makeCanvas, smoothTexture, wx, wy } from './util.js';
-import { createGlows, createCoins, createParticles, createBossFx, createClouds } from './fx.js';
+import { createGlows, createCoins, createParticles, createBossFx } from './fx.js';
+import { createClouds } from './clouds.js';
 import { createHero } from './chars/hero.js';
 import { createHeroWithModel } from './chars/heroModel.js';
 import { createWraith, preloadWraith } from './chars/wraith.js';

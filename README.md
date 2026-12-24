@@ -52,6 +52,14 @@ npm run build
 
 - `legacy-2d/`：改成 3D 之前的 2D 版本備份，同樣可雙擊 `legacy-2d/index.html` 遊玩。
 
+### 分段景色
+
+全關依位置分六段，天色由金黃黃昏漸變到暗紅暮色：楓林農舍、溪谷斷橋、驛站小鎮、竹海山亭、荒村古戰場、饕餮古廟（魔王場地）。
+
+- `src/render3d/zones.js`：各段範圍、天色、光色與樹種比例。
+- `src/render3d/sets/`：各段佈景。`index.js` 是擺放位置，`pieces.js` 是建築部件，`kit.js` 是組裝工具。佈景都在可玩平面後方，不影響碰撞；坑洞與魔王場地後方的佈景要染淡（`haze`），避免被當成落腳點或干擾招式判讀。
+- `src/render3d/pits.js`：坑洞位置與坑後緩坡的高度（地坪、佈景、樹、溪流共用）；`chasm.js`：坑洞的立體岩壁與各坑細節（沖垮的田埂、溪谷裂口、主河谷斷崖、驛道塌方、地裂）。掉坑即死，坑內下半部要保持全黑，不放亮霧、水面或平台狀的東西；坑後也不擺底部會被坑緣切到的物件。
+
 ### 角色模型
 
 角色由 `tools/blender/` 的腳本建模、綁骨架、做動作，輸出到 `assets/models/*.glb`，打包時內嵌進 `dist/render3d.js`（離線可玩）。只有要改模型或動作時才需要安裝 [Blender](https://www.blender.org/)（指令以 macOS 預設安裝路徑為準）：
@@ -63,6 +71,8 @@ npm run build
 | 墨魘 | `npm run model:wraith` | `build_wraith.py`、`wraith_actions.py` |
 | 骷髏鴉 | `npm run model:crow` | `build_crow.py`、`crow_actions.py` |
 | 饕餮 | `npm run model:taotie` | `build_taotie.py`、`taotie_*.py` |
+
+主角的底色寫在頂點上，布、纏布、草編、皮革、麻繩、金屬等材質貼圖由 `src/render3d/chars/heroTextures.js` 繪製，五官與表情由 `heroFace.js` 繪製；只改這兩個檔案不必重新產生模型。新增材質時，`tools/blender/hero_palette.py` 的 `SURFACES` 與 `heroTextures.js` 的 `LAYERS` 順序要一致。
 
 產生模型後要再執行 `npm run build`。墨魘、骷髏鴉、饕餮共用 `creature_kit.py`；遊戲端由 `src/render3d/chars/creature.js` 載入，動作進度跟著遊戲狀態走，改動作不會影響判定時間。
 

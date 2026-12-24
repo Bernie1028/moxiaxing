@@ -3,25 +3,17 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { earthTexture, detailTexture, blockTextures, grassFringeTexture, normalMapFrom } from './textures.js';
 import { disposeTree } from './util.js';
+import { zoneAt } from './zones.js';
+import { columnTops, pits } from './pits.js';
 
 const FRONT_Z = 0.55;  // 土坡正面位置（角色站在頂面 z = 0 一帶）
 const DEPTH = 2.0;
 const BEVEL = 0.12;
 const BOTTOM = -3;
+const EDGE = 8; // 關卡頭尾的土坡往外多延伸幾格，畫面邊緣不露出斷面
 const GRASS = new THREE.Color('#a89a48'); // 秋日草皮：偏枯黃，和地坪一致
 const GRASS_DRY = new THREE.Color('#c8a050');
 const EARTH = new THREE.Color('#8a5c3a');
-
-// 每一欄的地面頂端列（沒有地面為 -1）
-function columnTops() {
-  const tops = [];
-  for (let tx = 0; tx < LW; tx++) {
-    let top = -1;
-    for (let ty = 0; ty < LH; ty++) if (level.grid[ty][tx] === '#') { top = ty; break; }
-    tops.push(top);
-  }
-  return tops;
-}
 
 function runs(tops) {
   const out = [];
@@ -37,12 +29,14 @@ function runs(tops) {
 // 階梯狀外框 → 圓角形狀
 function runShape(tops, x0, x1) {
   const H = (x) => LH - tops[x];
-  const pts = [[x0, BOTTOM], [x0, H(x0)]];
+  const left = x0 === 0 ? -EDGE : x0;
+  const right = x1 === LW - 1 ? LW + EDGE : x1 + 1;
+  const pts = [[left, BOTTOM], [left, H(x0)]];
   for (let x = x0; x <= x1; x++) {
-    pts.push([x + 1, H(x)]);
+    pts.push([x === x1 ? right : x + 1, H(x)]);
     if (x < x1 && H(x + 1) !== H(x)) pts.push([x + 1, H(x + 1)]);
   }
-  pts.push([x1 + 1, BOTTOM]);
+  pts.push([right, BOTTOM]);
   const shape = new THREE.Shape();
   const n = pts.length;
   pts.forEach((p, i) => {
@@ -61,6 +55,8 @@ function runShape(tops, x0, x1) {
   return shape;
 }
 
+const zoneTint = (x) => new THREE.Color(zoneAt(x).ground);
+
 // 側面（含頂面）以頂點色區分：朝上＝草地、其餘＝土壁
 function colorizeSides(geo) {
   const nrm = geo.attributes.normal;
@@ -71,7 +67,7 @@ function colorizeSides(geo) {
     const up = nrm.getY(i);
     const t = THREE.MathUtils.smoothstep(up, 0.35, 0.8);
     const dry = hash2(Math.floor(pos.getX(i) * 2), 3) * 0.35;
-    c.copy(EARTH).lerp(GRASS.clone().lerp(GRASS_DRY, dry), t);
+    c.copy(EARTH).lerp(GRASS.clone().lerp(GRASS_DRY, dry), t).multiply(zoneTint(pos.getX(i)));
     colors.set([c.r, c.g, c.b], i * 3);
   }
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
@@ -83,8 +79,8 @@ function buildGround(group, tops) {
   const detail = detailTexture();
   detail.repeat.set(0.5, 0.5);
   // 法線貼圖由同一張手繪貼圖推算：地層、小石、草地筆觸在夕陽斜照下有起伏
-  const capMat = new THREE.MeshLambertMaterial({ map: earth, normalMap: normalMapFrom(earth, 3), normalScale: new THREE.Vector2(1, 1) });
-  const sideMat = new THREE.MeshLambertMaterial({ map: detail, vertexColors: true, normalMap: normalMapFrom(detail, 2.5) });
+  const capMat = darkenBelow(new THREE.MeshLambertMaterial({ map: earth, normalMap: normalMapFrom(earth, 3), normalScale: new THREE.Vector2(1, 1) }), FACE_DARKEN);
+  const sideMat = darkenBelow(new THREE.MeshLambertMaterial({ map: detail, vertexColors: true, normalMap: normalMapFrom(detail, 2.5) }), SIDE_DARKEN);
   for (const [x0, x1] of runs(tops)) {
     const geo = new THREE.ExtrudeGeometry(runShape(tops, x0, x1), {
       depth: DEPTH, bevelEnabled: true, bevelThickness: BEVEL, bevelSize: 0.1, bevelOffset: -0.1, bevelSegments: 3, curveSegments: 3,
@@ -98,53 +94,44 @@ function buildGround(group, tops) {
   }
 }
 
-// 坑洞深淵：每個坑的後方豎一面崖壁，從坑緣高度往下由土色漸暗到墨黑。
-// 遮住坑後方的地坪，坑看起來深不見底，不會被誤認成可以跳下去的低地
-const ABYSS_BOTTOM = BOTTOM - 10;
-const ABYSS_OVERLAP = 0.3; // 左右多伸入土坡，避免和土坡之間露縫
-const ABYSS_Z = -1.4; // 在遠景地坪前緣（z = -1.5）之前，地坪邊不會從崖壁前露出一條線
-function abyssTexture() {
-  const c = document.createElement('canvas');
-  c.width = 4;
-  c.height = 128;
-  const ctx = c.getContext('2d');
-  const g = ctx.createLinearGradient(0, 0, 0, 128);
-  g.addColorStop(0, '#4a2e1e');
-  g.addColorStop(0.1, '#1e130e');
-  g.addColorStop(0.35, '#070405');
-  g.addColorStop(1, '#000000');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 4, 128);
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
+// 土壁依世界高度往下變暗：上緣暖、越深越沉，視線留在上方的遊玩層；坑洞側壁暗得更快，和坑內的墨黑接得上。
+// 用著色器算（側壁只有上下兩端有頂點，寫進頂點色會漸層失準；畫進貼圖則每重複一次就有一條接縫）
+function darkenBelow(material, keys) {
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying float vHeight;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\n  vHeight = (modelMatrix * vec4(transformed, 1.0)).y;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vHeight;')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+  diffuseColor.rgb *= mix(${keys.low.toFixed(2)}, 1.0, smoothstep(${keys.from.toFixed(2)}, ${keys.to.toFixed(2)}, vHeight));`);
+  };
+  material.customProgramCacheKey = () => `below|${JSON.stringify(keys)}`;
+  return material;
 }
-
-function buildAbyss(group, tops) {
-  const mat = new THREE.MeshBasicMaterial({ map: abyssTexture() });
-  const list = runs(tops);
-  for (let i = 0; i + 1 < list.length; i++) {
-    const left = list[i][1];
-    const right = list[i + 1][0];
-    const top = Math.min(LH - tops[left], LH - tops[right]) - 0.15;
-    const w = right - left - 1 + ABYSS_OVERLAP * 2;
-    const h = top - ABYSS_BOTTOM;
-    const wall = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
-    wall.position.set(left + 1 - ABYSS_OVERLAP + w / 2, ABYSS_BOTTOM + h / 2, ABYSS_Z);
-    group.add(wall);
-  }
-}
+const FACE_DARKEN = { low: 0.42, from: -1, to: 3 };
+const SIDE_DARKEN = { low: 0.03, from: 0.1, to: 2.8 };
 
 // 崖邊草簾：每一欄頂端前緣垂下一片草
+const SIDE_FRINGE_Z = [0.05, -0.95];
 function buildFringe(group, tops) {
   const cols = [];
   tops.forEach((top, x) => { if (top >= 0) cols.push(x); });
   const mat = new THREE.MeshLambertMaterial({ map: grassFringeTexture(), alphaTest: 0.45, side: THREE.DoubleSide });
-  const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.08, 0.5), mat, cols.length);
+  // 坑洞左右側壁的上緣也垂一排草（沿前後方向），落腳邊緣有一道亮邊
+  const sides = pits().flatMap((p) => [[p.x0, 1], [p.x1, -1]].flatMap(([x, dir]) => SIDE_FRINGE_Z.map((z) => ({ x, dir, z }))));
+  const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.08, 0.5), mat, cols.length + sides.length);
   const m4 = new THREE.Matrix4();
   cols.forEach((x, i) => {
     m4.makeTranslation(x + 0.5, LH - tops[x] - 0.2, FRONT_Z + BEVEL + 0.02);
     mesh.setMatrixAt(i, m4);
+    mesh.setColorAt(i, zoneTint(x));
+  });
+  sides.forEach(({ x, dir, z }, i) => {
+    const edge = dir > 0 ? x - 1 : x;
+    m4.makeRotationY((Math.PI / 2) * dir).setPosition(x + dir * 0.03, LH - tops[edge] - 0.2, z);
+    mesh.setMatrixAt(cols.length + i, m4);
+    mesh.setColorAt(cols.length + i, zoneTint(edge));
   });
   mesh.receiveShadow = true;
   group.add(mesh);
@@ -180,7 +167,6 @@ export function createTerrain(scene) {
   scene.add(group);
   const tops = columnTops();
   buildGround(group, tops);
-  buildAbyss(group, tops);
   buildFringe(group, tops);
 
   const tiles = collectBlocks();

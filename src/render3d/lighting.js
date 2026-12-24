@@ -2,10 +2,10 @@
 import * as THREE from 'three';
 
 const POOL_SIZE = 6;          // 固定數量：避免光源數變動造成 shader 重新編譯
-const LANTERN_DAYLIGHT = 0.35; // 白天燈籠只是點綴，亮度壓低
 
 export function createLighting(scene) {
-  scene.add(new THREE.HemisphereLight('#9a90c8', '#8a6a42', 1.1)); // 暗部偏藍紫，和夕陽的暖色對比
+  const hemi = new THREE.HemisphereLight('#9a90c8', '#8a6a42', 1.1); // 暗部偏藍紫，和夕陽的暖色對比
+  scene.add(hemi);
   scene.add(new THREE.AmbientLight('#ffe8d0', 0.25));
 
   // 主光：右前上方的暖金色陽光，負責明暗與影子
@@ -41,7 +41,14 @@ export function createLighting(scene) {
   }
 
   // sources：props 登記的光源；選離鏡頭最近的幾盞實際點亮
-  function update(t, focusX, sources, heroPos, bossInfo) {
+  // mood：這一段的天色（見 zones.js）；燈籠在天色越暗的段落越亮
+  function update(t, focusX, sources, heroPos, bossInfo, mood) {
+    hemi.color.copy(mood.hemi);
+    hemi.groundColor.copy(mood.bounce);
+    hemi.intensity = mood.hemiI;
+    sun.color.copy(mood.sun);
+    sun.intensity = mood.sunI;
+    rim.color.copy(mood.rim);
     sun.position.set(focusX + 24, 13, 12); // 太陽壓低：影子拉長
     sun.target.position.set(focusX, 4, -2);
     rim.position.set(focusX + 20, 14, -24);
@@ -58,7 +65,7 @@ export function createLighting(scene) {
       l.position.copy(o.s.pos);
       l.color.set(o.s.color);
       l.distance = o.s.range;
-      l.intensity = o.s.intensity * flick * LANTERN_DAYLIGHT;
+      l.intensity = o.s.intensity * flick * mood.lantern;
     });
     hero.position.copy(heroPos);
     hero.intensity = 2 + Math.sin(t * 0.35) * 0.2;

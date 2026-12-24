@@ -7,18 +7,27 @@ import { createHills3D } from './hills3d.js';
 const FLOOR_Y = 0.4;
 export const SUN_DIR = new THREE.Vector3(0.55, 0.32, -0.77).normalize(); // 夕陽在右後方
 
-function skyTexture() {
-  const { c, ctx } = makeCanvas(16, 512);
-  const g = ctx.createLinearGradient(0, 0, 0, 512);
-  // 黃昏：天頂藍紫 → 粉橘 → 地平線金橘
-  g.addColorStop(0, '#4a4f8e');
-  g.addColorStop(0.36, '#8a7ab8');
-  g.addColorStop(0.6, '#e8a090');
-  g.addColorStop(0.8, '#f6b070');
-  g.addColorStop(1, '#ffd090');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 16, 512);
-  return smoothTexture(c);
+// 天空漸層：五個顏色由天頂到地平線（顏色隨關卡段落改變，見 zones.js）。
+// 顏色有明顯變化時才重畫這張小貼圖
+const SKY_STOPS = [0, 0.36, 0.6, 0.8, 1];
+const SKY_REDRAW = 0.004;
+function createSky() {
+  const { c, ctx } = makeCanvas(4, 256);
+  const tex = smoothTexture(c);
+  let drawn = null;
+  const changed = (colors) => !drawn || colors.some((col, i) => Math.abs(col.r - drawn[i].r) + Math.abs(col.g - drawn[i].g) + Math.abs(col.b - drawn[i].b) > SKY_REDRAW);
+  return {
+    tex,
+    update(colors) {
+      if (!changed(colors)) return;
+      drawn = colors.map((col) => col.clone());
+      const g = ctx.createLinearGradient(0, 0, 0, 256);
+      colors.forEach((col, i) => g.addColorStop(SKY_STOPS[i], `#${col.getHexString()}`));
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 4, 256);
+      tex.needsUpdate = true;
+    },
+  };
 }
 
 function peakY(x, seed, spacing, hMin, hMax, base) {
@@ -121,11 +130,13 @@ function mistTexture(rgb, alpha) {
 // 一層遠山：把貼圖裡的山腳（base）對齊地平線，山不會一半埋在地坪下；山腳再蓋一條霧帶遮住接縫
 const MOUNTAIN_TEX_H = 256;
 const HORIZON_Y = FLOOR_Y - 0.6;
-function addMountainLayer(group, o, { w, h, z, mist }, cx) {
+function addMountainLayer(group, backdrops, o, { w, h, z, mist }, cx) {
   const y = HORIZON_Y + h * (o.base / MOUNTAIN_TEX_H - 0.5);
-  group.add(backdrop(mountainTexture(o), w, h, cx, y, z));
+  const hill = backdrop(mountainTexture(o), w, h, cx, y, z);
   const [rgb, alpha, mistH] = mist;
-  group.add(backdrop(mistTexture(rgb, alpha), w, mistH, cx, HORIZON_Y + mistH * 0.25, z + 4));
+  const haze = backdrop(mistTexture(rgb, alpha), w, mistH, cx, HORIZON_Y + mistH * 0.25, z + 4);
+  group.add(hill, haze);
+  backdrops.push(hill, haze);
 }
 
 // 地坪範圍：從土坡後緣鋪到近山腳下（坑洞的深淵崖壁在 terrain.js）
@@ -229,14 +240,16 @@ function makeDrift(group) {
 }
 
 export function createScenery(scene) {
-  scene.background = skyTexture();
+  const sky = createSky();
+  scene.background = sky.tex;
   const group = new THREE.Group();
   scene.add(group);
   const cx = LW / 2;
 
   // 夕陽
   const sun = new THREE.Group();
-  sun.add(new THREE.Mesh(new THREE.CircleGeometry(9, 48), new THREE.MeshBasicMaterial({ color: '#fff4d8', fog: false })));
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(9, 48), new THREE.MeshBasicMaterial({ color: '#fff4d8', fog: false }));
+  sun.add(disc);
   const sunGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: radialGlowTexture(), color: '#ffc880', transparent: true, opacity: 0.85, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }));
   sunGlow.scale.set(180, 180, 1);
   sun.add(sunGlow);
@@ -251,10 +264,11 @@ export function createScenery(scene) {
   });
 
   // 三層山：遠山偏藍紫、加深色階並減淡描邊（像水墨暈染而非白線）；近山是秋色樹叢坡
-  const far = { seed: 11, spacing: 130, hMin: 70, hMax: 150, base: 230, top: '#4a5288', bottom: 'rgba(214,170,170,0.9)', rim: 'rgba(255,214,170,0.3)', pagodas: [700, 1500], pagodaColor: '#3e4474', cun: '#2e3258' };
-  const mid = { seed: 23, spacing: 100, hMin: 50, hMax: 115, base: 238, top: '#4e5e8e', bottom: 'rgba(190,160,150,0.95)', rim: 'rgba(255,200,150,0.25)', trees: ['#8a6a8a', '#9a7a7a'] };
-  addMountainLayer(group, far, { w: 820, h: 110, z: -230, mist: ['255,226,200', 0.7, 40] }, cx);
-  addMountainLayer(group, mid, { w: 560, h: 70, z: -150, mist: ['255,230,205', 0.6, 26] }, cx);
+  const far = { seed: 11, spacing: 130, hMin: 70, hMax: 150, base: 230, top: '#4a5288', bottom: 'rgba(214,170,170,0.9)', rim: 'rgba(255,214,170,0.12)', pagodas: [700, 1500], pagodaColor: '#3e4474', cun: '#2e3258' };
+  const mid = { seed: 23, spacing: 100, hMin: 50, hMax: 115, base: 238, top: '#4e5e8e', bottom: 'rgba(190,160,150,0.95)', rim: 'rgba(255,200,150,0.1)', trees: ['#8a6a8a', '#9a7a7a'] };
+  const backdrops = [...clouds];
+  addMountainLayer(group, backdrops, far, { w: 820, h: 110, z: -230, mist: ['255,226,200', 0.7, 40] }, cx);
+  addMountainLayer(group, backdrops, mid, { w: 560, h: 70, z: -150, mist: ['255,230,205', 0.6, 26] }, cx);
   // 近山改成立體地形＋坡上樹叢（hills3d.js）；原本的平面近山層不再使用
   createHills3D(group, FLOOR_FRONT_Z - FLOOR_DEPTH + 1, 640, cx);
 
@@ -271,7 +285,11 @@ export function createScenery(scene) {
   const updateDrift = makeDrift(group);
 
   return {
-    update(t, camera) {
+    update(t, camera, mood) {
+      sky.update(mood.sky);
+      disc.material.color.copy(mood.disc);
+      sunGlow.material.color.copy(mood.sun);
+      backdrops.forEach((m) => m.material.color.copy(mood.backdrop));
       const camX = camera.position.x;
       sun.position.set(camX * 0.94 + 70, 9, -300); // 夕陽貼近山稜
       clouds.forEach((m, k) => { m.position.x = camX * 0.9 + m.userData.base + ((t * 0.01 * (1 + k * 0.2)) % 80); });

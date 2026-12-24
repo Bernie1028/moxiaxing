@@ -1,5 +1,6 @@
 """主角建模共用：材質（只帶名稱與底色，遊戲裡換成卡通材質）、選取工具、基本形體。"""
 import bpy
+from mathutils import Vector
 
 # 配色依設定圖：炭灰偏藍的破袍、近黑燈籠褲、米白纏布、皮革護腕與腰包、草編斗笠；
 # 朱紅腰帶保留為遊戲裡的識別色
@@ -45,4 +46,15 @@ def add_mesh(op, name, mat, loc, scale=(1, 1, 1), rot=(0, 0, 0), smooth=True, **
     obj.data.materials.append(material(mat))
     if smooth:
         bpy.ops.object.shade_smooth()
+    return obj
+
+
+def segment(name, mat, a, b, radius, vertices=10):
+    """兩點之間的圓柱（刀鞘、繩子、護腕等）"""
+    a, b = Vector(a), Vector(b)
+    d = b - a
+    obj = add_mesh(bpy.ops.mesh.primitive_cylinder_add, name, mat, (a + b) / 2, vertices=vertices, radius=radius, depth=d.length)
+    obj.rotation_mode = 'QUATERNION'
+    obj.rotation_quaternion = Vector((0, 0, 1)).rotation_difference(d.normalized())
+    bpy.ops.object.transform_apply(location=False, rotation=True, scale=False)
     return obj

@@ -5,7 +5,10 @@ import { createCamera } from './camera.js';
 import { createLighting } from './lighting.js';
 import { createScenery } from './scenery.js';
 import { createTerrain } from './terrain.js';
+import { createChasms } from './chasm.js';
 import { createProps } from './props.js';
+import { createSets } from './sets/index.js';
+import { createMood } from './zones.js';
 import { createActors } from './actors.js';
 import { createPost } from './post.js';
 import { createVegetation } from './vegetation.js';
@@ -32,8 +35,10 @@ let actors = null;
 let post = null;
 let terrain = null;
 let props = null;
-let vegetation = null;
+let sets = null;
+let lights = [];
 let builtFor = null;
+const moodAt = createMood();
 let quality = { level: DEFAULT_LEVEL, pixelRatio: 1 };
 const perf = { frameMs: 16.7, cpuMs: 0, last: 0 };
 let size = { w: 960, h: 540 };
@@ -57,15 +62,20 @@ function init(canvas) {
   lighting.setShadowSize(LEVELS[quality.level].shadow);
 }
 
-// 關卡重建（重新開始時 level 物件會換新）
+// 關卡重建（重新開始時 level 物件會換新）。地形方塊與道具會隨遊玩改變，每次重建；
+// 佈景與植被只跟固定的地形有關，建一次就一直沿用，重來時才不會卡頓
 function ensureLevel() {
   if (builtFor === level) return;
   if (terrain) terrain.dispose();
   if (props) props.dispose();
-  if (vegetation) vegetation.dispose();
   terrain = createTerrain(scene);
   props = createProps(scene);
-  vegetation = createVegetation(scene, terrain.tops);
+  if (!sets) {
+    sets = createSets(scene);
+    createChasms(scene);
+    createVegetation(scene, terrain.tops);
+  }
+  lights = [...props.lights, ...sets.lights];
   builtFor = level;
 }
 
@@ -80,9 +90,11 @@ function render(alpha) {
   const focus = cam.update(alpha);
   terrain.update(t);
   props.update(t);
-  scenery.update(t, cam.camera);
+  const mood = moodAt(focus.x);
+  scene.fog.color.copy(mood.fog);
+  scenery.update(t, cam.camera, mood);
   actors.update(alpha, t);
-  lighting.update(t, focus.x, props.lights, actors.heroLight, actors.bossLight);
+  lighting.update(t, focus.x, lights, actors.heroLight, actors.bossLight, mood);
   post.render(t);
   perf.cpuMs += (performance.now() - start - perf.cpuMs) * PERF_SMOOTH;
 }

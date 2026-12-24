@@ -16,6 +16,7 @@ from mathutils import Matrix, Vector, noise
 from glb_compact import compact
 
 TAU = math.pi * 2
+UV_TILE = 0.25  # 材質貼圖一格涵蓋的長度
 
 
 # ---------- 顏色 ----------
@@ -89,12 +90,21 @@ def flip(p, side):
 
 
 class Kit:
-    def __init__(self, materials):
+    def __init__(self, materials, surface_of=None):
         self.materials = materials  # 名稱 → 底色（只有發光材質用得到，Paint 的顏色在頂點上）
-        self.data = {m: {'v': [], 'f': [], 'c': [], 'w': []} for m in materials}
+        self.data = {m: {'v': [], 'f': [], 'c': [], 'w': [], 'uv': []} for m in materials}
+        # 需要材質貼圖時給 surface_of：顏色 → 材質層編號；不給就不產生貼圖座標（妖物）
+        self.surface_of = surface_of
 
-    def add(self, bone, verts, faces, colors, mat='Paint'):
+    def add(self, bone, verts, faces, colors, mat='Paint', uv=None, surface=None):
+        """uv：每個面、每個角的 (橫, 縱)，單位是「貼圖重複次數」；沒給就由正面投影。
+        材質層編號藏在縱座標裡：layer * 64 + 32 + 縱（遊戲端 heroTextures.js 解開）"""
         d = self.data[mat]
+        if self.surface_of:
+            layer = self.surface_of(surface)
+            for i, f in enumerate(faces):
+                corners = uv[i] if uv and i < len(uv) else [(verts[k][0] / UV_TILE, verts[k][2] / UV_TILE) for k in f]
+                d['uv'].append([(a, layer * 64 + 32 + b) for a, b in corners])
         base = len(d['v'])
         d['v'].extend(Vector(v) for v in verts)
         d['f'].extend([base + i for i in f] for f in faces)
@@ -132,7 +142,11 @@ class Kit:
                 faces.append((a, b, b + seg, a + seg))
         faces.append(tuple(range(seg))[::-1])
         faces.append(tuple((n - 1) * seg + k for k in range(seg)))
-        self.add(bone, verts, faces, cols, mat)
+        length = [0.0]
+        for a, b in zip(path, path[1:]):
+            length.append(length[-1] + (b - a).length)
+        around = max(1, round(TAU * max(rad) * (flat[0] + flat[1]) / 2 / UV_TILE * 2) / 2)
+        self.add(bone, verts, faces, cols, mat, ring_uv(length, seg, around), color)
 
     @staticmethod
     def _lerp(vals, n):
@@ -164,7 +178,9 @@ class Kit:
                 faces.append((a, b, b + seg, a + seg))
         faces.append(tuple(range(seg))[::-1])
         faces.append(tuple((len(rows) - 1) * seg + k for k in range(seg)))
-        self.add(bone, verts, faces, cols, mat)
+        across = [r[2] if axis == 'z' else r[1] for r in rows]
+        around = max(1, round(TAU * max((r[3] + r[4]) / 2 for r in rows) / UV_TILE))
+        self.add(bone, verts, faces, cols, mat, ring_uv(across, seg, around), color)
 
     def blob(self, bone, center, radii, color, seg=14, rings=9, rot=None, sculpt=(), mat='Paint'):
         """橢球；sculpt 是一串雕塑筆觸 (方向, 角半徑, 凹凸量, 顏色或 None)，用來挖眼窩、堆眉骨"""
@@ -202,7 +218,7 @@ class Kit:
             for k in range(seg):
                 a, b = 1 + i * seg + k, 1 + i * seg + (k + 1) % seg
                 faces.append((a, a + seg, b + seg, b))
-        self.add(bone, verts, faces, cols, mat)
+        self.add(bone, verts, faces, cols, mat, None, color)
 
     # ---------- 曲面 ----------
     def shell(self, bone, surf, nu, nv, color, thick=0.01, closed=False, mat='Paint'):
@@ -219,12 +235,19 @@ class Kit:
                 cols.append(cf(p, v))
         size = len(outer)
         faces = []
+        uv = []
+        wide = max(sum((outer[j * cols_u + (i + 1) % cols_u] - outer[j * cols_u + i]).length for i in range(nu)) for j in range(nv + 1)) / UV_TILE
+        tall = sum((outer[(j + 1) * cols_u] - outer[j * cols_u]).length for j in range(nv)) / UV_TILE
+        wide = max(1, round(wide)) if closed else wide
         for j in range(nv):
             for i in range(nu):
                 a = j * cols_u + i
                 b = j * cols_u + (i + 1) % cols_u
                 faces.append((a, b, b + cols_u, a + cols_u))
                 faces.append((size + a, size + a + cols_u, size + b + cols_u, size + b))
+                u0, u1, v0, v1 = i / nu * wide, (i + 1) / nu * wide, j / nv * tall, (j + 1) / nv * tall
+                uv.append([(u0, v0), (u1, v0), (u1, v1), (u0, v1)])
+                uv.append([(u0, v0), (u0, v1), (u1, v1), (u1, v0)])
         for i in range(nu):
             for j in (0, nv):
                 a, b = j * cols_u + i, j * cols_u + (i + 1) % cols_u
@@ -235,7 +258,7 @@ class Kit:
                     a = j * cols_u + i
                     faces.append((a, a + cols_u, size + a + cols_u, size + a))
         dark = [c * 0.55 for c in cols]
-        self.add(bone, outer + inner, faces, cols + dark, mat)
+        self.add(bone, outer + inner, faces, cols + dark, mat, uv, color)
 
     def relief(self, bone, surf, uvs, radius, color, lift=0.0, seg=5, sub=3, mat='Paint'):
         """貼著曲面的浮雕線（鑲邊、雲雷紋）：uvs 是曲面上的路徑。
@@ -301,6 +324,11 @@ class Kit:
                 continue
             me = bpy.data.meshes.new(name)
             me.from_pydata(d['v'], [], d['f'])
+            if self.surface_of:
+                layer = me.uv_layers.new(name='UV')
+                for poly, corners in zip(me.polygons, d['uv']):
+                    for k, co in zip(poly.loop_indices, corners):
+                        layer.data[k].uv = co
             bm = bmesh.new()
             bm.from_mesh(me)
             bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
@@ -339,6 +367,17 @@ class Kit:
         mat.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (*col, 1)
         mat.diffuse_color = (*col, 1)
         return mat
+
+
+def ring_uv(along, seg, around):
+    """一節節圓環（管子、軀幹）的貼圖座標：橫向繞一圈剛好整數倍，接縫才對得上"""
+    out = []
+    for v0, v1 in zip(along, along[1:]):
+        v0, v1 = v0 / UV_TILE, v1 / UV_TILE
+        for k in range(seg):
+            u0, u1 = k / seg * around, (k + 1) / seg * around
+            out.append([(u0, v0), (u1, v0), (u1, v1), (u0, v1)])
+    return out
 
 
 def surface_at(surf, u, v, e=0.004):
@@ -501,11 +540,11 @@ def reset_pose(arm):
         pb.location = (0, 0, 0)
 
 
-def export(path):
+def export(path, texcoords=False):
     bpy.ops.object.select_all(action='SELECT')
     bpy.ops.export_scene.gltf(
         filepath=path, export_format='GLB', export_yup=True, export_animations=True, export_animation_mode='ACTIONS',
         export_force_sampling=True, export_optimize_animation_size=True, export_materials='EXPORT', export_normals=True,
-        export_texcoords=False, export_vertex_color='ACTIVE', export_all_vertex_colors=False, export_cameras=False, export_lights=False,
+        export_texcoords=texcoords, export_vertex_color='ACTIVE', export_all_vertex_colors=False, export_cameras=False, export_lights=False,
     )
     compact(path)

@@ -33,7 +33,8 @@ def plan(gltf):
             at = prim['attributes']
             out[at['NORMAL']] = (BYTE, 3, 4)
             out[at['WEIGHTS_0']] = (UBYTE, 4, 4)
-            out[at['COLOR_0']] = (USHORT, 3, 4)
+            if 'COLOR_0' in at:  # 臉皮用貼圖，沒有頂點色
+                out[at['COLOR_0']] = (USHORT, 3, 4)
     for anim in gltf.get('animations', []):
         for ch in anim['channels']:
             if ch['target']['path'] == 'rotation':

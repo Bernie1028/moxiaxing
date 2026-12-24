@@ -312,39 +312,3 @@ export function createBossFx(scene) {
   }
   return { update };
 }
-
-// ---------- 浮雲平台（數顆球體組成的立體雲） ----------
-export function createClouds(scene) {
-  const geo = new THREE.SphereGeometry(1, 14, 10);
-  const mat = new THREE.MeshLambertMaterial({ color: '#eef0f6', emissive: '#4a5470', emissiveIntensity: 0.6 });
-  const shade = new THREE.MeshLambertMaterial({ color: '#b8c0d4', emissive: '#2a3048' });
-  const puffs = [[0.35, 0.05, 0.42, mat], [0.95, 0.12, 0.55, mat], [1.6, 0.16, 0.6, mat], [2.25, 0.12, 0.55, mat], [2.75, 0.05, 0.4, mat],
-    [0.9, -0.18, 0.45, shade], [1.9, -0.2, 0.5, shade]];
-  const groups = new Map();
-  return {
-    update(alpha, t, glows) {
-      for (const pl of G.platforms) {
-        let g = groups.get(pl);
-        if (!g) {
-          g = new THREE.Group();
-          puffs.forEach(([x, y, r, m]) => {
-            const s = new THREE.Mesh(geo, m);
-            s.position.set(x, y, 0);
-            s.scale.set(r, r * 0.75, r * 1.3);
-            s.castShadow = true;
-            g.add(s);
-          });
-          scene.add(g);
-          groups.set(pl, g);
-        }
-        const x = lerp(pl.prevX, pl.x, alpha);
-        g.position.set(wx(x), wy(pl.y) - 0.45 + Math.sin(t * 0.05 + pl.phase) * 0.04, 0);
-        glows.add(x + pl.w / 2, pl.y + 4, -0.6, 22, '170,200,255', 0.22);
-      }
-      for (const [pl, g] of groups) {
-        if (!G.platforms.includes(pl)) { scene.remove(g); groups.delete(pl); }
-      }
-    },
-  };
-}
-

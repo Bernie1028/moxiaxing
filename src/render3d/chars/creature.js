@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
-import { toonMat, outlineMat, collectMaterials } from '../toon.js';
+import { toonMat, outlineMat, collectMaterials, lineGeometry } from '../toon.js';
 
 const OUTLINE = 0.0105; // 部件細（骨指、羽毛、雲雷紋），墨線比主角細一點才不會糊成一團
 const FADE = 0.08;
@@ -22,29 +22,6 @@ export function loadCreature(bytes, label) {
     holder.gltf = gltf;
   }, (err) => console.warn(`${label}模型載入失敗：`, err));
   return holder;
-}
-
-// 墨線用的幾何：同一位置的頂點共用平均法線，甲片、羽毛的銳利邊外推時才不會裂開
-function lineGeometry(geo) {
-  const pos = geo.attributes.position;
-  const nor = geo.attributes.normal;
-  const sums = new Map();
-  const keys = [];
-  for (let i = 0; i < pos.count; i++) {
-    const key = `${pos.getX(i).toFixed(4)},${pos.getY(i).toFixed(4)},${pos.getZ(i).toFixed(4)}`;
-    const s = sums.get(key) || [0, 0, 0];
-    s[0] += nor.getX(i);
-    s[1] += nor.getY(i);
-    s[2] += nor.getZ(i);
-    sums.set(key, s);
-    keys.push(key);
-  }
-  const line = new THREE.BufferGeometry();
-  line.setIndex(geo.index);
-  for (const name of ['position', 'skinIndex', 'skinWeight']) line.setAttribute(name, geo.attributes[name]);
-  line.setAttribute('normal', new THREE.Float32BufferAttribute(keys.flatMap((k) => sums.get(k)), 3));
-  line.userData.shared = true;
-  return line;
 }
 
 // glow：材質名稱 → 自發光強度（底色用黑，不受夕陽影響，才不會被洗成白色）；其餘部件的顏色都寫在頂點上

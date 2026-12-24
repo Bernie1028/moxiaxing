@@ -45,9 +45,8 @@ def gait_pose(table, phase, cfg):
     elbow = cfg['elbow']
     twist = math.cos(2 * math.pi * (phase - 0.85)) * cfg['twist']  # 左腿在前時骨盆左側在前
     pose = {
-        # 腳踝不另外轉：腳掌網格綁在小腿上，轉腳骨會讓鞋底和腳分離（踝角度保留在表中供日後細分腳掌時使用）
-        'thigh.L': (hl, 0, 0), 'shin.L': (-kl, 0, 0),
-        'thigh.R': (hr, 0, 0), 'shin.R': (-kr, 0, 0),
+        'thigh.L': (hl, 0, 0), 'shin.L': (-kl, 0, 0), 'foot.L': (al, 0, 0),
+        'thigh.R': (hr, 0, 0), 'shin.R': (-kr, 0, 0), 'foot.R': (ar, 0, 0),
         'upperarm.L': (arm_l, 0, -10), 'forearm.L': (-(elbow + max(0, arm_l) * 0.35), 0, 0),
         'upperarm.R': (arm_r, 0, 10), 'forearm.R': (-(elbow + max(0, arm_r) * 0.35), 0, 0),
         'hips': (0, twist, 0), 'spine': (cfg['lean'], -twist * 1.6, 0), 'head': (-cfg['lean'] * 0.8, twist * 0.7, 0),

@@ -23,10 +23,10 @@ export const rimUniforms = {
   uRimStrength: { value: 0.45 },
 };
 
-// 主角專用的輪廓光：更亮、更暖，讓深色衣服的主角在秋色背景裡一眼就找得到
+// 主角專用的輪廓光：比小怪略暖略亮，讓深色衣服的主角在秋色背景裡一眼就找得到
 export const heroRimUniforms = {
   uRimColor: { value: new THREE.Color('#ffd9a0') },
-  uRimStrength: { value: 0.85 },
+  uRimStrength: { value: 0.5 },
 };
 
 // 墨散溶解：uDissolve 0～1，依雜訊逐步挖空，挖空的邊緣留一圈墨色（被打倒的妖邪像墨水被風吹散）。
@@ -93,6 +93,29 @@ export function outlineMat(thickness = 0.022, color = '#1c140f') {
   m.customProgramCacheKey = () => `outline${key}`;
   outlineMats.set(key, m);
   return m;
+}
+
+// 墨線用的幾何：同一位置的頂點共用平均法線，甲片、羽毛的銳利邊外推時才不會裂開
+export function lineGeometry(geo) {
+  const pos = geo.attributes.position;
+  const nor = geo.attributes.normal;
+  const sums = new Map();
+  const keys = [];
+  for (let i = 0; i < pos.count; i++) {
+    const key = `${pos.getX(i).toFixed(4)},${pos.getY(i).toFixed(4)},${pos.getZ(i).toFixed(4)}`;
+    const s = sums.get(key) || [0, 0, 0];
+    s[0] += nor.getX(i);
+    s[1] += nor.getY(i);
+    s[2] += nor.getZ(i);
+    sums.set(key, s);
+    keys.push(key);
+  }
+  const line = new THREE.BufferGeometry();
+  if (geo.index) line.setIndex(geo.index);
+  for (const name of ['position', 'skinIndex', 'skinWeight']) if (geo.attributes[name]) line.setAttribute(name, geo.attributes[name]);
+  line.setAttribute('normal', new THREE.Float32BufferAttribute(keys.flatMap((k) => sums.get(k)), 3));
+  line.userData.shared = !!geo.userData.shared;
+  return line;
 }
 
 // 建立一個卡通部件（本體＋描邊），回傳的 mesh 可當骨架節點使用
@@ -177,5 +200,39 @@ export function addWind(material, strength = 0.12, heightScale = 1) {
   transformed.z += cos(uTime * 1.3 + wpos.x * 0.4) * ${(strength * 0.4).toFixed(3)} * bend;`);
   };
   material.customProgramCacheKey = () => `wind${strength}|${heightScale}`;
+  return material;
+}
+
+// ---------- 水墨暈染：依世界座標疊兩層柔和的濃淡與細筆觸，佈景的平面不再是單一色塊 ----------
+const WASH_GLSL = `
+  float washHash(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
+  float washNoise(vec3 p) {
+    vec3 i = floor(p);
+    vec3 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(
+      mix(mix(washHash(i), washHash(i + vec3(1,0,0)), f.x), mix(washHash(i + vec3(0,1,0)), washHash(i + vec3(1,1,0)), f.x), f.y),
+      mix(mix(washHash(i + vec3(0,0,1)), washHash(i + vec3(1,0,1)), f.x), mix(washHash(i + vec3(0,1,1)), washHash(i + vec3(1,1,1)), f.x), f.y), f.z);
+  }`;
+export function inkWash(material) {
+  const before = material.onBeforeCompile;
+  const key = material.customProgramCacheKey();
+  material.onBeforeCompile = (shader, renderer) => {
+    before.call(material, shader, renderer);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWash;')
+      .replace('#include <project_vertex>', `#include <project_vertex>
+  vec4 washPos = vec4(transformed, 1.0);
+  #ifdef USE_INSTANCING
+    washPos = instanceMatrix * washPos;
+  #endif
+  vWash = (modelMatrix * washPos).xyz;`);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>\nvarying vec3 vWash;\n${WASH_GLSL}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+  float wash = washNoise(vWash * 0.9) * 0.6 + washNoise(vWash * vec3(5.0, 1.6, 5.0)) * 0.4;
+  diffuseColor.rgb *= 0.74 + wash * 0.5;`);
+  };
+  material.customProgramCacheKey = () => `wash|${key}`;
   return material;
 }

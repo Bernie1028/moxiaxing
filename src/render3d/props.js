@@ -1,33 +1,34 @@
 // ===== 場景道具：紅燈籠、石燈籠、驛站旗、劍塚；並登記點光源 =====
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { signTexture } from './textures.js';
+import { toonMat, part, inkWash } from './toon.js';
+import { SetKit } from './sets/kit.js';
 import { disposeTree } from './util.js';
 
 const PROP_Z = -0.9;
-const mat = (color, extra = {}) => new THREE.MeshLambertMaterial({ color, ...extra });
+const OUTLINE = 0.009;
+const BEVEL = 0.03;
+const mat = (color, extra = {}) => inkWash(toonMat(color, extra));
 const MATS = {
   ink: mat('#1e1b1a'),
   wood: mat('#3a2c22'),
   stone: mat('#8e8b85'),
   stoneDark: mat('#6c6a65'),
   gold: mat('#b8943a', { emissive: '#3a2a08' }),
-  lantern: mat('#d8442e', { emissive: '#ff5a2a', emissiveIntensity: 1.3 }),
-  warmLight: mat('#ffd890', { emissive: '#ffb050', emissiveIntensity: 2.2 }),
+  lantern: mat('#d8442e', { emissive: '#e03a14', emissiveIntensity: 0.9 }),
+  warmLight: mat('#ffd890', { emissive: '#ff9a30', emissiveIntensity: 1.3 }),
 };
 
 function box(w, h, d, material, x, y, z) {
-  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+  const m = part(new RoundedBoxGeometry(w, h, d, 1, Math.min(BEVEL, w / 3, h / 3, d / 3)), material, { outline: OUTLINE });
   m.position.set(x, y, z);
-  m.castShadow = true;
-  m.receiveShadow = true;
   return m;
 }
 
 function cyl(rt, rb, h, seg, material, x, y, z) {
-  const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), material);
+  const m = part(new THREE.CylinderGeometry(rt, rb, h, seg), material, { outline: OUTLINE });
   m.position.set(x, y, z);
-  m.castShadow = true;
-  m.receiveShadow = true;
   return m;
 }
 
@@ -43,7 +44,16 @@ function makeLamp(p, lights) {
   g.add(box(0.6, 0.08, 0.08, MATS.wood, x + 0.26, y + 2.26, PROP_Z));
   const swing = new THREE.Group();
   swing.position.set(x + 0.5, y + 2.22, PROP_Z);
-  swing.add(cyl(0.22, 0.22, 0.48, 12, MATS.lantern, 0, -0.42, 0));
+  const paper = part(new THREE.SphereGeometry(0.29, 14, 10), MATS.lantern, { outline: OUTLINE });
+  paper.scale.y = 0.95;
+  paper.position.y = -0.42;
+  swing.add(paper);
+  for (const [ry, r] of [[-0.28, 0.255], [-0.42, 0.295], [-0.56, 0.255]]) { // 竹篾骨架
+    const rib = new THREE.Mesh(new THREE.TorusGeometry(r, 0.011, 4, 18), MATS.ink);
+    rib.rotation.x = Math.PI / 2;
+    rib.position.y = ry;
+    swing.add(rib);
+  }
   swing.add(cyl(0.13, 0.13, 0.06, 10, MATS.gold, 0, -0.15, 0));
   swing.add(cyl(0.13, 0.13, 0.06, 10, MATS.gold, 0, -0.69, 0));
   swing.add(box(0.03, 0.25, 0.03, MATS.lantern, 0, -0.84, 0));
@@ -60,12 +70,11 @@ function makeStoneLantern(x, y, z, lights) {
   g.add(cyl(0.13, 0.16, 0.8, 8, MATS.stone, x, y + 0.58, z));
   g.add(box(0.7, 0.14, 0.7, MATS.stoneDark, x, y + 1.05, z));
   g.add(box(0.46, 0.4, 0.46, MATS.warmLight, x, y + 1.32, z));
-  const roof = new THREE.Mesh(new THREE.ConeGeometry(0.62, 0.42, 4), MATS.stone);
-  roof.position.set(x, y + 1.73, z);
-  roof.rotation.y = Math.PI / 4;
-  roof.castShadow = true;
+  // 火袋的四根石柱與起翹的石頂
+  for (const [cx, cz] of [[-0.21, -0.21], [0.21, -0.21], [-0.21, 0.21], [0.21, 0.21]]) g.add(box(0.09, 0.42, 0.09, MATS.stone, x + cx, y + 1.32, z + cz));
+  const roof = new SetKit().hip(1.15, 0.42, '#8e8b85', [0, 0, 0], { curl: 0.14, ribs: false }).build();
+  roof.position.set(x, y + 1.55, z);
   g.add(roof);
-  g.add(cyl(0.07, 0.07, 0.14, 6, MATS.stone, x, y + 2.0, z));
   lights.push({ pos: new THREE.Vector3(x, y + 1.32, z + 0.5), color: '#ffb060', intensity: 10, range: 7, phase: x * 1.7 });
   return { group: g, update: () => {} };
 }
@@ -103,6 +112,7 @@ function makeGoal(p, lights) {
   const z = -0.7;
   const g = new THREE.Group();
   g.add(cyl(1.3, 1.7, 0.45, 14, MATS.stoneDark, x, y + 0.22, z));
+  g.add(box(1.4, 0.3, 0.7, MATS.stone, x - 0.2, y + 0.5, z - 0.3), box(1.25, 0.2, 0.55, MATS.stoneDark, x - 0.2, y + 2.48, z - 0.3));
   const steleTex = signTexture('劍塚', '#a8a397', '#2a2622', 28, 56, '#55524c');
   const steleMats = [MATS.stone, MATS.stone, MATS.stone, MATS.stone, new THREE.MeshLambertMaterial({ map: steleTex }), MATS.stone];
   const stele = new THREE.Mesh(new THREE.BoxGeometry(1.0, 2.0, 0.35), steleMats);

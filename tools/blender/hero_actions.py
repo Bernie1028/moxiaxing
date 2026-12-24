@@ -120,10 +120,10 @@ def hurt_and_dead(arm):
     pose_key(arm, 6, {**hit, 'spine': (-20, 8, 0)})
     new_action(arm, 'Dead')
     pose_key(arm, 0, hit)
-    pose_key(arm, 6, {**hit, 'spine': (-10, 0, 0), 'thigh.L': (10, 0, 0), 'shin.L': (-60, 0, 0)}, -0.08, -10)
-    pose_key(arm, 14, {**hit, 'spine': (-30, 0, 0), 'upperarm.L': (-90, 0, -60)}, -0.3, -55)
-    pose_key(arm, 22, {**hit, 'spine': (-5, 0, 0), 'thigh.L': (45, 0, 0), 'upperarm.L': (-120, 0, -70)}, -0.55, -88)
-    pose_key(arm, 26, {**hit, 'spine': (-8, 0, 0), 'thigh.L': (40, 0, 0), 'upperarm.L': (-115, 0, -70)}, -0.53, -86)
+    pose_key(arm, 6, {**hit, 'spine': (-10, 0, 0), 'thigh.L': (10, 0, 0), 'shin.L': (-60, 0, 0)}, -0.04, -10)
+    pose_key(arm, 14, {**hit, 'spine': (-30, 0, 0), 'upperarm.L': (-90, 0, -60)}, 0.03, -55)
+    pose_key(arm, 22, {**hit, 'spine': (-5, 0, 0), 'thigh.L': (45, 0, 0), 'upperarm.L': (-120, 0, -70)}, 0.09, -88)
+    pose_key(arm, 26, {**hit, 'spine': (-8, 0, 0), 'thigh.L': (40, 0, 0), 'upperarm.L': (-115, 0, -70)}, 0.1, -86)
 
 
 def build_actions(arm):
