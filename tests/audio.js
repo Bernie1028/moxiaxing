@@ -1,65 +1,16 @@
 // ===== 聲音檢查：離線算出音效與配樂，量響度、頻率、左右聲道與是否破音 =====
 //   node tests/audio.js          檢查
 //   node tests/audio.js --list   另外列出每個音效的數值，調音時使用
-const { withGamePage } = require('./chrome.js');
-
-// 響度取最大聲的 50 毫秒（dB，越接近 0 越大聲）；mid 是濾掉 250Hz 以下後的響度，約等於手機喇叭聽到的
-const HELPERS = `
-  const Offline = window.OfflineAudioContext;
-  const RATE = 48000;
-  window.setInterval = () => 0;
-  const WARM_UP = 0.5; // 限幅器剛啟動時會從靜音爬升，等它穩定才播放
-  window.renderSound = async (seconds, play) => {
-    window.AudioContext = function () { return new Offline(2, RATE * (seconds + WARM_UP), RATE); };
-    actx = null;
-    noiseBuffer = null;
-    for (const k of Object.keys(lastPlayed)) delete lastPlayed[k];
-    G.camX = 0;
-    initAudio();
-    actx.suspend(WARM_UP).then(() => { play(); actx.resume(); });
-    return actx.startRendering();
-  };
-  const db = (v) => Math.round(200 * Math.log10(Math.max(v, 1e-6))) / 10;
-  const WINDOW = RATE / 20;
-  const loudest = (d) => {
-    let max = 0;
-    for (let i = 0; i < d.length; i += WINDOW) {
-      let s = 0;
-      for (let j = i; j < Math.min(i + WINDOW, d.length); j++) s += d[j] * d[j];
-      max = Math.max(max, Math.sqrt(s / WINDOW));
-    }
-    return db(max);
-  };
-  const highPassed = (d) => {
-    const a = 1 - Math.exp(-2 * Math.PI * 250 / RATE);
-    let y = 0;
-    let z = 0;
-    return d.map((v) => { y += a * (v - y); const h = v - y; z += a * (h - z); return h - z; });
-  };
-  window.measure = (buffer) => {
-    const [l, r] = [buffer.getChannelData(0), buffer.getChannelData(1)];
-    const peak = Math.max(...[l, r].map((d) => d.reduce((m, v) => Math.max(m, Math.abs(v)), 0)));
-    return { peak: db(peak), left: loudest(l), right: loudest(r), mid: loudest(highPassed(l)) };
-  };
-  // 從第 from 格起演奏 count 格；battle 為 true 時疊上戰鬥鼓點
-  window.playBars = (id, from, count, battle = false) => {
-    const song = SONGS[id];
-    musicGain.gain.value = MUSIC_VOLUME;
-    battleGain.gain.value = battle ? 1 : 0;
-    for (let i = 0; i < count; i++) {
-      const t = actx.currentTime + 0.01 + i * song.stepSeconds;
-      playStep(song, from + i, t);
-      if (battle) playBattleStep(from + i, t);
-    }
-  };
-  0`;
+const { withAudioPage } = require('./audioPage.js');
 
 const ATTACKS = ['slash', 'slash2', 'slash3', 'hit', 'heavyHit', 'bossHit'];
+// 需要參數的音效
+const ARGS = { chain: '5', step: "undefined, { surface: 'grass', run: true }", land: "undefined, { surface: 'stone', force: 1 }" };
+const MAX_CENTS = 25; // 樂器音高與正確音高最多差幾音分（100 = 半音）
+const NOTES = { zheng: [57, 64, 69, 76, 81, 88], dizi: [69, 72, 76, 81, 84, 88], suona: [67, 69, 72, 76, 79, 81, 86] };
 const QUIETEST = -40; // 任何音效都不該比這更小聲
 
-withGamePage(async (evaluate) => {
-  for (let i = 0; i < 100 && !(await evaluate("document.readyState === 'complete'")); i++) await new Promise((r) => { setTimeout(r, 100); });
-  await evaluate(HELPERS);
+withAudioPage(async (evaluate) => {
   const measure = (seconds, play) => evaluate(`renderSound(${seconds}, () => { ${play} }).then(measure)`);
   const check = (name, ok, detail) => {
     console.log(`${ok ? '✓' : '✗'} ${name}（${detail}）`);
@@ -67,7 +18,7 @@ withGamePage(async (evaluate) => {
   };
 
   const sounds = {};
-  for (const name of await evaluate('Object.keys(SFX)')) sounds[name] = await measure(1.5, `SFX.${name}(${name === 'chain' ? 5 : ''});`);
+  for (const name of await evaluate('Object.keys(SFX)')) sounds[name] = await measure(1.5, `SFX.${name}(${ARGS[name] || ''});`);
   if (process.argv.includes('--list')) for (const [k, v] of Object.entries(sounds)) console.log(k.padEnd(14), JSON.stringify(v));
   const loudestMusic = async (id, battle) => {
     const starts = await evaluate(`SONGS.${id}.steps.flatMap((s, i) => (s.first ? [i] : []))`);
@@ -78,6 +29,8 @@ withGamePage(async (evaluate) => {
     }
     return max;
   };
+  const title = await loudestMusic('title', false);
+  const calm = await loudestMusic('field', false);
   const field = await loudestMusic('field', true);
   const boss = await loudestMusic('boss', false);
   const rage = await loudestMusic('rage', false);
@@ -88,6 +41,26 @@ withGamePage(async (evaluate) => {
   const masked = ATTACKS.filter((k) => sounds[k].mid < loudest + 3);
   check('手機喇叭上，揮刀與命中都比配樂清楚', !masked.length, masked.join('、') || `一般曲加鼓點 ${field.mid}，饕餮 ${boss.mid}，狂怒 ${rage.mid}，揮刀 ${sounds.slash.mid}，命中 ${sounds.hit.mid}`);
   check('命中比揮空有力、重擊比命中有力', sounds.hit.left > sounds.slash.left + 3 && sounds.heavyHit.left > sounds.hit.left, `揮刀 ${sounds.slash.left}，命中 ${sounds.hit.left}，重擊 ${sounds.heavyHit.left}`);
+
+  // 環境聲：聽得到，但不蓋過配樂；腳步比環境聲清楚、比揮刀小聲
+  const places = {};
+  for (const [name, tile] of Object.entries({ 農舍: 12, 瀑布: 65, 驛站: 84, 竹海: 110, 荒村: 142, 古廟: 160 })) places[name] = await measure(6, `playAmbience(${tile});`);
+  if (process.argv.includes('--list')) console.log({ title, calm, field, boss, rage, places });
+  const levels = Object.entries(places).map(([k, v]) => `${k} ${v.left}`).join('，');
+  check('每一區都有環境聲，且不蓋過配樂', Object.values(places).every((v) => v.left > -52 && v.left < calm.left - 6), `${levels}；配樂 ${calm.left}`);
+  check('腳步、落地與收刀聽得到，但比揮刀小聲', [sounds.step, sounds.land, sounds.sheath].every((v) => v.left > QUIETEST && v.left < sounds.slash.left - 2), `腳步 ${sounds.step.left}，落地 ${sounds.land.left}，收刀 ${sounds.sheath.left}，揮刀 ${sounds.slash.left}`);
+
+  const offKey = [];
+  const worst = {};
+  for (const [name, notes] of Object.entries(NOTES)) {
+    worst[name] = 0;
+    for (const midi of notes) {
+      const cents = await evaluate(`centsOff('${name}', ${midi})`);
+      worst[name] = Math.max(worst[name], Math.abs(cents));
+      if (!(Math.abs(cents) <= MAX_CENTS)) offKey.push(`${name} ${midi} 差 ${cents}`);
+    }
+  }
+  check('樂器音準正確', !offKey.length, offKey.join('、') || `最多差 ${Object.entries(worst).map(([k, v]) => `${k} ${v}`).join('、')} 音分`);
 
   const busy = await measure(3, "playBars('rage', 0, 16); SFX.slash3(200); SFX.heavyHit(220); SFX.bossHit(240); SFX.bossSlam(240); SFX.bossRoar(240); SFX.guardBreak(200); SFX.chain(10);");
   check('最吵的時候也不破音', busy.peak <= -0.3, `峰值 ${busy.peak} dB，狂怒配樂 ${rage.left}`);

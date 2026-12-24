@@ -4,6 +4,8 @@
 const PLACEABLE_TILES = new Set(['#', 'B', '?', '=', '^']);
 const PROP_TYPES = new Set(['lamp', 'stone']);
 const BOSS_TYPES = new Set(['taotie']);
+const SURFACE_TYPES = new Set(['grass', 'stone', 'wood']);
+const DEFAULT_AMBIENCE = [{ x: 0, wind: 0.5 }];
 const GROUND_TOP = 14; // 一般地面的頂端列
 const STAIR_BASE = 13; // 階梯第一階所在列
 
@@ -47,6 +49,16 @@ function checkBasics(def, report) {
   if (!def.rating || !(def.rating.fastSec < def.rating.okSec)) report('整關', 'rating 要有 fastSec 與 okSec，且 fastSec 較小');
 }
 
+// 聲音：環境聲的定點與地面材質，都要由左到右排列
+function checkSounds(def, report) {
+  const ordered = (list, key) => list.every((p, i) => i === 0 || p[key] > list[i - 1][key]);
+  const { ambience = DEFAULT_AMBIENCE, surfaces = [] } = def;
+  if (!Array.isArray(ambience) || !ambience.length || !ordered(ambience, 'x')) report('整關', 'ambience 要有至少一個定點，x 由小到大');
+  else for (const p of ambience) for (const k of Object.keys(p)) if (k !== 'x' && !AMBIENCE_LAYERS.includes(k)) report('整關', `不認得的環境聲「${k}」`);
+  if (!Array.isArray(surfaces) || !ordered(surfaces, 'from')) report('整關', 'surfaces 要是陣列，from 由小到大');
+  else for (const s of surfaces) if (!SURFACE_TYPES.has(s.type)) report('整關', `不認得的地面材質「${s.type}」`);
+}
+
 // 位置檢查：inside 是否在關卡內；ground 檢查腳下有沒有地面
 function createSpotChecks(def, grid, report) {
   const inside = ({ x, y }) => x >= 0 && x < def.width && y >= 0 && y < LH;
@@ -85,6 +97,7 @@ function checkBoss(def, { ground }, report) {
 
 function checkLevel(def, grid, report) {
   checkBasics(def, report);
+  checkSounds(def, report);
   const checks = createSpotChecks(def, grid, report);
   checks.ground('整關', '起點 start', def.start);
   checks.ground('整關', '驛站 checkpoint', def.checkpoint);
@@ -113,9 +126,9 @@ function buildLevel(def) {
   if (errors.length) throw new Error(`關卡 ${def.id} 的資料有 ${errors.length} 個問題：\n${errors.join('\n')}`);
 
   const collect = (key, convert) => def.sections.flatMap((s) => (s[key] || []).flatMap(convert));
-  const { id, chapter, title, clearText, width, timeLimit, rating } = def;
+  const { id, chapter, title, clearText, width, timeLimit, rating, ambience = DEFAULT_AMBIENCE, surfaces = [] } = def;
   return {
-    id, chapter, title, clearText, width, timeLimit, rating,
+    id, chapter, title, clearText, width, timeLimit, rating, ambience, surfaces,
     grid: canvas.grid,
     spawns: collect('enemies', (e) => ({ type: e.type, ...spot(e) })),
     embers: collect('coins', coinsOf),

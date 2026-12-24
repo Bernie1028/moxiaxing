@@ -2,7 +2,9 @@
 // ===== 讀譜：把 songs.js 的簡譜換成逐格的音符，寫錯時指出樂曲、段落與小節 =====
 const STEPS_PER_BAR = 8;
 const JIANPU = { 1: -9, 2: -7, 3: -5, 5: -2, 6: 0 }; // 相對 A4 的半音數
-const PERC_BAR = /^[Ddwc.]{8}$/;
+const PERC_BAR = /^[DdwcCr.]{8}$/;
+const BASS_BAR = /^[x.]{8}$/;
+const NO_BASS = ['........'];
 
 function noteSemitone(token) {
   const m = token.match(/^([12356])('*|,*)$/);
@@ -30,11 +32,15 @@ function readMelody(bars, where) {
 
 function readSection(section, where) {
   const badPerc = section.perc.find((p) => !PERC_BAR.test(p));
-  if (badPerc) throw new Error(`${where}的鼓點應為 8 個 D d w c .：${badPerc}`);
+  if (badPerc) throw new Error(`${where}的鼓點應為 8 個 D d w c C r .：${badPerc}`);
+  const bass = section.bass || NO_BASS;
+  const badBass = bass.find((b) => !BASS_BAR.test(b));
+  if (badBass) throw new Error(`${where}的低音應為 8 個 x .：${badBass}`);
   return readMelody(section.melody, where).map((note, i) => {
     const bar = Math.floor(i / STEPS_PER_BAR);
     return { note, beat: i % STEPS_PER_BAR, first: i === 0, root: section.roots[bar % section.roots.length],
-      perc: section.perc[bar % section.perc.length][i % STEPS_PER_BAR], section };
+      perc: section.perc[bar % section.perc.length][i % STEPS_PER_BAR],
+      bass: bass[bar % bass.length][i % STEPS_PER_BAR] === 'x', section };
   });
 }
 

@@ -27,6 +27,8 @@
 | `width` | 關卡寬度（格） |
 | `timeLimit` | 每條命的時限（秒） |
 | `rating` | 用時評分標準：`fastSec` 秒內得 2 分，`okSec` 秒內得 1 分 |
+| `ambience` | 環境聲定點，由左到右：`{ x: 56, creek: 0.9, wind: 0.35 }`，數字是音量，定點之間漸變。可用 `wind` 風、`creek` 溪水、`fall` 瀑布、`bamboo` 竹林、`crickets` 蟲鳴、`chimes` 風鈴 |
+| `surfaces` | 從第幾格起地面是什麼材質，決定腳步聲：`{ from: 72, type: 'stone' }`，可用 `grass`、`stone`、`wood`。木棧板與石磚會自動判斷 |
 | `start`、`checkpoint`、`goal` | 起點、驛站、終點的位置 |
 | `boss` | 魔王；省略時走到終點就過關 |
 | `sections` | 由左到右的區段 |

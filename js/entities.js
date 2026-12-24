@@ -105,7 +105,7 @@ function makePlayer(x, y) {
   return {
     x, y, w: 10, h: PLAYER_H, vx: 0, vy: 0, onGround: false, facing: 1, prevX: x, prevY: y,
     coyote: 0, jumpBuf: 0, ride: null, anim: 0, combo: 0, inv: 0, hp: HEALTH.max, hurt: 0, safeX: x, safeY: y, prevBottom: y + PLAYER_H, fell: false,
-    attack: 0, slash: 0, comboT: 0, attackCd: 0, attackBuf: 0, jumpCuttable: false, squash: 0, stretch: 0,
+    attack: 0, slash: 0, comboT: 0, attackCd: 0, attackBuf: 0, sheathT: 0, jumpCuttable: false, squash: 0, stretch: 0,
   };
 }
 
@@ -320,6 +320,7 @@ function updatePlayer(p, c) {
   p.squash = Math.max(0, p.squash - 0.12);
   p.stretch = Math.max(0, p.stretch - 0.08);
   applyAttack(p, c);
+  updateSheath(p);
   applyRunInput(p, c);
   applyJump(p, c);
   const wasGround = p.onGround;
@@ -329,6 +330,7 @@ function updatePlayer(p, c) {
   landOnPlatforms(p, p.prevBottom);
   if (p.onGround && !wasGround) {
     p.squash = Math.min(1, fallSpeed / 5);
+    landingSound(p, fallSpeed);
     if (fallSpeed > 3) puff(p.x + p.w / 2, p.y + p.h, 5);
   }
   if (p.onGround) p.combo = 0;

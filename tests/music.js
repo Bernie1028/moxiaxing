@@ -2,7 +2,7 @@
 const assert = require('assert');
 const { loadGame } = require('./game.js');
 
-const MIN_SECONDS = { field: 90, boss: 20, rage: 20 };
+const MIN_SECONDS = { title: 90, field: 90, boss: 20, rage: 20 };
 
 // 以假的音訊時鐘執行排程，記錄每一格演奏了哪首曲子的第幾格
 function musicGame() {
@@ -10,6 +10,7 @@ function musicGame() {
   game.run(`
     const param = () => ({ value: 0, target: 0, setTargetAtTime(v) { this.target = v; } });
     actx = { currentTime: 0 };
+    Samples.ready = true;
     musicGain = { gain: param() };
     battleGain = { gain: param() };
     var played = [];
@@ -40,12 +41,17 @@ const TESTS = {
     assert.throws(() => run(song('6 - -', '........')), /樂曲 x 第 1 段第 2 小節有 3 格/);
     assert.throws(() => run(song('6 - - 4 - - - -', '........')), /看不懂的音「4」/);
     assert.throws(() => run(song('6 - - - - - - -', 'D..')), /鼓點應為 8 個/);
+    assert.throws(() => run("compileSong('x', { tempo: 60, sections: [{ melody: ['6 - - - - - - -'], roots: [0], perc: ['........'], bass: ['x..'] }] })"), /低音應為 8 個/);
   },
-  '一般曲奏完後從頭循環，魔王曲跳過引子': () => {
+  '標題曲與一般曲奏完後循環，魔王曲跳過引子': () => {
     const { run, listen } = musicGame();
-    const { played } = listen(100);
-    const total = run('SONGS.field.steps.length');
-    assert.deepStrictEqual(played.slice(0, total + 2).map((p) => p[1]).slice(-3), [total - 1, 0, 1]);
+    for (const [id, enter] of [['title', ''], ['field', "startNewRun(); G.enemies = [];"]]) {
+      run(enter);
+      const [total, loopStart] = [run(`SONGS.${id}.steps.length`), run(`SONGS.${id}.loopStart`)];
+      const { played } = listen(110);
+      assert.ok(played.every((p) => p[0] === id), `應該一直是 ${id}`);
+      assert.deepStrictEqual(played.slice(0, total + 2).map((p) => p[1]).slice(-3), [total - 1, loopStart, loopStart + 1]);
+    }
     run(START_BOSS);
     const boss = listen(45).played.map((p) => p[1]);
     const end = boss.indexOf(run('SONGS.boss.steps.length') - 1);

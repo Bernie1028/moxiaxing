@@ -62,11 +62,21 @@ function metal(freq, dur, vol, delay = 0) {
   METAL_RATIOS.forEach((r, i) => tone(freq * r, dur / (1 + i * 0.4), 'triangle', vol / (1 + i * 0.6), -freq * 0.04, delay));
 }
 
+// 真實錄音：同組的幾段輪流播放
+function record(group, vol, rate = 1, dur = Infinity) {
+  playClip(nextClip(group), actx.currentTime, { vol, out: voice.out, rate: rate * voice.pitch, dur });
+}
+
 // ---------- 配方 ----------
+const STEP_CLIPS = { grass: 'stepGrass', stone: 'stepStone', wood: 'stepWood' };
 const pluck = (deg, vol, dur, delay = 0) => zheng(scaleFreq(deg, 220), actx.currentTime + delay, vol, voice.out, dur);
 
 const SOUNDS = {
   // ---- 主角 ----
+  // 腳步刻意小聲，只在安靜時聽得清楚；落地越重越響，並帶一點低頻
+  step: ({ surface, run }) => record(STEP_CLIPS[surface], run ? 0.34 : 0.22),
+  land: ({ surface, force }) => { record(STEP_CLIPS[surface], 0.13 + force * 0.16, 0.82); tone(95, 0.14, 'sine', 0.11 * force, -45); },
+  sheath: () => record('sheath', 0.4),
   jump: () => whoosh(0.2, 0.55, 700, 2600),
   slash: () => { whoosh(0.15, 0.9, 1500, 5200); metal(2600, 0.09, 0.03, 0.02); },
   // 第二刀更尖更短；第三刀低沉有份量
@@ -149,3 +159,6 @@ function playSound(name, x, arg) {
 
 const SFX = Object.fromEntries(Object.keys(SOUNDS).map((name) => [name, (x) => playSound(name, x)]));
 SFX.chain = (n) => playSound('chain', undefined, n); // 參數是連擊數
+// 參數是腳下材質與力道，見 motionSounds.js
+SFX.step = (x, how) => playSound('step', x, how);
+SFX.land = (x, how) => playSound('land', x, how);

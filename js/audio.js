@@ -1,8 +1,9 @@
 'use strict';
-// ===== 混音與樂器：中國風五聲音階（古箏、笛、鼓），WebAudio 即時合成，無外部檔案 =====
-// 音效在 sfx.js；樂譜在 songs.js，播放在 music.js
+// ===== 混音：各種聲音的音量、殘響與防破音 =====
+// 樂器在 instruments.js（真實錄音，見 sampler.js）；音效在 sfx.js；環境聲在 ambience.js；樂譜在 songs.js，播放在 music.js
 // 混音流程：配樂 → 壓低（重擊時）┐
 //           音效 ─────────────────┴→ 殘響＋總音量 → 限幅（防破音）→ 喇叭
+//         環境聲 ───────────────────→ 總音量 ──────┘
 let actx = null;
 let master = null;
 let musicGain = null;
@@ -79,15 +80,19 @@ function initAudio() {
     sfxSend.gain.value = 0.3;
     sfxBus.connect(sfxSend);
     sfxSend.connect(reverb);
-    Music.nextTime = actx.currentTime + 0.1;
-    setInterval(scheduleMusic, 30);
+    Ambience.bus = actx.createGain();
+    Ambience.gains = null;
+    Ambience.next = 0;
+    Ambience.bus.connect(master);
+    loadSamples();
+    setInterval(() => { scheduleMusic(); updateAmbience(); }, 30);
   } catch (err) {
     console.warn('音效初始化失敗，遊戲將以靜音進行：', err);
     actx = null;
   }
 }
 
-// ---------- 樂器 ----------
+// 起音與衰減（音效配方用）
 function envGain(t, vol, attack, dur) {
   const g = actx.createGain();
   g.gain.setValueAtTime(0.0008, t);
@@ -96,133 +101,7 @@ function envGain(t, vol, attack, dur) {
   return g;
 }
 
-// 古箏：撥弦音色，起音略帶上滑音
-function zheng(freq, t, vol = 0.15, out = musicGain, dur = 1.6) {
-  const o = actx.createOscillator();
-  const o2 = actx.createOscillator();
-  const f = actx.createBiquadFilter();
-  const g2 = actx.createGain();
-  const g = envGain(t, vol, 0.004, dur);
-  o.type = 'sawtooth';
-  o2.type = 'triangle';
-  o.frequency.setValueAtTime(freq * 0.985, t);
-  o.frequency.exponentialRampToValueAtTime(freq, t + 0.04);
-  o2.frequency.setValueAtTime(freq * 2, t);
-  f.type = 'lowpass';
-  f.Q.value = 2;
-  f.frequency.setValueAtTime(Math.min(12000, freq * 6), t);
-  f.frequency.exponentialRampToValueAtTime(Math.max(200, freq * 1.2), t + 0.5);
-  g2.gain.value = 0.25;
-  o.connect(f);
-  o2.connect(g2);
-  g2.connect(f);
-  f.connect(g);
-  g.connect(out);
-  [o, o2].forEach((x) => { x.start(t); x.stop(t + dur + 0.05); });
-}
-
-// 笛：柔和吹管音色，含倚音與漸入顫音
-function dizi(freq, t, dur, vol = 0.16) {
-  const o = actx.createOscillator();
-  const o2 = actx.createOscillator();
-  const lfo = actx.createOscillator();
-  const lg = actx.createGain();
-  const g2 = actx.createGain();
-  const g = actx.createGain();
-  o.type = 'sine';
-  o2.type = 'triangle';
-  [o, o2].forEach((x) => {
-    x.frequency.setValueAtTime(freq * 0.94, t);
-    x.frequency.exponentialRampToValueAtTime(freq, t + 0.07);
-  });
-  lfo.frequency.value = 5.2;
-  lg.gain.setValueAtTime(0, t);
-  lg.gain.linearRampToValueAtTime(freq * 0.012, t + Math.min(0.5, dur * 0.6));
-  lfo.connect(lg);
-  lg.connect(o.frequency);
-  lg.connect(o2.frequency);
-  g2.gain.value = 0.18;
-  g.gain.setValueAtTime(0.0008, t);
-  g.gain.linearRampToValueAtTime(vol, t + 0.06);
-  g.gain.linearRampToValueAtTime(vol * 0.8, t + dur * 0.8);
-  g.gain.exponentialRampToValueAtTime(0.0008, t + dur + 0.2);
-  o.connect(g);
-  o2.connect(g2);
-  g2.connect(g);
-  g.connect(musicGain);
-  [o, o2, lfo].forEach((x) => { x.start(t); x.stop(t + dur + 0.25); });
-}
-
-function drum(t, vol = 0.5, freq = 90, out = musicGain) {
-  const o = actx.createOscillator();
-  const g = envGain(t, vol, 0.005, 0.4);
-  o.type = 'sine';
-  o.frequency.setValueAtTime(freq, t);
-  o.frequency.exponentialRampToValueAtTime(40, t + 0.25);
-  o.connect(g);
-  g.connect(out);
-  o.start(t);
-  o.stop(t + 0.45);
-}
-
-function woodblock(t, vol = 0.12, out = musicGain) {
-  const o = actx.createOscillator();
-  const g = envGain(t, vol, 0.002, 0.06);
-  o.type = 'triangle';
-  o.frequency.setValueAtTime(1150, t);
-  o.connect(g);
-  g.connect(out);
-  o.start(t);
-  o.stop(t + 0.08);
-}
-
-function gong(t, vol = 0.25, out = musicGain) {
-  [1, 1.48, 2.03, 2.74, 3.9].forEach((m, i) => {
-    const o = actx.createOscillator();
-    const g = envGain(t, vol / (i + 1), 0.01, 3.5 - i * 0.4);
-    o.type = 'sine';
-    o.frequency.setValueAtTime(98 * m, t);
-    o.frequency.exponentialRampToValueAtTime(96 * m, t + 3);
-    o.connect(g);
-    g.connect(out);
-    o.start(t);
-    o.stop(t + 3.6);
-  });
-}
-
-// 五聲音階（羽調式：A C D E G）
-const PENT = [0, 3, 5, 7, 10];
-const scaleFreq = (deg, base) => base * 2 ** ((Math.floor(deg / 5) * 12 + PENT[((deg % 5) + 5) % 5]) / 12);
-
-function gliss(t, from, to, base, out, vol = 0.08, gap = 0.035) {
-  const dir = to >= from ? 1 : -1;
-  for (let d = from, i = 0; d !== to + dir; d += dir, i++) zheng(scaleFreq(d, base), t + i * gap, vol, out, 1.2);
-}
-
-// 嗩吶：尖銳明亮，魔王戰的主旋律
-function suona(freq, t, dur, vol = 0.07) {
-  const o = actx.createOscillator();
-  const f = actx.createBiquadFilter();
-  const lfo = actx.createOscillator();
-  const lg = actx.createGain();
-  const g = envGain(t, vol, 0.03, dur + 0.1);
-  o.type = 'sawtooth';
-  o.frequency.setValueAtTime(freq * 0.97, t);
-  o.frequency.exponentialRampToValueAtTime(freq, t + 0.05);
-  lfo.frequency.value = 6.5;
-  lg.gain.value = freq * 0.01;
-  lfo.connect(lg);
-  lg.connect(o.frequency);
-  f.type = 'bandpass';
-  f.frequency.value = freq * 2.5;
-  f.Q.value = 1.2;
-  o.connect(f);
-  f.connect(g);
-  g.connect(musicGain);
-  [o, lfo].forEach((x) => { x.start(t); x.stop(t + dur + 0.15); });
-}
-
-// ---------- 噪音（風切、脆響、鈸共用） ----------
+// ---------- 噪音（風切、脆響共用） ----------
 let noiseBuffer = null;
 const NOISE_SECONDS = 3;
 function noiseSource(t, dur) {
@@ -236,15 +115,4 @@ function noiseSource(t, dur) {
   // 每次從不同位置開始，同一個音效的質地就不會完全一樣
   src.start(t, Math.random() * (NOISE_SECONDS - dur), dur);
   return src;
-}
-
-// 鈸：短促的高頻金屬噪音
-function cymbal(t, vol = 0.08, out = musicGain) {
-  const f = actx.createBiquadFilter();
-  const g = envGain(t, vol, 0.002, 0.22);
-  f.type = 'highpass';
-  f.frequency.value = 5200;
-  noiseSource(t, 0.25).connect(f);
-  f.connect(g);
-  g.connect(out);
 }

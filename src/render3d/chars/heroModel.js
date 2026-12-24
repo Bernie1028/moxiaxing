@@ -46,6 +46,9 @@ function toonify(model, face) {
 const SLASH_CLIPS = ['Attack', 'Attack2', 'Attack3'];
 const EXPRESSION = { Attack: 'fierce', Attack2: 'fierce', Attack3: 'fierce', Hurt: 'hurt', Dead: 'down' };
 
+// 走跑動畫每個循環踩地兩次：開頭與正中間（見 tools/blender/hero_gait.py）
+const STEPS_PER_CYCLE = 2;
+
 // 依角色狀態挑動作片段
 function pickClip(p, dyingT) {
   if (dyingT > 0) return 'Dead';
@@ -81,6 +84,7 @@ function buildModel(gltf, scene) {
   let current = null;
   let yaw = YAW;
   let last = performance.now();
+  let stepIndex = -1; // 目前循環踩到第幾步；-1 表示沒有在走跑
 
   function play(name) {
     if (current === name) return;
@@ -88,6 +92,14 @@ function buildModel(gltf, scene) {
     next.reset().play();
     if (current) actions[current].crossFadeTo(next, SLASH_CLIPS.includes(name) ? SLASH_FADE : name === 'Idle' ? IDLE_FADE : FADE, false);
     current = name;
+  }
+
+  // 腳掌著地的瞬間發出腳步聲
+  function trackSteps(p, name) {
+    const act = actions[name];
+    const index = name === 'Run' || name === 'Walk' ? Math.floor((act.time / act.getClip().duration) * STEPS_PER_CYCLE) : -1;
+    if (index >= 0 && index !== stepIndex) footstep(p);
+    stepIndex = index;
   }
 
   return {
@@ -107,6 +119,7 @@ function buildModel(gltf, scene) {
       act.timeScale = name === 'Run' ? 0.6 + Math.abs(p.vx) * 0.38 : name === 'Walk' ? 0.6 + Math.abs(p.vx) * 0.45 : 1;
       // 先照實際經過時間更新（交叉淡化的權重才會推進），斬與倒地再把時間軸對回遊戲邏輯的格數重新套用
       mixer.update(dt);
+      trackSteps(p, name);
       const synced = SLASH_CLIPS.includes(name) ? (p.attack / slashOf(p).total) : name === 'Dead' ? Math.min(1, dyingT / DEAD_FPS / act.getClip().duration) : -1;
       if (synced >= 0) {
         act.paused = false;

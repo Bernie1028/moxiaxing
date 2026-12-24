@@ -11,6 +11,22 @@ defineLevel({
   timeLimit: 180, // 每條命的時限（秒）
   rating: { fastSec: 90, okSec: 140 }, // 用時評分：幾秒內得 2 分、1 分
 
+  // 環境聲：鏡頭中心走到 x（格）時各種聲音的音量，定點之間漸變
+  ambience: [
+    { x: 10, wind: 0.55, crickets: 0.3 }, // 楓林農舍
+    { x: 44, wind: 0.5, crickets: 0.12, creek: 0.35 },
+    { x: 56, wind: 0.35, creek: 0.9, fall: 0.15 }, // 溪谷
+    { x: 65, wind: 0.3, creek: 0.6, fall: 0.8 }, // 瀑布旁
+    { x: 74, wind: 0.35, creek: 0.3, fall: 0.12 },
+    { x: 84, wind: 0.45, crickets: 0.15, chimes: 0.15 }, // 驛站
+    { x: 104, wind: 0.2, bamboo: 0.9 }, // 竹海
+    { x: 126, wind: 0.3, bamboo: 0.8 },
+    { x: 142, wind: 1, crickets: 0.1 }, // 荒村：只剩風聲
+    { x: 160, wind: 0.6, crickets: 0.3, chimes: 0.8 }, // 古廟簷鈴
+    { x: 185, wind: 0.5, crickets: 0.35, chimes: 0.7 },
+  ],
+  surfaces: [{ from: 0, type: 'grass' }, { from: 72, type: 'stone' }, { from: 98, type: 'grass' }, { from: 154, type: 'stone' }],
+
   start: { x: 2, y: 13 },
   checkpoint: { x: 74, y: 13 },
   goal: { x: 185, y: 13 },
