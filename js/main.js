@@ -49,17 +49,18 @@ document.addEventListener('fullscreenchange', () => setTimeout(resize, ROTATE_SE
 function setState(s) {
   G.state = s;
   G.stateTimer = 0;
+  document.body.dataset.state = s; // 觸控按鈕依畫面顯示或隱藏（touch.js 的 CSS）
 }
 
 // 鏡頭直接對到主角身上（標題畫面會平移鏡頭，開始遊戲時一定要歸位，否則主角會被推到鏡頭左緣）
 function resetCamera() {
-  G.camX = clamp(G.player.x - VW * 0.4, 0, LW * TILE - VW);
+  G.camX = clamp(G.player.x - VW * 0.4, 0, level.width * TILE - VW);
   G.camY = LH * TILE - VH;
   G.prevCamX = G.camX;
 }
 
 function spawnActors() {
-  const pos = G.bossCheckpoint ? level.bossRespawn : G.checkpointReached ? level.checkpoint : level.start;
+  const pos = G.bossCheckpoint ? level.boss.respawn : G.checkpointReached ? level.checkpoint : level.start;
   G.player = makePlayer(pos.tx * TILE + 3, (pos.ty + 1) * TILE - PLAYER_H);
   G.player.inv = G.checkpointReached ? 60 : 0;
   resetBoss();
@@ -67,7 +68,7 @@ function spawnActors() {
   G.pickups = [];
   G.platforms = level.platforms.map(makePlatform);
   G.bumps.clear();
-  G.time = LEVEL_TIME;
+  G.time = level.timeLimit;
   resetCamera();
   G.hitstop = 0;
   G.slowmo = 0;
@@ -79,7 +80,7 @@ function spawnActors() {
 }
 
 function resetGame() {
-  level = buildLevel();
+  loadLevel(G.levelId);
   G.score = 0;
   G.lives = 3;
   G.emberCount = 0;
@@ -111,9 +112,9 @@ function updateCamera() {
   G.lookWait = p.facing === G.lookDir ? 0 : G.lookWait + 1;
   if (G.lookWait > LOOK_TURN_DELAY) { G.lookDir = p.facing; G.lookWait = 0; }
   G.look = lerp(G.look, G.lookDir * 28 + p.vx * 6, 0.06);
-  // 魔王戰鎖定鏡頭於場地
-  const target = G.arenaLock ? LW * TILE - VW : p.x + p.w / 2 - VW * 0.45 + G.look;
-  G.camX = clamp(lerp(G.camX, target, 0.1), 0, LW * TILE - VW);
+  // 魔王戰時鏡頭固定在場地中央；場地可以在關卡的任何位置
+  const target = G.arenaLock ? (arenaLeft() + arenaRight() - VW) / 2 : p.x + p.w / 2 - VW * 0.45 + G.look;
+  G.camX = clamp(lerp(G.camX, target, 0.1), 0, level.width * TILE - VW);
 }
 
 function updatePlay() {
@@ -127,6 +128,7 @@ function updatePlay() {
   }
   // 魔王登場演出期間鎖住操作
   const c = bossIntroLock() ? EMPTY_CTRL : readControls();
+  updateHints(c);
   updatePlatforms();
   updatePlayer(G.player, c);
   updateEnemies();
@@ -147,30 +149,22 @@ function updatePlay() {
   if (G.time <= 0) { G.time = 0; killPlayer(false); }
 }
 
-const DYING_FRAMES = { fell: 70, hit: 100 };
+const DYING_FRAMES = 48; // 倒地到重來約 0.8 秒
+const DYING_FALL_START = 14; // 倒地後第幾格開始往下掉
 function updateDying() {
   const p = G.player;
-  if (!p.fell && G.stateTimer > 20) {
+  if (!p.fell && G.stateTimer > DYING_FALL_START) {
     p.vy = Math.min(p.vy + 0.3, 7);
     p.y += p.vy;
   }
-  // 掉坑重來快一點；被打倒保留較長的倒地演出
-  if (G.stateTimer < (p.fell ? DYING_FRAMES.fell : DYING_FRAMES.hit)) return;
+  if (G.stateTimer < DYING_FRAMES) return;
   if (G.lives <= 0) setState('gameover');
   else { spawnActors(); setState('play'); }
 }
 
 function updateClear() {
   const g = level.goal;
-  // 倒數中按確認鍵：剩餘時辰一次換成分數
-  if (G.stateTimer > 60 && G.time > 0 && startPressed()) skipTimeBonus();
-  else if (G.stateTimer > 60 && G.time <= 0) finalizeRecords();
-  if (G.stateTimer > 60 && G.time > 0) {
-    const dec = Math.min(G.time, 2);
-    G.time -= dec;
-    G.score += Math.round(dec * 25);
-    if (G.stateTimer % 4 === 0) SFX.tick();
-  }
+  if (!G.result.saved) settleScore();
   if (G.stateTimer % 40 === 0 && G.stateTimer < 400) {
     sparkle(g.tx * TILE + 8 + (Math.random() - 0.5) * 120, 60 + Math.random() * 80, 24,
       ['#ffd27a', '#ff9a6a', '#fff4d8'][Math.floor(Math.random() * 3)], '255,220,160');
@@ -178,30 +172,32 @@ function updateClear() {
   // 跳著碰到終點時繼續落地，不定格在空中
   updatePlayer(G.player, EMPTY_CTRL);
   updateCamera();
-  if (!resultReady()) return;
+  if (!screenReady()) return;
   if (startPressed()) startNewRun();
   else if (backPressed()) backToTitle();
 }
 
-const RESULT_READY = 90; // 結算／遊戲結束畫面至少停留的格數，避免連按誤觸
-const resultReady = () => G.stateTimer > RESULT_READY && G.time <= 0 && !!G.result && G.result.saved;
+// 剛進結算／失敗畫面的一小段時間不接受按鍵：避免戰鬥中的連按直接跳過
+const SCREEN_READY = 24;
+const screenReady = () => G.stateTimer > SCREEN_READY;
 
-// 跳過時辰加分倒數
-function skipTimeBonus() {
-  G.score += Math.round(G.time * 25);
+// 剩餘時辰換成分數，並保存最佳紀錄
+const POINTS_PER_SECOND = 25;
+function settleScore() {
+  G.score += Math.round(G.time * POINTS_PER_SECOND);
   G.time = 0;
-  SFX.tick();
+  finalizeRecords();
 }
 
-// 回標題鍵：鍵盤 Esc／P、觸控「暫停」鈕、手把斬鍵（手把的開始鍵與跳鍵用來再戰或接關）
-const backPressed = () => wasPressed(KEYS.pause) || Input.padPressed.attack;
+// 回標題鍵：鍵盤 T（Esc／P 也可以）、觸控「回標題」鈕、手把斬鍵
+const backPressed = () => wasPressed(KEYS.title) || wasPressed(KEYS.pause) || Input.padPressed.attack;
 
 function startNewRun() {
   if (!G.levelFresh) resetGame();
   G.levelFresh = false;
   resetCamera();
   setState('play');
-  G.toast = { text: '第一章　楓林晚照', life: 150 };
+  G.toast = { text: level.title, sub: level.chapter, life: 150 };
 }
 
 // 接關：命數回滿、從最近的驛站重來；分數減半，評等最高乙
@@ -212,18 +208,28 @@ function continueRun() {
   G.continued = true;
   spawnActors();
   setState('play');
-  G.toast = { text: '再　戰', life: 90 };
+  G.toast = { text: '再 戰', life: 90 };
 }
 
 function updateGameOver() {
-  if (G.stateTimer <= RESULT_READY) return;
+  if (!screenReady()) return;
   if (startPressed()) continueRun();
   else if (backPressed()) backToTitle();
 }
 
+function updatePaused() {
+  if (pausePressed() || startPressed()) setState('play');
+  else if (wasPressed(KEYS.title)) backToTitle();
+}
+
+// 標題畫面按任意鍵就開始（功能鍵除外）
+const TITLE_IGNORES = new Set([...KEYS.music, ...KEYS.pause, 'KeyQ', 'Backquote', 'Tab', 'F5', 'F11', 'F12']);
+const anyKeyPressed = () => Object.keys(Input.pressed)
+  .some((k) => !TITLE_IGNORES.has(k) && !/^(Meta|Control|Alt|Shift)/.test(k));
+
 function updateTitle() {
   G.camX = 40 + (Math.sin(G.frame * 0.003) * 0.5 + 0.5) * 520;
-  if (startPressed()) startNewRun();
+  if (startPressed() || anyKeyPressed()) startNewRun();
 }
 
 // 回標題時就重設關卡：標題背景不殘留上一局（已頂的方塊、倒地的主角），開始時也不必再建一次
@@ -256,7 +262,7 @@ function update() {
   switch (G.state) {
     case 'title': updateTitle(); break;
     case 'play': updatePlay(); break;
-    case 'paused': if (pausePressed()) setState('play'); break;
+    case 'paused': updatePaused(); break;
     case 'dying': updateDying(); break;
     case 'clear': updateClear(); break;
     case 'gameover': updateGameOver(); break;
@@ -283,7 +289,7 @@ function autoPause() {
 document.addEventListener('visibilitychange', () => { if (document.hidden) autoPause(); });
 window.addEventListener('blur', autoPause);
 
-// 畫質四級循環：流暢 → 標準 → 高 → 極致（Q 鍵或觸控「畫」）
+// 畫質四級循環：流暢 → 標準 → 高 → 極致（Q 鍵；一般不需要，卡頓時會自動降低解析度）
 const QUALITY_NAMES = ['流暢', '標準', '高（環境光遮蔽）', '極致（高解析陰影）'];
 function toggleQuality() {
   const next = (Render3D.quality + 1) % QUALITY_NAMES.length;
@@ -316,6 +322,7 @@ function frame(now) {
 }
 
 function boot() {
+  loadLevel(G.levelId); // 3D 場景的佈景依關卡寬度建立
   try {
     Render3D.init(gl);
   } catch (err) {
@@ -324,8 +331,9 @@ function boot() {
       '<p style="color:#f1e8d2;font:16px serif;position:absolute;top:40%;width:100%;text-align:center">此瀏覽器無法啟用 WebGL，請改用新版 Chrome／Edge／Safari／Firefox。</p>');
     return;
   }
+  setState('title');
   resize();
-  // 桌機與手機都預設高畫質；手機若卡頓可用右上「畫」切換成流暢
+  // 桌機與手機都預設高畫質；卡頓時自動降低解析度（src/render3d/autoscale.js）
   resetGame();
   requestAnimationFrame(frame);
 }

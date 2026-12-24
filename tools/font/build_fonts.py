@@ -22,7 +22,8 @@ import tempfile
 
 from fontTools.ttLib import TTFont
 
-UI_FILES = ['js/hud.js', 'js/main.js', 'js/entities.js', 'js/combat.js', 'js/guard.js', 'js/touch.js', 'js/boss.js', 'js/health.js', 'js/fullscreen.js', 'js/results.js']
+UI_FILES = ['js/ink.js', 'js/hud.js', 'js/screens.js', 'js/hints.js', 'js/main.js', 'js/entities.js', 'js/combat.js', 'js/guard.js', 'js/touch.js', 'js/boss.js', 'js/health.js', 'js/fullscreen.js', 'js/results.js']
+LEVEL_DIR = 'js/levels'  # 關卡檔裡的章節名、過關文字等也要納入
 EXTRA = '0123456789×/:：　・'
 HEADER = """'use strict';
 // ===== 介面字型（內嵌，離線可用）——由 tools/font/build_fonts.py 產生，請勿手動修改 =====
@@ -48,7 +49,8 @@ FOOTER = """
 
 def collect_chars(root):
     chars = set(EXTRA)
-    for path in UI_FILES:
+    levels = [f'{LEVEL_DIR}/{f}' for f in sorted(os.listdir(os.path.join(root, LEVEL_DIR))) if f.endswith('.js')]
+    for path in UI_FILES + levels:
         src = open(os.path.join(root, path), encoding='utf-8').read()
         src = re.sub(r'//[^\n]*', '', src)
         src = re.sub(r'/\*.*?\*/', '', src, flags=re.S)

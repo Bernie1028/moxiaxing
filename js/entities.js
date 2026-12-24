@@ -109,18 +109,27 @@ function makePlayer(x, y) {
   };
 }
 
-function makeEnemy(s) {
-  if (s.type === 'guard') return makeGuard(s);
-  if (s.type === 'bat') {
-    const x0 = s.tx * TILE;
-    const y0 = s.ty * TILE;
-    return { type: 'bat', x0, y0, x: x0, y: y0, w: 12, h: 9, t: hash2(s.tx, 2) * 200, active: false, dead: 0, vy: 0, kx: 0, facing: 1, flash: 0 };
-  }
+function makeBat(s) {
+  const x0 = s.tx * TILE;
+  const y0 = s.ty * TILE;
+  return { type: 'bat', x0, y0, x: x0, y: y0, w: 12, h: 9, t: hash2(s.tx, 2) * 200, active: false, dead: 0, vy: 0, kx: 0, facing: 1, flash: 0 };
+}
+
+function makeBlob(s) {
   return {
     type: 'blob', x: s.tx * TILE + 2, y: (s.ty + 1) * TILE - 15, w: 12, h: 15,
     vx: 0, vy: 0, kx: 0, dir: -1, active: false, dead: 0, flip: false, flash: 0, anim: hash2(s.tx, 1) * 60,
   };
 }
+
+// 敵人種類：關卡資料的 type 對應到建立與每格更新的函式；flying 表示不必站在地面上。
+// 新增敵人時在這裡登記，3D 模型則登記在 src/render3d/actors.js 的 createEnemy
+const ENEMIES = {
+  blob: { make: makeBlob, update: (e) => updateBlob(e) },
+  bat: { make: makeBat, update: (e) => updateBat(e), flying: true },
+  guard: { make: (s) => makeGuard(s), update: (e) => updateGuard(e) },
+};
+const makeEnemy = (s) => ENEMIES[s.type].make(s);
 
 function makePlatform(d) {
   const x0 = d.tx * TILE;
@@ -212,7 +221,7 @@ function addScore(n, x, y) {
 function collectEmber(x, y) {
   G.emberCount++;
   addScore(100, x, y - 6);
-  SFX.ember();
+  SFX.ember(x);
   sparkle(x, y, 8);
   if (G.emberCount % EXTRA_LIFE_EVERY === 0) {
     G.lives++;
@@ -284,7 +293,7 @@ function applyJump(p, c) {
     p.ride = null;
     p.stretch = 1;
     p.jumpCuttable = true;
-    SFX.jump();
+    SFX.jump(p.x);
     puff(p.x + p.w / 2, p.y + p.h, 4);
   }
   // 小跳：自己起跳後、還在快速上升時放開跳鍵，截斷上升速度（踏頂反彈與受傷擊退不受影響）
@@ -372,9 +381,7 @@ function updateEnemies() {
       if (e.x > G.camX + VW + 32) continue;
       e.active = true;
     }
-    if (e.type === 'blob') updateBlob(e);
-    else if (e.type === 'guard') updateGuard(e);
-    else updateBat(e);
+    ENEMIES[e.type].update(e);
   }
   updateLaunched();
   G.enemies = G.enemies.filter((e) => !(e.dead > 40 && !e.flip) && e.y < LH * TILE + 64);
@@ -388,7 +395,7 @@ function defeatEnemy(e, flip, dir = 0) {
   e.kx = dir * 3.6;
   e.flash = 3; // 命中停頓期間也會維持，太長會把刀光蓋掉
   inkScatter(e);
-  SFX.demonDie();
+  SFX.demonDie(e.x);
 }
 
 function stomp(p, e) {
@@ -400,7 +407,7 @@ function stomp(p, e) {
   p.vy = readControls().jump ? -PHYS.stompHold : -PHYS.stomp;
   p.stretch = 1;
   hitSpark(e.x + e.w / 2, e.y + 2, 0);
-  SFX.stomp();
+  SFX.stomp(e.x);
   G.hitstop = HITSTOP.stomp;
   G.shake = Math.max(G.shake, 3);
 }
@@ -410,12 +417,12 @@ function bumpTile(tx, ty) {
   const t = tileAt(tx, ty);
   if (t === '?') {
     level.grid[ty][tx] = 'U';
-    SFX.rune();
+    SFX.rune(tx * TILE);
     spawnParticle({ kind: 'ember', x: tx * TILE + 8, y: ty * TILE - 4, vy: -3.6, g: 0.2, life: 30, glow: '255,180,90' });
     collectEmber(tx * TILE + 8, ty * TILE - 10);
     G.hitstop = Math.max(G.hitstop, HITSTOP.bump);
   } else {
-    SFX.bump();
+    SFX.bump(tx * TILE);
   }
   if (t === '?' || t === 'B') G.bumps.set(tx + ',' + ty, 10);
   G.shake = Math.max(G.shake, 1.5);
@@ -484,7 +491,7 @@ function checkInteractions() {
     sparkle(cp.tx * TILE + 8, (cp.ty + 1) * TILE - 40, 16, '#b8432f', null);
     G.toast = { text: '抵達驛站', life: 120 };
   }
-  if (G.bossDefeated && p.x + p.w >= level.goal.tx * TILE - 6) reachGoal();
+  if (goalOpen() && p.x + p.w >= level.goal.tx * TILE - 6) reachGoal();
 }
 
 function killPlayer(fell) {
@@ -505,7 +512,7 @@ function reachGoal() {
   const g = level.goal;
   rateRun();
   // 剩餘時辰換分改以整場用時計算：時辰每條命重算，若直接用 G.time，失手一次反而加分更多
-  G.time = Math.min(G.time, Math.max(0, LEVEL_TIME - G.runFrames / 60));
+  G.time = Math.min(G.time, Math.max(0, level.timeLimit - G.runFrames / 60));
   G.goalLit = true;
   G.player.vx = 0;
   G.player.attack = 0;

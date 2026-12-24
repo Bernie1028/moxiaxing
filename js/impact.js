@@ -54,7 +54,7 @@ function strikeByBody(e, target) {
   const y = target.y + target.h / 2;
   registerHit();
   hitSpark(x, y, dir);
-  SFX.hit();
+  SFX.hit(x);
   G.hitstop = Math.max(G.hitstop, HITSTOP.stomp);
   G.shake = Math.max(G.shake, 5);
   if (target.type === 'guard') { staggerGuard(target, dir, 1.7); return; }

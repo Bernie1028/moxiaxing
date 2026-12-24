@@ -11,7 +11,6 @@ const SAFE = { l: 0, r: 0 };
 const TILE = 16;
 const STEP = 1 / 60; // 固定物理步長
 const LIFT = 2;      // 角色往上偏移，站在方塊「頂面」中央，營造立體感
-const LEVEL_TIME = 180;
 
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -29,13 +28,14 @@ function overlap(a, b) {
 // 全域遊戲狀態
 const G = {
   state: 'title',
+  levelId: 'ch1', // 目前遊玩的關卡（js/levels/）
   stateTimer: 0,
   frame: 0,
   score: 0,
   lives: 3,
   emberCount: 0,
   totalEmbers: 0,
-  time: LEVEL_TIME,
+  time: 0, // 剩餘時辰（秒）；每條命從 level.timeLimit 起算
   camX: 0,
   prevCamX: 0, // 上一個物理步的鏡頭位置（畫面插值用）
   camY: 0,
@@ -47,7 +47,7 @@ const G = {
   slowmo: 0, // 慢動作剩餘幀數（彈刀）
   punch: 0, // 重擊時鏡頭推近的程度（1 → 0）
   chain: { n: 0, t: 0, pop: 0 }, // 連擊數、剩餘時間、數字彈跳（impact.js）
-  musicOn: true, // 背景音樂（M 鍵或「音」切換）
+  musicOn: true, // 背景音樂（M 鍵切換）
   player: null,
   enemies: [],
   pickups: [], // 回氣丹（health.js）
@@ -89,6 +89,7 @@ const KEYS = {
   attack: ['KeyX', 'KeyJ', 'KeyC'],
   start: ['Enter', 'NumpadEnter', 'Space'],
   pause: ['KeyP', 'Escape'],
+  title: ['KeyT'], // 暫停、失敗、過關畫面回標題
   music: ['KeyM'],
 };
 const BLOCKED_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space']);

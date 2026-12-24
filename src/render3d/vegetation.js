@@ -89,7 +89,7 @@ function groundFlora(group, tops) {
 
 // 楓樹／銀杏：樹幹、分枝、內層樹冠＋楓葉卡片（見 trees.js）
 function trees(group) {
-  buildMapleTrees(group, LW, (k) => backTreeColor(AUTUMN[k]));
+  buildMapleTrees(group, (k) => backTreeColor(AUTUMN[k]));
 }
 
 // 竹林：平時零星幾叢，竹海段（四）種成一大片；竹節與竹葉分開繪製
@@ -97,7 +97,7 @@ const BAMBOO_CLUMPS = 9;
 const GROVE = { from: 97, to: 135, clumps: 30 };
 function bamboo(group) {
   const clumps = [];
-  for (let g = 0; g < BAMBOO_CLUMPS; g++) clumps.push([8 + g * (LW / BAMBOO_CLUMPS) + hash2(g, 41) * 6, -6.5 - hash2(41, g) * 4, 5]);
+  for (let g = 0; g < BAMBOO_CLUMPS; g++) clumps.push([8 + g * (level.width / BAMBOO_CLUMPS) + hash2(g, 41) * 6, -6.5 - hash2(41, g) * 4, 5]);
   for (let g = 0; g < GROVE.clumps; g++) {
     const deep = g % 4 !== 0;
     clumps.push([GROVE.from + (g + hash2(g, 44)) * ((GROVE.to - GROVE.from) / GROVE.clumps), deep ? -14 - hash2(44, g) * 11 : -7 - hash2(44, g) * 3, deep ? 9 : 5]);
@@ -176,7 +176,7 @@ function rockGeometry() {
 function rocks(group) {
   const list = [];
   for (let i = 0; i < 40; i++) {
-    const x = hash2(i, 61) * LW;
+    const x = hash2(i, 61) * level.width;
     const z = -3 - hash2(61, i) * 12;
     if (inStream(x, z, 0.4) || nearPit(x, 1)) continue; // 坑緣中央不放大石，免得像落腳點
     list.push({
@@ -194,7 +194,7 @@ const FOREGROUND_CLEAR = 3;
 function foreground(group) {
   const cards = [];
   for (let i = 0; i < FOREGROUND_COUNT; i++) {
-    const x = (i + hash2(i, 71)) * (LW / FOREGROUND_COUNT);
+    const x = (i + hash2(i, 71)) * (level.width / FOREGROUND_COUNT);
     const zone = zoneAt(x);
     if (hash2(i, 77) > 0.35 + zone.maple) continue;
     const low = hash2(i, 72) < 0.6;

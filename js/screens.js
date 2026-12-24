@@ -1,0 +1,51 @@
+'use strict';
+// ===== 遊玩以外的畫面：標題、暫停、失敗、過關 =====
+// 共同規則：一個大字主題、一個下一步（按鍵或點畫面都能繼續），「回標題」放在角落。
+const breathe = () => 0.82 + 0.18 * Math.sin(G.frame * 0.06); // 「下一步」文字緩慢明滅
+
+function drawTitle() {
+  text('墨俠行', VW / 2, 92, 74);
+  seal('俠', VW / 2 + 128, 112, 17);
+  faded(breathe(), () => text('啟 程', VW / 2, 212, 20));
+}
+
+const SCREENS = {
+  paused() {
+    wash(0.5);
+    text('暫 停', VW / 2, 118, 44);
+    drawNext('繼 續');
+  },
+  gameover() {
+    wash(Math.min(0.7, G.stateTimer / 60));
+    text('勝敗乃兵家常事', VW / 2, 118, 34);
+    if (screenReady()) drawNext('再 戰');
+  },
+  clear() {
+    wash(Math.min(0.55, G.stateTimer / 60));
+    text(level.clearText, VW / 2, 80, 42);
+    drawResult();
+    if (screenReady()) drawNext('再 戰');
+  },
+};
+
+function drawScreen() {
+  const draw = SCREENS[G.state];
+  if (draw) draw();
+}
+
+function drawNext(label) {
+  faded(breathe(), () => text(label, VW / 2, 228, 20));
+  // 觸控裝置用的「回標題」是真正的按鈕（touch.js），這裡只畫鍵盤說明
+  const back = hint('T　回標題', '');
+  if (back) text(back, VW - SAFE.r - 16, 20, SMALL_TEXT, MOONLIT, { align: 'right' });
+}
+
+// 評等印章、用時與銅錢；最下面一行是新紀錄，與怎樣拿到下一級
+function drawResult() {
+  const r = G.result;
+  if (!r) return;
+  seal(r.grade, VW / 2, 132, 42);
+  text(`${formatTime(r.sec)}　　銅錢 ${G.emberCount} / ${G.totalEmbers}`, VW / 2, 173, 12);
+  const note = [r.newTime && '新紀錄', r.hint].filter(Boolean).join('　');
+  if (note) text(note, VW / 2, 193, SMALL_TEXT, EMBER);
+}

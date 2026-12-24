@@ -260,7 +260,7 @@ export function createBossFx(scene) {
 
   function update(t, glows) {
     const b = G.boss;
-    const groundY = wy(arenaGround());
+    const groundY = b ? wy(arenaGround()) : 0; // 沒有魔王的關卡用不到
     const pulse = 0.5 + 0.5 * Math.sin(t * 0.5);
     line.visible = !!b && b.state === 'windCharge';
     wall.visible = line.visible;

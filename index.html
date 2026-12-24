@@ -21,24 +21,32 @@
   <!-- 介面（透明 2D 畫布，疊在上方） -->
   <canvas id="screen"></canvas>
   <!-- 一般 script（非 module），雙擊 file:// 即可執行，免伺服器 -->
-  <script src="js/core.js?v=1d5f5d7e"></script>
+  <script src="js/core.js?v=5180050e"></script>
   <!-- 介面字型：大字行書、小字楷書（內嵌，由 tools/font/build_fonts.py 產生） -->
-  <script src="js/fonts.js?v=5920519c"></script>
-  <script src="js/audio.js?v=38f0adec"></script>
-  <script src="js/level.js?v=dfab55b4"></script>
-  <script src="js/entities.js?v=78a96970"></script>
-  <script src="js/combat.js?v=02ddc550"></script>
-  <script src="js/impact.js?v=382a9832"></script>
-  <script src="js/guard.js?v=2fb071d9"></script>
-  <script src="js/results.js?v=a1c76339"></script>
+  <script src="js/fonts.js?v=16569a03"></script>
+  <script src="js/audio.js?v=dd52dee0"></script>
+  <script src="js/sfx.js?v=623de34c"></script>
+  <script src="js/level.js?v=ca105157"></script>
+  <script src="js/levelBuilder.js?v=e78616d4"></script>
+  <script src="js/entities.js?v=50f49ce8"></script>
+  <script src="js/combat.js?v=8625b6a4"></script>
+  <script src="js/impact.js?v=866d9820"></script>
+  <script src="js/guard.js?v=97a136d6"></script>
+  <script src="js/results.js?v=36a10ce2"></script>
   <script src="js/health.js?v=a5f0b3ae"></script>
-  <script src="js/boss.js?v=a3a6b7a9"></script>
-  <script src="js/hud.js?v=d7fc3e7d"></script>
+  <script src="js/boss.js?v=688e41ab"></script>
+  <!-- 關卡資料：載入順序就是章節順序 -->
+  <script src="js/levels/ch1.js?v=256c10ba"></script>
+  <!-- 介面：筆墨工具、遊玩中、其他畫面、情境教學 -->
+  <script src="js/ink.js?v=3551aecf"></script>
+  <script src="js/hud.js?v=6b804190"></script>
+  <script src="js/screens.js?v=87978352"></script>
+  <script src="js/hints.js?v=41eedda0"></script>
   <!-- 手機觸控按鈕（觸控裝置才顯示） -->
-  <script src="js/touch.js?v=2e712ed1"></script>
-  <script src="js/fullscreen.js?v=25059745"></script>
+  <script src="js/touch.js?v=8d8c0a8e"></script>
+  <script src="js/fullscreen.js?v=418d7005"></script>
   <!-- 3D 繪圖：由 src/render3d 以 esbuild 打包（npm run build） -->
-  <script src="dist/render3d.js?v=081fd052"></script>
-  <script src="js/main.js?v=e9bd8792"></script>
+  <script src="dist/render3d.js?v=faa6b92c"></script>
+  <script src="js/main.js?v=b03c4c3f"></script>
 </body>
 </html>

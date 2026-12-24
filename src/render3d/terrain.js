@@ -18,8 +18,8 @@ const EARTH = new THREE.Color('#8a5c3a');
 function runs(tops) {
   const out = [];
   let start = -1;
-  for (let x = 0; x <= LW; x++) {
-    const has = x < LW && tops[x] >= 0;
+  for (let x = 0; x <= level.width; x++) {
+    const has = x < level.width && tops[x] >= 0;
     if (has && start < 0) start = x;
     if (!has && start >= 0) { out.push([start, x - 1]); start = -1; }
   }
@@ -30,7 +30,7 @@ function runs(tops) {
 function runShape(tops, x0, x1) {
   const H = (x) => LH - tops[x];
   const left = x0 === 0 ? -EDGE : x0;
-  const right = x1 === LW - 1 ? LW + EDGE : x1 + 1;
+  const right = x1 === level.width - 1 ? level.width + EDGE : x1 + 1;
   const pts = [[left, BOTTOM], [left, H(x0)]];
   for (let x = x0; x <= x1; x++) {
     pts.push([x === x1 ? right : x + 1, H(x)]);
@@ -140,7 +140,7 @@ function buildFringe(group, tops) {
 function collectBlocks() {
   const out = { B: [], rune: [], plank: [], spike: [] };
   for (let ty = 0; ty < LH; ty++) {
-    for (let tx = 0; tx < LW; tx++) {
+    for (let tx = 0; tx < level.width; tx++) {
       const c = level.grid[ty][tx];
       if (c === 'B') out.B.push({ tx, ty });
       else if (c === '?' || c === 'U') out.rune.push({ tx, ty });

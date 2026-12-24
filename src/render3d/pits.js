@@ -12,7 +12,7 @@ const BANK_FADE = 8; // 再往外逐漸降回地坪
 // 每一欄的地面頂端列（沒有地面為 -1）
 export function columnTops() {
   const tops = [];
-  for (let tx = 0; tx < LW; tx++) {
+  for (let tx = 0; tx < level.width; tx++) {
     let top = -1;
     for (let ty = 0; ty < LH; ty++) if (level.grid[ty][tx] === '#') { top = ty; break; }
     tops.push(top);
@@ -26,11 +26,11 @@ export function pits() {
   if (cache) return cache;
   const tops = columnTops();
   cache = [];
-  for (let x = 1; x < LW; x++) {
+  for (let x = 1; x < level.width; x++) {
     if (tops[x] >= 0 || tops[x - 1] < 0) continue;
     let end = x;
-    while (end < LW && tops[end] < 0) end++;
-    if (end < LW) cache.push({ x0: x, x1: end, rim: Math.min(LH - tops[x - 1], LH - tops[end]) - RIM_DROP });
+    while (end < level.width && tops[end] < 0) end++;
+    if (end < level.width) cache.push({ x0: x, x1: end, rim: Math.min(LH - tops[x - 1], LH - tops[end]) - RIM_DROP });
   }
   return cache;
 }

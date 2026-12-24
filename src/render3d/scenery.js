@@ -244,7 +244,7 @@ export function createScenery(scene) {
   scene.background = sky.tex;
   const group = new THREE.Group();
   scene.add(group);
-  const cx = LW / 2;
+  const cx = level.width / 2;
 
   // 夕陽
   const sun = new THREE.Group();

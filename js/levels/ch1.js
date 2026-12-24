@@ -1,0 +1,138 @@
+'use strict';
+// ===== 第一章　楓林晚照 =====
+// 座標單位是格：x 由左往右、y 由上往下；一般地面頂端在第 14 列，站在上面的東西寫 y: 13。
+// 各欄位的寫法見 docs/levels.md。
+defineLevel({
+  id: 'ch1',
+  chapter: '第一章',
+  title: '楓林晚照',
+  clearText: '劍 塚 得 劍',
+  width: 190,
+  timeLimit: 180, // 每條命的時限（秒）
+  rating: { fastSec: 90, okSec: 140 }, // 用時評分：幾秒內得 2 分、1 分
+
+  start: { x: 2, y: 13 },
+  checkpoint: { x: 74, y: 13 },
+  goal: { x: 185, y: 13 },
+  boss: {
+    type: 'taotie',
+    x: 177, y: 13,
+    arena: [163, 183], // 進場後鎖住鏡頭與兩側；擊敗後解除
+    respawn: { x: 158, y: 9 }, // 魔王戰失手後從這裡重來
+    defeatText: '凶獸伏誅　劍塚封印已解',
+  },
+
+  sections: [
+    {
+      name: '起點草原',
+      ground: [0, 24],
+      tiles: [
+        { x: 9, y: 10, row: '?B?B?' },
+        { x: 11, y: 6, row: '?' },
+      ],
+      coins: [{ x: [5, 7], y: 12 }, { x: 25, y: 11 }, { x: 26, y: 10 }, { x: 27, y: 11 }],
+      enemies: [{ type: 'blob', x: 19, y: 13 }],
+      props: [{ type: 'lamp', x: 0, y: 13 }, { type: 'stone', x: 6, y: 13 }, { type: 'lamp', x: 16, y: 13 }],
+    },
+    {
+      name: '小高台', // 前面是坑 25–27
+      ground: [28, 45],
+      tiles: [{ x: [36, 40], y: [12, 13], fill: '#' }],
+      coins: [{ x: [37, 39], y: 10 }],
+      enemies: [{ type: 'blob', x: 33, y: 13 }, { type: 'blob', x: 39, y: 11 }, { type: 'blob', x: 44, y: 13 }],
+      props: [{ type: 'lamp', x: 30, y: 13 }, { type: 'stone', x: 42, y: 13 }],
+    },
+    {
+      name: '木棧板', // 坑 46–50
+      tiles: [{ x: 47, y: 11, row: '===' }],
+      coins: [{ x: [47, 49], y: 9 }],
+    },
+    {
+      name: '石柱與蝙蝠',
+      ground: [51, 62],
+      tiles: [
+        { x: 54, y: [12, 13], fill: 'B' },
+        { x: 59, y: [11, 13], fill: 'B' },
+      ],
+      coins: [{ x: 54, y: 10 }, { x: 59, y: 9 }],
+      enemies: [{ type: 'blob', x: 57, y: 13 }, { type: 'bat', x: 57, y: 8 }],
+      props: [{ type: 'lamp', x: 52, y: 13 }, { type: 'stone', x: 61, y: 13 }],
+    },
+    {
+      name: '大坑浮石', // 坑 63–71
+      platforms: [{ x: 64, y: 12, range: 4, speed: 0.02 }],
+      coins: [{ x: [65, 69], y: 9 }],
+    },
+    {
+      name: '驛站',
+      ground: [72, 92],
+      tiles: [
+        { x: 80, y: 13, row: '^^^' },
+        { x: 85, y: 10, row: '?B?' },
+        { x: 88, y: 7, row: '====' },
+      ],
+      coins: [{ x: [80, 82], y: 10 }, { x: [88, 91], y: 5 }],
+      enemies: [
+        { type: 'blob', x: 78, y: 13 },
+        { type: 'guard', x: 88, y: 13 }, // 第一隻持盾墨俑：平地單獨出現，讓玩家學會破盾
+      ],
+      props: [{ type: 'lamp', x: 77, y: 13 }, { type: 'stone', x: 84, y: 13 }, { type: 'lamp', x: 92, y: 13 }],
+    },
+    {
+      name: '驛道缺口', // 坑 93–97
+      tiles: [{ x: 94, y: 11, row: '==' }],
+      coins: [{ x: [94, 95], y: 9 }],
+    },
+    {
+      name: '山丘',
+      ground: [98, 124],
+      stairs: [{ x: 102, steps: 4 }],
+      tiles: [
+        { x: [106, 113], y: [10, 13], fill: '#' },
+        { x: 114, y: [11, 13], fill: '#' },
+        { x: 115, y: [12, 13], fill: '#' },
+        { x: 116, y: 13, fill: '#' },
+        { x: 108, y: 6, row: 'B?B' },
+      ],
+      coins: [{ x: [107, 112], y: 8 }],
+      enemies: [{ type: 'blob', x: 110, y: 9 }, { type: 'guard', x: 121, y: 13 }, { type: 'bat', x: 118, y: 7 }],
+      props: [
+        { type: 'lamp', x: 99, y: 13 }, { type: 'stone', x: 107, y: 9 },
+        { type: 'lamp', x: 112, y: 9 }, { type: 'stone', x: 121, y: 13 },
+      ],
+    },
+    {
+      name: '雙浮石', // 坑 125–133
+      platforms: [
+        { x: 125, y: 12, range: 2, speed: 0.025 },
+        { x: 129, y: 10, range: 3, speed: 0.03, phase: Math.PI },
+      ],
+      coins: [{ x: [126, 127], y: 10 }, { x: [130, 132], y: 8 }],
+    },
+    {
+      name: '尖刺與蝙蝠群',
+      ground: [134, 152],
+      tiles: [
+        { x: 138, y: 10, row: 'B?B' },
+        { x: 143, y: 13, row: '^^' },
+      ],
+      coins: [{ x: [143, 144], y: 10 }],
+      enemies: [
+        { type: 'blob', x: 141, y: 13 }, { type: 'guard', x: 149, y: 13 },
+        { type: 'bat', x: 145, y: 8 }, { type: 'bat', x: 150, y: 9 },
+      ],
+      props: [
+        { type: 'lamp', x: 135, y: 13 }, { type: 'stone', x: 137, y: 13 },
+        { type: 'lamp', x: 146, y: 13 }, { type: 'stone', x: 152, y: 13 },
+      ],
+    },
+    {
+      name: '古廟與劍塚', // 階梯、魔王場地 163–183、終點
+      ground: [153, 189],
+      stairs: [{ x: 155, steps: 7 }],
+      tiles: [{ x: 162, y: [7, 13], fill: '#' }],
+      coins: [{ x: 156, y: 10 }, { x: 158, y: 8 }, { x: 160, y: 6 }],
+      props: [{ type: 'lamp', x: 158, y: 9 }, { type: 'lamp', x: 166, y: 13 }, { type: 'stone', x: 175, y: 13 }],
+    },
+  ],
+});

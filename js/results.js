@@ -1,13 +1,13 @@
 'use strict';
 // ===== 過關評等與最佳紀錄 =====
 // 評等依「用時、銅錢收集率、受傷與死亡」三項各給 0～2 分：5 分以上甲、3 分以上乙、其餘丙。
-// 接關過的評等最高乙。結算時顯示各項得分，並提示「怎樣可以拿到下一級」。
+// 接關過的評等最高乙。結算時提示「怎樣可以拿到下一級」。
 // 最佳分數、最快用時與最佳評等存在瀏覽器（localStorage）；無痕模式或被封鎖時只是不保存，不影響遊玩。
 
-const RATING = { fastSec: 90, okSec: 140, coinsGood: 0.8, coinsOk: 0.5, hurtsOk: 3 };
+// 用時的標準每關不同，寫在關卡資料的 rating
+const RATING = { coinsGood: 0.8, coinsOk: 0.5, hurtsOk: 3 };
 const GRADE_PTS = { 甲: 5, 乙: 3 };
 const GRADE_RANK = { 甲: 3, 乙: 2, 丙: 1 };
-const PART_MARK = ['△', '○', '◎']; // 0、1、2 分
 const RECORD_KEY = 'moxiaxing.records.v1';
 
 function loadRecords() {
@@ -35,14 +35,14 @@ function saveRecords(rec) {
   }
 }
 
-function speedPts(sec) { return sec <= RATING.fastSec ? 2 : sec <= RATING.okSec ? 1 : 0; }
+function speedPts(sec) { return sec <= level.rating.fastSec ? 2 : sec <= level.rating.okSec ? 1 : 0; }
 function coinPts(rate) { return rate >= RATING.coinsGood ? 2 : rate >= RATING.coinsOk ? 1 : 0; }
 function hurtPts(hurts, deaths) { return hurts === 0 && deaths === 0 ? 2 : hurts <= RATING.hurtsOk ? 1 : 0; }
 
 // 每一項「往上提升一級或兩級」各要做到什麼
 function improvements(sec, coins, total, parts) {
   const list = [];
-  const speedTargets = [RATING.okSec, RATING.fastSec];
+  const speedTargets = [level.rating.okSec, level.rating.fastSec];
   for (let to = parts.speed + 1; to <= 2; to++) {
     list.push({ kind: 'speed', gain: to - parts.speed, text: `再快 ${Math.ceil(sec - speedTargets[to - 1])} 秒` });
   }
@@ -108,21 +108,6 @@ function finalizeRecords() {
   };
   r.saved = true;
   saveRecords(r.best);
-  summaryCache = null;
-}
-
-// 標題畫面用：有過關紀錄時回傳一行摘要，沒有則回傳空字串（每格都會呼叫，結果快取到下次存檔）
-let summaryCache = null;
-function recordSummary() {
-  if (summaryCache !== null) return summaryCache;
-  const best = loadRecords();
-  summaryCache = best.bestGrade
-    ? `最佳評等 ${best.bestGrade}　最高分 ${best.bestScore}　最快 ${formatTime(best.bestTime)}` : '';
-  return summaryCache;
-}
-
-function partMarks(parts) {
-  return `速 ${PART_MARK[parts.speed]}　錢 ${PART_MARK[parts.coin]}　傷 ${PART_MARK[parts.hurt]}`;
 }
 
 function formatTime(sec) {

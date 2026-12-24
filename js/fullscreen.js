@@ -1,7 +1,7 @@
 'use strict';
 // ===== 手機全螢幕 =====
 // Android：瀏覽器只在「放開手指」（pointerup／touchend／click）時認定為使用者操作，
-//   在按下時要求全螢幕常被拒絕；因此改在放開時要求，並提供「滿版」按鈕可隨時重試。
+//   在按下時要求全螢幕常被拒絕；因此改在開始遊戲那一下「放開」時要求。
 // iOS Safari：iPhone 不支援網頁全螢幕，改提示「加入主畫面」，從主畫面開啟即為全螢幕。
 // 注意：main.js 宣告了全域 const screen（介面畫布），這裡必須用 window.screen
 
@@ -38,19 +38,14 @@ function enterFullscreen() {
   }
 }
 
-function exitFullscreen() {
-  if (document.exitFullscreen) document.exitFullscreen().catch(() => {});
-  else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
-}
-
 // ---------- iOS：加入主畫面提示 ----------
 function hintClosed() {
   try { return window.localStorage.getItem(HINT_KEY) === '1'; } catch (err) { return false; }
 }
 
-function showIOSHint(force) {
+function showIOSHint() {
   const el = document.getElementById('t-ios-hint');
-  if (!el || FS.standalone || (!force && hintClosed())) return;
+  if (!el || FS.standalone || hintClosed()) return;
   el.style.display = 'flex';
 }
 
@@ -61,12 +56,13 @@ function closeIOSHint() {
 }
 
 const FS_CSS = `
-  #t-full { right: calc(196px + env(safe-area-inset-right)); }
   #t-ios-hint { position: fixed; left: 50%; top: calc(12px + env(safe-area-inset-top)); transform: translateX(-50%);
     display: none; align-items: center; gap: 10px; max-width: 86vw; padding: 8px 12px; border-radius: 10px;
     background: rgba(20,16,14,0.85); border: 1px solid rgba(241,232,210,0.5); color: #f1e8d2; pointer-events: auto;
     font: 14px/1.5 "Kaiti TC", "STKaiti", serif; z-index: 6; }
   #t-ios-hint b { color: #ffcf7a; font-weight: 400; }
+  /* 只在標題提示，不打斷遊玩 */
+  body:not([data-state=title]) #t-ios-hint { display: none !important; }
   #t-ios-close { flex: none; width: 28px; height: 28px; border-radius: 50%; border: 1px solid rgba(241,232,210,0.5);
     display: flex; align-items: center; justify-content: center; }
 `;
@@ -77,32 +73,19 @@ function buildFullscreenUI() {
   const style = document.createElement('style');
   style.textContent = FS_CSS;
   document.head.appendChild(style);
-  // 「滿版」按鈕：Android 進出全螢幕；iOS 顯示加入主畫面的說明
   const needsHomeScreen = FS.isIOS && !FS.standalone && !fsSupported(); // iPhone Safari：不支援網頁全螢幕
-  if (fsSupported() || needsHomeScreen) {
-    const btn = document.createElement('div');
-    btn.id = 't-full';
-    btn.className = 'tbtn tsmall';
-    btn.textContent = '滿版';
-    btn.addEventListener('click', (e) => {
-      e.preventDefault();
-      if (!fsSupported()) { showIOSHint(true); return; }
-      if (fsElement()) exitFullscreen(); else enterFullscreen();
-    });
-    root.appendChild(btn);
-  }
   if (needsHomeScreen) {
     const hint = document.createElement('div');
     hint.id = 't-ios-hint';
     hint.innerHTML = '<span>iPhone 的 Safari 不支援網頁全螢幕：點下方 <b>分享</b> → <b>加入主畫面</b>，從主畫面開啟即可全螢幕遊玩</span><span id="t-ios-close">✕</span>';
     hint.querySelector('#t-ios-close').addEventListener('click', closeIOSHint);
     root.appendChild(hint);
-    showIOSHint(false);
+    showIOSHint();
   }
   // 開始遊戲那一下（手指放開時）自動要求全螢幕一次
   document.addEventListener('pointerup', (e) => {
     if (e.pointerType !== 'touch' || FS.autoTried || !fsSupported()) return;
-    if (e.target.closest && e.target.closest('#t-full, #t-ios-hint')) return;
+    if (e.target.closest && e.target.closest('#t-ios-hint')) return;
     FS.autoTried = true;
     enterFullscreen();
   });

@@ -44,11 +44,11 @@ const GUARD_STATES = {
     if (Math.sign(dx) !== e.dir) return 0;
     const gap = Math.abs(dx) - (e.w + p.w) / 2;
     if (gap > GUARD.stopGap) return e.dir * GUARD.speed;
-    if (e.rest === 0) { setGuardState(e, 'wind'); SFX.guardWind(); }
+    if (e.rest === 0) { setGuardState(e, 'wind'); SFX.guardWind(e.x); }
     return 0;
   },
   wind(e) {
-    if (e.t >= GUARD.wind) { setGuardState(e, 'thrust'); SFX.guardThrust(); }
+    if (e.t >= GUARD.wind) { setGuardState(e, 'thrust'); SFX.guardThrust(e.x); }
     return 0;
   },
   thrust(e) {
@@ -103,7 +103,7 @@ function hurtGuard(p, e, s) {
   if (e.hp <= 0) {
     defeatEnemy(e, false, p.facing);
     scoreSlashKill(p, e, GUARD.bonus);
-    SFX.guardShatter();
+    SFX.guardShatter(e.x);
     return;
   }
   e.flash = 6;
@@ -116,7 +116,7 @@ function slashGuard(p, e) {
   const shielded = frontal && e.state !== 'stagger';
   if (shielded && !s.heavy) { blockSlash(p, e); return; }
   if (shielded) {
-    SFX.guardBreak();
+    SFX.guardBreak(e.x);
     sparkle(e.x + e.w / 2 + e.dir * 8, e.y + 10, 10, '#c9b48a', null);
     staggerGuard(e, p.facing, s.knock);
   }
@@ -130,7 +130,7 @@ function blockSlash(p, e) {
   p.vx = -p.facing * GUARD.blockPush;
   spawnParticle({ kind: 'ring', x, y: e.y + 9, life: 8, size: 3 });
   sparkle(x, e.y + 9, 5, '#fff1c8', '255,220,150');
-  SFX.block();
+  SFX.block(e.x);
   G.hitstop = Math.max(G.hitstop, GUARD.blockHitstop);
   if (G.guardHinted) return;
   G.guardHinted = true;
@@ -142,7 +142,7 @@ function stompGuard(p, e) {
   e.blockT = 8;
   p.vy = readControls().jump ? -PHYS.stompHold : -PHYS.stomp;
   p.stretch = 1;
-  SFX.block();
+  SFX.block(e.x);
 }
 
 // 回傳 false 表示主角被擊倒

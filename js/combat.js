@@ -39,7 +39,7 @@ function startSlash(p, c, step) {
   p.hitIds = new Set();
   p.landed = false; // 這一刀有沒有斬中（斬中才能提早接招或跳開）
   p.rush = p.onGround && Math.abs(p.vx) >= IMPACT.rushSpeed;
-  SFX[SLASHES[step].sfx]();
+  SFX[SLASHES[step].sfx](p.x);
   if (p.onGround && canLunge(p)) p.vx += p.facing * SLASHES[step].lunge;
 }
 
@@ -101,7 +101,7 @@ function parryEffect(x, y, dir) {
     const s = 3.5 + Math.random() * 2.5;
     spawnParticle({ kind: 'streak', x, y, vx: Math.cos(a) * s + dir, vy: Math.sin(a) * s, drag: 0.82, life: 12 + Math.random() * 6, color: '#fff8e0', glow: '255,226,150' });
   }
-  SFX.perfectParry();
+  SFX.perfectParry(x);
   buzz(BUZZ.parry);
   G.hitstop = Math.max(G.hitstop, PARRY.hitstop);
   G.slowmo = PARRY.slowmo;
@@ -120,8 +120,8 @@ function hitFeedback(p, x, y) {
   p.landed = true;
   registerHit();
   hitSpark(x, y, p.facing, power);
-  if (power) SFX.heavyHit();
-  else SFX.hit();
+  if (power) SFX.heavyHit(x);
+  else SFX.hit(x);
   buzz(power ? BUZZ.heavy : BUZZ.light);
   if (power) G.punch = 1;
   G.hitstop = power ? Math.max(s.hitstop, IMPACT.rushHitstop) : s.hitstop;

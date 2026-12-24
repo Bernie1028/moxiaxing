@@ -67,7 +67,7 @@ export function createCamera() {
       lastPlayer = p;
     }
     const wantY = p && G.state !== 'title' ? lerp(p.prevY, p.y, alpha) + p.h / 2 - halfH * PLAYER_BELOW_CENTER : G.camY + VH / 2;
-    follow.x = smooth(follow.x, clamp(targetX(cam2D, alpha), halfW, LW * TILE - halfW), ease(FOLLOW_X, dt));
+    follow.x = smooth(follow.x, clamp(targetX(cam2D, alpha), halfW, level.width * TILE - halfW), ease(FOLLOW_X, dt));
     follow.y = smooth(follow.y, clamp(wantY, halfH, LH * TILE - halfH), ease(FOLLOW_Y, dt));
     return { x: follow.x / TILE, y: wy(follow.y) };
   }

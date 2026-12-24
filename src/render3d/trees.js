@@ -176,7 +176,7 @@ export function leafCards(center, color, seed, count = CARDS_PER_CROWN, size = C
 // 沿關卡平均取樣的種植點：依該段密度決定要不要種，避開建築與溪流
 function plant(slots, seed, kind, place) {
   for (let i = 0; i < slots; i++) {
-    const x = -15 + (i + hash2(i, seed)) * ((LW + 30) / slots);
+    const x = -15 + (i + hash2(i, seed)) * ((level.width + 30) / slots);
     const zone = zoneAt(x);
     if (hash2(i, seed + 7) >= zone[kind]) continue;
     const z = behindSets(x, place.z(i), 1.5);
@@ -185,7 +185,7 @@ function plant(slots, seed, kind, place) {
   }
 }
 
-export function buildMapleTrees(group, LW, pickColor) {
+export function buildMapleTrees(group, pickColor) {
   const trunks = [];
   const inner = [];
   const cards = [];

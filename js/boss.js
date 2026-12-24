@@ -26,7 +26,9 @@ const INHALE_STREAKS = 2; // 吸氣時每格產生的氣流線數
 const arenaLeft = () => level.boss.arenaL * TILE;
 const arenaRight = () => level.boss.arenaR * TILE;
 const arenaGround = () => (level.boss.ty + 1) * TILE;
+// 關卡可以沒有魔王（level.boss 為 null）：這時 G.boss 也是 null，終點一開始就開放
 const bossActive = () => G.bossStarted && !G.bossDefeated;
+const goalOpen = () => !level.boss || G.bossDefeated;
 const bossIntroLock = () => !!G.boss && G.boss.state === 'intro';
 
 function makeBoss(def) {
@@ -79,7 +81,7 @@ function hintParry() {
 // ---------- 各狀態行為 ----------
 const BOSS_STATES = {
   intro(b) {
-    if (b.t === 70) { SFX.bossRoar(); G.shake = 8; }
+    if (b.t === 70) { SFX.bossRoar(b.x + b.w / 2); G.shake = 8; }
     if (b.t >= BOSS.introFrames) setBossState(b, 'idle');
   },
   idle(b, p) {
@@ -89,7 +91,7 @@ const BOSS_STATES = {
     if (b.vx !== 0 && b.anim % 28 === 0) {
       G.shake = Math.max(G.shake, 1.5);
       puff(b.x + b.w / 2 + b.facing * 14, b.y + b.h, 4);
-      SFX.bossStep();
+      SFX.bossStep(b.x + b.w / 2);
     }
     if (b.t < timing(b, 'idle')) return;
     const pattern = BOSS_PATTERNS[bossEnraged(b) ? 1 : 0];
@@ -99,9 +101,9 @@ const BOSS_STATES = {
   },
   windCharge(b, p) {
     b.vx = 0;
-    if (b.t === 1) { faceToward(b, p.x + p.w / 2); SFX.bossCharge(); }
+    if (b.t === 1) { faceToward(b, p.x + p.w / 2); SFX.bossCharge(b.x + b.w / 2); }
     if (b.t % 8 === 0) puff(b.facing > 0 ? b.x + 4 : b.x + b.w - 4, b.y + b.h, 3);
-    if (b.t >= timing(b, 'windCharge')) { setBossState(b, 'charge'); SFX.bossDash(); }
+    if (b.t >= timing(b, 'windCharge')) { setBossState(b, 'charge'); SFX.bossDash(b.x + b.w / 2); }
   },
   charge(b) {
     b.vx = b.facing * timing(b, 'chargeSpeed');
@@ -110,7 +112,7 @@ const BOSS_STATES = {
     if (hitWall || b.t > 90) {
       G.shake = 9;
       G.hitstop = 4;
-      SFX.bossSlam();
+      SFX.bossSlam(b.x + b.w / 2);
       for (let i = 0; i < 14; i++) sparkle(b.facing > 0 ? b.x + b.w : b.x, b.y + Math.random() * b.h, 1, '#8a7e6c', null);
       setBossState(b, 'stunned');
     }
@@ -121,7 +123,7 @@ const BOSS_STATES = {
   },
   inhale(b, p) {
     b.vx = 0;
-    if (b.t === 1) { faceToward(b, p.x + p.w / 2); SFX.bossInhale(); }
+    if (b.t === 1) { faceToward(b, p.x + p.w / 2); SFX.bossInhale(b.x + b.w / 2); }
     const m = mouthPoint(b);
     // 吸入：把前方的主角往嘴裡拉（走路能勉強抵抗，跑步或跳開較安全）
     const dx = m.x - (p.x + p.w / 2);
@@ -139,7 +141,7 @@ const BOSS_STATES = {
         color: '#f1e8d2', glow: '241,232,210', size: 3,
       });
     }
-    if (b.t >= timing(b, 'inhale')) { setBossState(b, 'bite'); SFX.bossBite(); G.shake = 6; }
+    if (b.t >= timing(b, 'inhale')) { setBossState(b, 'bite'); SFX.bossBite(b.x + b.w / 2); G.shake = 6; }
   },
   bite(b) {
     if (b.t >= timing(b, 'bite')) setBossState(b, 'biteRecover');
@@ -149,7 +151,7 @@ const BOSS_STATES = {
   },
   windLeap(b, p) {
     b.vx = 0;
-    if (b.t === 1) SFX.bossCharge();
+    if (b.t === 1) SFX.bossCharge(b.x + b.w / 2);
     b.targetX = p.x + p.w / 2;
     if (b.t >= timing(b, 'windLeap')) {
       faceToward(b, b.targetX);
@@ -164,7 +166,7 @@ const BOSS_STATES = {
       b.vx = 0;
       G.shake = 10;
       G.hitstop = 3;
-      SFX.bossSlam();
+      SFX.bossSlam(b.x + b.w / 2);
       spawnShock(b, -1);
       spawnShock(b, 1);
       puff(b.x + b.w / 2, b.y + b.h, 10);
@@ -185,7 +187,7 @@ const BOSS_STATES = {
       hintParry();
       G.bossShots.push({ kind: 'flame', x: m.x - 5, y: m.y - 5, w: 10, h: 10, vx: b.facing * (1.6 + b.shots * 0.7), vy: -3.2, bounces: 0, life: 260 });
       b.shots++;
-      SFX.bossSpit();
+      SFX.bossSpit(b.x + b.w / 2);
     }
     if (b.t > 50) setBossState(b, 'idle');
   },
@@ -200,7 +202,7 @@ const BOSS_STATES = {
         });
       }
     }
-    if (b.t % 30 === 0) { G.shake = 4; SFX.stomp(); }
+    if (b.t % 30 === 0) { G.shake = 4; SFX.stomp(b.x + b.w / 2); }
     if (b.t >= 160) finishBoss(b);
   },
   dead() {},
@@ -246,13 +248,14 @@ function updateBoss() {
   bossPhysics(b);
   if (!b.enraged && bossEnraged(b) && b.state !== 'dying') {
     b.enraged = true;
-    SFX.bossRoar();
+    SFX.bossRoar(b.x + b.w / 2);
     G.shake = 8;
     G.toast = { text: '饕餮狂怒！', life: 100 };
   }
 }
 
 function updateBossShots() {
+  if (!G.boss) return;
   const ground = arenaGround();
   for (const s of G.bossShots) {
     if (s.kind === 'flame' && !s.reflected) {
@@ -291,7 +294,7 @@ function damageBoss(b, dmg, dir) {
   if (dmg > 1) G.punch = 1;
   G.hitstop = Math.max(G.hitstop, (dmg > 1 ? SLASHES[2] : SLASHES[0]).hitstop + HITSTOP.boss);
   G.shake = Math.max(G.shake, 5);
-  SFX.bossHit();
+  SFX.bossHit(b.x + b.w / 2);
   addScore(100 + chainBonus(), b.x + b.w / 2, b.y - 4);
   if (b.hp <= 0) defeatBoss(b);
 }
@@ -309,7 +312,7 @@ function finishBoss(b) {
   setBossState(b, 'dead');
   G.bossDefeated = true;
   G.arenaLock = false;
-  G.toast = { text: '凶獸伏誅　劍塚封印已解', life: 180 };
+  G.toast = { text: level.boss.defeatText, life: 180 };
   SFX.checkpoint();
 }
 
@@ -346,7 +349,7 @@ function checkBossShots(p, box) {
     if (box && overlap(box, s)) {
       s.dead = true;
       hitSpark(s.x + s.w / 2, s.y + s.h / 2, p.facing);
-      SFX.parry();
+      SFX.parry(s.x);
       G.hitstop = Math.max(G.hitstop, 3);
       continue;
     }
@@ -381,7 +384,7 @@ function checkBossBody(p, box) {
     p.vy = -6.6;
     p.vx = (p.x + p.w / 2 < b.x + b.w / 2 ? -1 : 1) * 1.6;
     p.stretch = 1;
-    SFX.stomp();
+    SFX.stomp(b.x + b.w / 2);
     return true;
   }
   return damagePlayer(DAMAGE.bossBody, b.x + b.w / 2);
@@ -402,8 +405,8 @@ function checkBossInteractions(p) {
 }
 
 function resetBoss() {
-  G.boss = makeBoss(level.boss);
-  if (G.bossDefeated) G.boss.state = 'dead';
+  G.boss = level.boss ? makeBoss(level.boss) : null;
+  if (G.boss && G.bossDefeated) G.boss.state = 'dead';
   G.bossStarted = G.bossDefeated;
   G.bossShots = [];
   G.arenaLock = false;

@@ -1,10 +1,35 @@
 'use strict';
-// ===== 音效與背景音樂：中國風五聲音階（古箏、笛、鼓），WebAudio 即時合成，無外部檔案 =====
+// ===== 混音、樂器與背景音樂：中國風五聲音階（古箏、笛、鼓），WebAudio 即時合成，無外部檔案；音效在 sfx.js =====
+// 混音流程：配樂 → 壓低（重擊時）┐
+//           音效 ─────────────────┴→ 殘響＋總音量 → 限幅（防破音）→ 喇叭
 let actx = null;
 let master = null;
 let musicGain = null;
+let musicDuck = null;
 let sfxBus = null;
 const MUSIC_VOLUME = 0.22;
+const MASTER_VOLUME = 0.5;
+const DUCK_LEVEL = 0.4; // 重擊時配樂降到幾成
+
+// 限幅：平常不作用，許多聲音疊在一起時才壓住峰值
+function makeLimiter() {
+  const c = actx.createDynamicsCompressor();
+  c.threshold.value = -9;
+  c.knee.value = 6;
+  c.ratio.value = 20;
+  c.attack.value = 0.001;
+  c.release.value = 0.12;
+  return c;
+}
+
+// 暫時壓低配樂 seconds 秒，讓重要的音效更突出，之後平順回復
+function duckMusic(seconds) {
+  const t = actx.currentTime;
+  const g = musicDuck.gain;
+  g.cancelScheduledValues(t);
+  g.setTargetAtTime(DUCK_LEVEL, t, 0.012);
+  g.setTargetAtTime(1, t + seconds, 0.18);
+}
 
 function makeReverb(seconds = 2.8, decay = 2.6) {
   const len = Math.floor(actx.sampleRate * seconds);
@@ -28,8 +53,10 @@ function initAudio() {
   try {
     actx = new Ctx();
     master = actx.createGain();
-    master.gain.value = 0.55;
-    master.connect(actx.destination);
+    master.gain.value = MASTER_VOLUME;
+    const limiter = makeLimiter();
+    master.connect(limiter);
+    limiter.connect(actx.destination);
     const reverb = makeReverb();
     const wet = actx.createGain();
     wet.gain.value = 0.4;
@@ -37,8 +64,10 @@ function initAudio() {
     wet.connect(master);
     musicGain = actx.createGain();
     musicGain.gain.value = G.musicOn === false ? 0 : MUSIC_VOLUME;
-    musicGain.connect(master);
-    musicGain.connect(reverb);
+    musicDuck = actx.createGain();
+    musicGain.connect(musicDuck);
+    musicDuck.connect(master);
+    musicDuck.connect(reverb);
     sfxBus = actx.createGain();
     sfxBus.connect(master);
     const sfxSend = actx.createGain();
@@ -142,7 +171,7 @@ function woodblock(t, vol = 0.12, out = musicGain) {
   o.stop(t + 0.08);
 }
 
-function gong(t, vol = 0.25) {
+function gong(t, vol = 0.25, out = musicGain) {
   [1, 1.48, 2.03, 2.74, 3.9].forEach((m, i) => {
     const o = actx.createOscillator();
     const g = envGain(t, vol / (i + 1), 0.01, 3.5 - i * 0.4);
@@ -150,7 +179,7 @@ function gong(t, vol = 0.25) {
     o.frequency.setValueAtTime(98 * m, t);
     o.frequency.exponentialRampToValueAtTime(96 * m, t + 3);
     o.connect(g);
-    g.connect(sfxBus);
+    g.connect(out);
     o.start(t);
     o.stop(t + 3.6);
   });
@@ -164,92 +193,6 @@ function gliss(t, from, to, base, out, vol = 0.08, gap = 0.035) {
   const dir = to >= from ? 1 : -1;
   for (let d = from, i = 0; d !== to + dir; d += dir, i++) zheng(scaleFreq(d, base), t + i * gap, vol, out, 1.2);
 }
-
-// ---------- 一般音效 ----------
-function tone(freq, dur, type = 'square', vol = 0.15, slide = 0, delay = 0) {
-  if (!actx) return;
-  const t = actx.currentTime + delay;
-  const o = actx.createOscillator();
-  const g = envGain(t, vol, 0.004, dur);
-  o.type = type;
-  o.frequency.setValueAtTime(freq, t);
-  if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, freq + slide), t + dur);
-  o.connect(g);
-  g.connect(sfxBus);
-  o.start(t);
-  o.stop(t + dur + 0.03);
-}
-
-function whoosh(dur, vol, from, to) {
-  if (!actx) return;
-  const t = actx.currentTime;
-  const len = Math.floor(actx.sampleRate * dur);
-  const buf = actx.createBuffer(1, len, actx.sampleRate);
-  const data = buf.getChannelData(0);
-  for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
-  const src = actx.createBufferSource();
-  const f = actx.createBiquadFilter();
-  const g = envGain(t, vol, dur * 0.3, dur);
-  f.type = 'bandpass';
-  f.Q.value = 1.5;
-  f.frequency.setValueAtTime(from, t);
-  f.frequency.exponentialRampToValueAtTime(to, t + dur);
-  src.buffer = buf;
-  src.connect(f);
-  f.connect(g);
-  g.connect(sfxBus);
-  src.start(t);
-}
-
-const now = () => actx.currentTime;
-const SFX = {
-  jump: () => whoosh(0.18, 0.12, 900, 3200),
-  ember: () => { tone(1760, 0.14, 'triangle', 0.09); tone(2637, 0.25, 'triangle', 0.06, 0, 0.05); },
-  stomp: () => { tone(110, 0.22, 'sine', 0.5, -70); tone(220, 0.08, 'square', 0.12, -150); whoosh(0.1, 0.12, 800, 250); },
-  // 揮刀：短促高頻風切＋金屬顫音
-  slash: () => { whoosh(0.14, 0.16, 2400, 7000); tone(3200, 0.06, 'triangle', 0.03, -800); },
-  // 第二刀更尖更短；第三刀低沉有份量
-  slash2: () => { whoosh(0.13, 0.17, 3000, 8500); tone(3700, 0.06, 'triangle', 0.03, -900); },
-  slash3: () => { whoosh(0.3, 0.26, 900, 5200); tone(150, 0.25, 'sine', 0.2, -70); tone(2600, 0.1, 'triangle', 0.04, -900, 0.08); },
-  // 連擊：每一下沿五聲音階往上走一音
-  chain: (n) => { if (actx && n > 1) zheng(scaleFreq(Math.min(n, 12) + 3, 220), now(), 0.12, sfxBus, 0.7); },
-  heavyHit: () => { SFX.hit(); tone(52, 0.45, 'sine', 0.6, -22); whoosh(0.25, 0.2, 1600, 200); },
-  // 盾擋：厚實的悶響；破盾：碎裂；彈刀：清亮長音
-  block: () => { tone(520, 0.1, 'square', 0.08, -180); tone(1500, 0.12, 'triangle', 0.08, -300); tone(130, 0.12, 'sine', 0.3, -50); },
-  guardBreak: () => { whoosh(0.3, 0.3, 3200, 300); tone(200, 0.25, 'square', 0.16, -140); },
-  guardShatter: () => [900, 1300, 700, 1100].forEach((f, i) => tone(f, 0.08, 'triangle', 0.08, -300, i * 0.045)),
-  guardWind: () => tone(170, 0.3, 'triangle', 0.14, 90),
-  guardThrust: () => whoosh(0.14, 0.2, 700, 3600),
-  perfectParry: () => { tone(3100, 0.7, 'triangle', 0.13, -120); tone(4650, 0.5, 'sine', 0.07, -80); tone(1550, 0.25, 'triangle', 0.1); whoosh(0.08, 0.2, 6000, 9000); },
-  // 命中：低頻重擊＋破裂噪音＋金屬餘韻，與命中停頓同時發生
-  hit: () => { tone(80, 0.25, 'sine', 0.6, -40); tone(180, 0.1, 'square', 0.18, -120); whoosh(0.12, 0.25, 4000, 900); tone(2400, 0.18, 'triangle', 0.05, -400, 0.02); },
-  // 妖邪消散：顫抖下滑的嘶鳴
-  demonDie: () => { tone(620, 0.35, 'sawtooth', 0.05, -480); tone(655, 0.35, 'sawtooth', 0.04, -500, 0.02); },
-  // ---- 饕餮 ----
-  bossRumble: () => { tone(45, 1.6, 'sawtooth', 0.12, 10); whoosh(1.4, 0.1, 120, 400); },
-  bossRoar: () => { tone(90, 0.9, 'sawtooth', 0.22, -40); tone(134, 0.9, 'sawtooth', 0.14, -60); whoosh(0.9, 0.2, 300, 900); },
-  bossStep: () => tone(55, 0.25, 'sine', 0.35, -15),
-  bossCharge: () => { tone(70, 0.5, 'sawtooth', 0.12, 60); whoosh(0.4, 0.08, 200, 600); },
-  bossDash: () => { whoosh(0.5, 0.22, 400, 1600); tone(60, 0.4, 'sine', 0.4, -20); },
-  bossSlam: () => { tone(50, 0.6, 'sine', 0.7, -25); whoosh(0.35, 0.3, 900, 150); },
-  bossInhale: () => whoosh(1.5, 0.22, 3000, 200),
-  bossBite: () => { tone(120, 0.15, 'square', 0.25, -80); whoosh(0.1, 0.3, 2500, 600); },
-  bossSpit: () => { whoosh(0.2, 0.15, 600, 2000); tone(300, 0.2, 'triangle', 0.08, 300); },
-  bossHit: () => { SFX.hit(); tone(60, 0.3, 'sine', 0.5, -20); },
-  bossDie: () => { if (actx) gong(now(), 0.4); tone(110, 2.2, 'sawtooth', 0.2, -80); whoosh(2, 0.2, 1200, 100); },
-  parry: () => { tone(2800, 0.25, 'triangle', 0.1, -200); tone(4200, 0.15, 'sine', 0.05); },
-  bump: () => tone(420, 0.07, 'triangle', 0.15, -120),
-  // 受傷：短促下滑的悶響；回氣：上揚的清亮雙音
-  hurt: () => { tone(300, 0.18, 'square', 0.12, -220); whoosh(0.12, 0.15, 1800, 500); },
-  heal: () => { tone(1320, 0.12, 'triangle', 0.08, 200); tone(1980, 0.18, 'triangle', 0.06, 200, 0.06); },
-  rune: () => { if (actx) zheng(scaleFreq(12, 220), now(), 0.14, sfxBus, 1.2); SFX.ember(); },
-  die: () => { if (actx) [12, 10, 8, 7, 5, 3].forEach((d, i) => zheng(scaleFreq(d, 220), now() + i * 0.14, 0.16, sfxBus, 1.4)); },
-  checkpoint: () => { if (actx) gliss(now(), 5, 15, 220, sfxBus, 0.1, 0.05); },
-  clear: () => { if (actx) { gong(now()); gliss(now() + 0.3, 5, 20, 220, sfxBus, 0.1, 0.06); } },
-  oneUp: () => [1760, 1975, 1760, 2349].forEach((f, i) => tone(f, 0.1, 'sine', 0.08, 0, i * 0.07)),
-  pause: () => { if (actx) woodblock(now(), 0.15, sfxBus); },
-  tick: () => tone(2000, 0.025, 'sine', 0.04),
-};
 
 // ---------- 背景音樂：原創小曲〈煙雨竹林〉 ----------
 const Music = { step: 0, nextTime: 0, tempo: 78, mode: 'field' };
@@ -330,7 +273,7 @@ function playBossStep(s, t) {
   if (TAIKO[s % 8]) drum(t, 0.7, 75);
   if (s % 8 === 4) drum(t, 0.3, 140);
   if (s % 2 === 1) woodblock(t, 0.06);
-  if (s === 0) gong(t, 0.12);
+  if (s === 0) gong(t, 0.4);
 }
 
 function musicMode() {

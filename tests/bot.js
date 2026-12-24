@@ -1,0 +1,99 @@
+// ===== 自動操作的機器人（在遊戲的全域範圍執行）：往右前進、跳坑、搭浮石、斬敵、打魔王 =====
+const Bot = { target: null, jumpHold: 0, tick: 0 };
+const BOT_LOOK = 7; // 往前找幾格內的落腳點
+const BOT_SPEED = 2.2; // 估算水平移動的速度（略保守）
+
+function botKeys({ left = false, right = false, jump = false, jumpPress = false, attack = false }) {
+  Input.down.ArrowLeft = left;
+  Input.down.ArrowRight = right;
+  Input.down.Space = jump;
+  if (jumpPress) Input.pressed.Space = true;
+  if (attack) Input.pressed.KeyX = true;
+}
+
+// 某一欄可站立的最高處（像素 y；沒有則為 null）
+function botColumnTop(tx) {
+  for (let ty = 0; ty < LH; ty++) if (solidAt(tx, ty) && !solidAt(tx, ty - 1) && ty > 6) return ty * TILE;
+  for (let ty = 0; ty < LH; ty++) if (tileAt(tx, ty) === '=') return ty * TILE;
+  return null;
+}
+
+// 從目前高度起跳（或照目前速度飛）落到 top 這個高度前，水平能移動多遠；到不了那麼高則為 0
+function botRange(p, top) {
+  let y = p.y + p.h;
+  let vy = p.onGround ? -PHYS.jump : p.vy;
+  for (let n = 1; n < 90; n++) {
+    vy = Math.min(vy + (vy < 0 ? PHYS.gravHold : PHYS.grav), 6.5);
+    if (vy > 0 && y <= top && y + vy > top) return n * BOT_SPEED;
+    y += vy;
+  }
+  return 0;
+}
+
+// 前方跳得到的最遠落腳點：地面與棧板優先，其次是浮石
+function botLanding(p) {
+  const right = p.x + p.w;
+  const first = Math.floor(right / TILE) + 1;
+  for (let tx = first + BOT_LOOK; tx >= first; tx--) {
+    const top = botColumnTop(tx);
+    if (top !== null && tx * TILE + 6 - right < botRange(p, top)) return { x: tx * TILE + 8 };
+  }
+  const near = G.platforms.find((pl) => pl.x + pl.w / 2 > right + 8 && pl.x + 16 - right < botRange(p, pl.y));
+  return near ? { plat: near } : null;
+}
+
+const botSupport = (p, dx) => {
+  const x = p.x + p.w / 2 + dx;
+  if (G.platforms.some((pl) => x > pl.x + 2 && x < pl.x + pl.w - 2 && Math.abs(pl.y - p.y - p.h) < 4)) return true;
+  for (let ty = Math.floor((p.y + p.h) / TILE); ty < LH; ty++) if (solidAt(Math.floor(x / TILE), ty) || tileAt(Math.floor(x / TILE), ty) === '=') return true;
+  return false;
+};
+
+function botTravel(p) {
+  const foot = Math.floor((p.y + p.h - 4) / TILE);
+  const front = Math.floor((p.x + p.w + 12) / TILE);
+  const blocked = solidAt(front, foot) || tileAt(front, foot) === '^';
+  const foe = G.enemies.some((e) => e.active && !e.dead && e.x - p.x > -6 && e.x - p.x < 44 && Math.abs(e.y - p.y) < 34);
+  const keys = { right: true, attack: foe && Bot.tick % 5 === 0 };
+  if (p.onGround) {
+    Bot.target = null;
+    if (blocked) return { ...keys, jump: true, jumpPress: true };
+    if (botSupport(p, 14)) return keys;
+    Bot.target = botLanding(p);
+    return Bot.target ? { right: true, jump: true, jumpPress: true } : {}; // 等浮石靠近
+  }
+  // 踏敵彈起後可能飛到坑上：找落腳點，沒有就退回來
+  if (!Bot.target && !botSupport(p, 10)) Bot.target = botLanding(p) || { x: p.x - 40 };
+  if (!Bot.target) return { ...keys, jump: p.vy < 0 };
+  const goal = Bot.target.plat ? Bot.target.plat.x + Bot.target.plat.w / 2 : Bot.target.x;
+  const ahead = goal - (p.x + p.w / 2);
+  return { right: ahead > 4, left: ahead < -6, jump: p.vy < 0 };
+}
+
+function botFight(p, b) {
+  const d = b.x + b.w / 2 - p.x - p.w / 2;
+  const gap = Math.abs(d) - 31;
+  return { right: d > 0 && gap > 8, left: d < 0 && gap > 8, attack: gap < 16 && Bot.tick % 4 === 0 };
+}
+
+function botStep() {
+  const p = G.player;
+  Bot.tick++;
+  const fighting = typeof bossActive === 'function' && bossActive() && G.boss;
+  botKeys(G.state !== 'play' ? {} : fighting ? botFight(p, G.boss) : botTravel(p));
+}
+
+// 每格記下所有會影響玩法的數值（不含只影響畫面的粒子）
+function botSnapshot() {
+  const r = (v) => Math.round(v * 1000) / 1000;
+  const p = G.player;
+  const b = G.boss;
+  return JSON.stringify([
+    G.state, G.score, G.lives, G.emberCount, r(G.time), r(G.camX), G.checkpointReached, G.bossDefeated, G.arenaLock,
+    [p.x, p.y, p.vx, p.vy, p.facing, p.attack, p.hurt, p.hp].map((v) => (typeof v === 'number' ? r(v) : v)),
+    G.enemies.map((e) => [e.type, r(e.x), r(e.y), e.dead, e.active]),
+    G.platforms.map((pl) => r(pl.x)), G.embers.length, G.pickups.length,
+    b && [b.state, b.t, r(b.x), r(b.y), b.hp], G.bossShots.map((s) => [s.kind, r(s.x), r(s.y)]),
+    G.toast && G.toast.text, G.result && [G.result.grade, r(G.result.sec), G.result.hint, G.result.saved],
+  ]);
+}

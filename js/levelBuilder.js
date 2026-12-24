@@ -1,0 +1,129 @@
+'use strict';
+// ===== 關卡產生器：檢查關卡資料，並轉成遊戲使用的格式 =====
+// 資料的寫法見 docs/levels.md。內容有誤時會一次列出所有問題與所在區段，不會帶著錯誤的關卡開始遊戲。
+const PLACEABLE_TILES = new Set(['#', 'B', '?', '=', '^']);
+const PROP_TYPES = new Set(['lamp', 'stone']);
+const BOSS_TYPES = new Set(['taotie']);
+const GROUND_TOP = 14; // 一般地面的頂端列
+const STAIR_BASE = 13; // 階梯第一階所在列
+
+const asRange = (v) => (Array.isArray(v) ? v : [v, v]);
+const spot = ({ x, y }) => ({ tx: x, ty: y });
+
+// ---------- 圖塊 ----------
+function createGrid(width, report) {
+  const grid = Array.from({ length: LH }, () => Array(width).fill('.'));
+  const put = (x, y, tile, where) => {
+    if (!PLACEABLE_TILES.has(tile)) report(where, `不認得的圖塊「${tile}」`);
+    else if (!grid[y] || grid[y][x] === undefined) report(where, `圖塊 (${x}, ${y}) 超出關卡範圍`);
+    else grid[y][x] = tile;
+  };
+  const fill = (xs, ys, tile, where) => {
+    const [x0, x1] = asRange(xs);
+    const [y0, y1] = asRange(ys);
+    if (!(x0 <= x1 && y0 <= y1)) { report(where, `範圍 x:${xs} y:${ys} 要由小到大`); return; }
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) put(x, y, tile, where);
+  };
+  return { grid, put, fill };
+}
+
+function placeTiles({ put, fill }, section, report) {
+  const where = section.name;
+  if (section.ground) fill(section.ground, [GROUND_TOP, LH - 1], '#', where);
+  for (const { x, steps } of section.stairs || []) {
+    for (let i = 0; i < steps; i++) fill(x + i, [STAIR_BASE - i, STAIR_BASE], '#', where);
+  }
+  for (const t of section.tiles || []) {
+    if (t.row) [...t.row].forEach((tile, i) => { if (tile !== '.') put(t.x + i, t.y, tile, where); });
+    else if (t.fill) fill(t.x, t.y, t.fill, where);
+    else report(where, `圖塊 (${t.x}, ${t.y}) 要有 row 或 fill`);
+  }
+}
+
+// ---------- 檢查 ----------
+function checkBasics(def, report) {
+  for (const key of ['id', 'chapter', 'title', 'clearText']) if (!def[key]) report('整關', `缺少 ${key}`);
+  if (!(def.timeLimit > 0)) report('整關', 'timeLimit 要大於 0');
+  if (!def.rating || !(def.rating.fastSec < def.rating.okSec)) report('整關', 'rating 要有 fastSec 與 okSec，且 fastSec 較小');
+}
+
+// 位置檢查：inside 是否在關卡內；ground 檢查腳下有沒有地面
+function createSpotChecks(def, grid, report) {
+  const inside = ({ x, y }) => x >= 0 && x < def.width && y >= 0 && y < LH;
+  const ground = (where, what, s) => {
+    if (!s) { report(where, `缺少${what}`); return; }
+    const below = grid[s.y + 1] && grid[s.y + 1][s.x];
+    if (!inside(s) || !(SOLID.has(below) || below === '=')) report(where, `${what} (${s.x}, ${s.y}) 腳下沒有地面`);
+  };
+  return { inside, ground };
+}
+
+function checkSection(s, { inside, ground }, report) {
+  for (const e of s.enemies || []) {
+    const kind = ENEMIES[e.type];
+    if (!kind) report(s.name, `不認得的敵人「${e.type}」`);
+    else if (!kind.flying) ground(s.name, `敵人 ${e.type}`, e);
+    else if (!inside(e)) report(s.name, `敵人 ${e.type} (${e.x}, ${e.y}) 超出關卡範圍`);
+  }
+  for (const p of s.props || []) {
+    if (!PROP_TYPES.has(p.type)) report(s.name, `不認得的擺設「${p.type}」`);
+    else ground(s.name, `擺設 ${p.type}`, p);
+  }
+  for (const p of s.platforms || []) {
+    if (!inside(p) || !(p.range > 0) || !(p.speed > 0)) report(s.name, `浮石 (${p.x}, ${p.y}) 的位置、range 或 speed 不正確`);
+  }
+}
+
+function checkBoss(def, { ground }, report) {
+  const { type, x, arena, respawn } = def.boss;
+  const [left, right] = arena || [];
+  if (!BOSS_TYPES.has(type)) report('魔王', `不認得的魔王「${type}」`);
+  if (!(left < x && x < right && right < def.width)) report('魔王', '位置要在場地 arena 之內，場地要在關卡之內');
+  ground('魔王', '魔王', def.boss);
+  ground('魔王', '重來位置 respawn', respawn);
+}
+
+function checkLevel(def, grid, report) {
+  checkBasics(def, report);
+  const checks = createSpotChecks(def, grid, report);
+  checks.ground('整關', '起點 start', def.start);
+  checks.ground('整關', '驛站 checkpoint', def.checkpoint);
+  checks.ground('整關', '終點 goal', def.goal);
+  def.sections.forEach((s) => checkSection(s, checks, report));
+  if (def.boss) checkBoss(def, checks, report);
+}
+
+// ---------- 組合 ----------
+const coinsOf = ({ x, y }) => {
+  const [x0, x1] = asRange(x);
+  return Array.from({ length: x1 - x0 + 1 }, (_, i) => ({ tx: x0 + i, ty: y }));
+};
+
+const bossOf = (b) => ({
+  type: b.type, ...spot(b), arenaL: b.arena[0], arenaR: b.arena[1], respawn: spot(b.respawn), defeatText: b.defeatText,
+});
+
+function buildLevel(def) {
+  if (!Number.isInteger(def.width) || !Array.isArray(def.sections)) throw new Error(`關卡 ${def.id} 要有 width（整數）與 sections（陣列）`);
+  const errors = [];
+  const report = (where, message) => errors.push(`［${where}］${message}`);
+  const canvas = createGrid(def.width, report);
+  def.sections.forEach((s) => placeTiles(canvas, s, report));
+  checkLevel(def, canvas.grid, report);
+  if (errors.length) throw new Error(`關卡 ${def.id} 的資料有 ${errors.length} 個問題：\n${errors.join('\n')}`);
+
+  const collect = (key, convert) => def.sections.flatMap((s) => (s[key] || []).flatMap(convert));
+  const { id, chapter, title, clearText, width, timeLimit, rating } = def;
+  return {
+    id, chapter, title, clearText, width, timeLimit, rating,
+    grid: canvas.grid,
+    spawns: collect('enemies', (e) => ({ type: e.type, ...spot(e) })),
+    embers: collect('coins', coinsOf),
+    platforms: collect('platforms', (p) => ({ ...spot(p), range: p.range * TILE, speed: p.speed, phase: p.phase || 0 })),
+    props: collect('props', (p) => ({ type: p.type, ...spot(p) })),
+    start: spot(def.start),
+    checkpoint: spot(def.checkpoint),
+    goal: spot(def.goal),
+    boss: def.boss ? bossOf(def.boss) : null,
+  };
+}
