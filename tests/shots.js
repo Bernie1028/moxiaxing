@@ -27,6 +27,10 @@ const SHOTS = {
   'boss-intro': `${at(168)} testStep(90);`,
   clear: `${at(184)} G.bossDefeated = true; G.boss.state = 'dead'; G.arenaLock = false; G.bossTitle = 0; reachGoal(); testStep(260);`,
   siege: `${at(142, 13, true)} testStep(90);`,
+  // 衝刺斬結束後刀光、墨影都要消失，不能黏在身上
+  'after-dash': `${at(12)} G.enemies = [{ ...makeEnemy({ type: 'blob', tx: 15, ty: 13 }), active: true }];
+    G.player.vx = PHYS.run; Input.pressed.KeyX = true; testStep(1); if (G.player.slash !== 'dash') throw new Error('沒有衝刺');
+    testStep(110); G.particles = []; G.pickups = []; testStep(1);`,
 };
 
 // 頁面裡的輔助函式：等模型與字型就緒、合成場景與介面、計算差異

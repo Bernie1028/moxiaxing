@@ -90,7 +90,8 @@ function createSlash(scene) {
     const s = slashOf(p);
     const arc = ARCS[p.slash];
     const start = s.activeStart - 1 - (arc.lead || 0);
-    const on = p.attack >= start && p.attack <= s.activeEnd + arc.fade;
+    // 沒在出招時 attack 是 0；衝刺斬的 start 也是 0，要另外排除，否則刀光會一直黏在身上
+    const on = p.attack > 0 && p.attack >= start && p.attack <= s.activeEnd + arc.fade;
     mesh.visible = on;
     if (!on) return null;
     const prog = Math.min(1, (p.attack - start) / (s.activeEnd - s.activeStart + 2 - arc.quick));
