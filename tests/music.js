@@ -35,7 +35,7 @@ function trackGame() {
     const node = () => ({ gain: { setValueAtTime() {}, linearRampToValueAtTime() {} }, connect() {}, start(t, at) { starts.push([t, at]); }, stop() { stops++; } });
     Object.assign(actx, { createGain: node, createBufferSource: node });
     playStep = (song, i, t) => { played.push([song.id, i]); if (song.buffer) followTrack(song, song.steps[i], t); };
-    Tracks.songs.field = compileTrack('field', TRACK_DATA.field, {});
+    for (const [id, data] of Object.entries(TRACK_DATA)) Tracks.songs[id] = compileTrack(id, data, {});
     startNewRun(); G.enemies = [];`);
   return { ...game, starts: () => JSON.parse(game.run('JSON.stringify(starts)')) };
 }
@@ -133,12 +133,24 @@ const TESTS = {
     assert.strictEqual(starts().length, 2);
     assert.ok(near(starts()[1][1], run(`Tracks.songs.field.steps[${last + 1}].at`)));
   },
-  '換到魔王曲時音檔停下，不會兩首重疊': () => {
-    const { run, listen } = trackGame();
+  '進魔王戰時換成魔王曲，前一首停下': () => {
+    const { run, listen, starts } = trackGame();
     listen(3);
     run(START_BOSS);
     listen(1);
     assert.strictEqual(run('stops'), 1);
+    assert.strictEqual(run('Tracks.playing.song.id'), 'boss');
+    assert.ok(near(starts()[1][1], run('TRACK_DATA.boss.bars[0]')));
+  },
+  '魔王曲的音檔也在小節開頭換成狂怒段，並停下': () => {
+    const { run, listen } = trackGame();
+    run(START_BOSS);
+    listen(20.3);
+    run('G.boss.hp = BOSS.hp / 2;');
+    const { played } = listen(3);
+    const at = played.findIndex((p) => p[0] === 'rage');
+    assert.ok(at >= 0 && at <= 8, '一小節內要換段');
+    if (at > 0) assert.strictEqual(played[at - 1][1] % 8, 7, '要奏完整個小節');
     assert.strictEqual(run('Tracks.playing'), null);
   },
   '暫停後從同一拍接著演奏': () => {
