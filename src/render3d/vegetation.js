@@ -24,7 +24,7 @@ const tintB = new THREE.Color();
 const tinted = (hex, by) => `#${tintA.set(hex).multiply(tintB.set(by)).getHexString()}`;
 
 // 交叉的兩片面（從任何角度看都有體積），底部在 y = 0
-function crossQuad(w, h) {
+export function crossQuad(w, h) {
   const a = new THREE.PlaneGeometry(w, h);
   a.translate(0, h / 2, 0);
   const b = a.clone();

@@ -1,13 +1,15 @@
 'use strict';
-// ===== 第二章　寒江夜渡（灰盒版：只有玩法，還沒有專屬景色） =====
+// ===== 第二章　寒江夜渡（景色在 src/render3d/scenes/ch2/） =====
 // draft: true 表示製作中，不會出現在選章裡；用 index.html?level=ch2 進入。
 // 新東西：斬索（吊橋、懸木、船纜、鉤索）與墨弩手。寫法見 docs/levels.md。
 defineLevel({
   id: 'ch2',
+  scene: 'ch2',
   draft: true,
   chapter: '第二章',
   title: '寒江夜渡',
   clearText: '一 葦 渡 江',
+  omen: true, // 過關時遠山傳來吼聲
   width: 172,
   timeLimit: 240,
   rating: { fastSec: 120, okSec: 190 },
@@ -23,22 +25,28 @@ defineLevel({
   surfaces: [{ from: 0, type: 'grass' }, { from: 30, type: 'wood' }, { from: 85, type: 'stone' }, { from: 120, type: 'wood' }, { from: 148, type: 'grass' }],
 
   start: { x: 2, y: 13 },
-  checkpoint: { x: 110, y: 13 }, // 渡口打完、上船之前：渡船失手從這裡重來
-  goal: { x: 163, y: 13 },
+  checkpoint: [
+    { x: 65, y: 13, calm: true }, // 斷橋前：摔下去從這裡重來，身後打過的敵人不再出現
+    { x: 110, y: 11 }, // 渡口高台：渡船失手從這裡重來
+  ],
+  goal: { x: 163, y: 10 },
 
   sections: [
     {
-      name: '江邊蘆葦', // 坑 22–29：太寬跳不過，斬 20 的索放下吊橋
+      name: '江邊蘆葦', // 先翻過一座土坡；坑 22–29 太寬跳不過，斬 20 的索放下吊橋
       ground: [0, 21],
-      coins: [{ x: [6, 8], y: 12 }, { x: [23, 28], y: 12 }],
-      enemies: [{ type: 'blob', x: 12, y: 13, count: 2 }],
+      tiles: [{ x: [8, 12], y: 13, fill: '#' }, { x: [9, 11], y: 12, fill: '#' }],
+      coins: [{ x: [9, 11], y: 10 }, { x: [23, 28], y: 12 }],
+      enemies: [{ type: 'blob', x: 14, y: 13, count: 2 }],
       ropes: [{ type: 'bridge', x: 20, y: [11, 13], span: [22, 29] }],
       props: [{ type: 'lamp', x: 1, y: 13 }, { type: 'lamp', x: 18, y: 13 }],
     },
     {
-      name: '漁村口', // 第一隻弩手單獨出現
-      ground: [30, 66],
-      enemies: [{ type: 'archer', x: 41, y: 13 }, { type: 'blob', x: 46, y: 13, count: 3 }],
+      name: '漁村口', // 第一隻弩手單獨出現：躲在高台後可以擋箭。斷口 38–40 底下是淺灘，失足爬得起來
+      ground: [30, 37],
+      tiles: [{ x: [33, 37], y: 13, fill: '#' }, { x: [34, 37], y: 12, fill: '#' }, { x: [38, 40], y: 16, fill: '#' }, { x: [41, 66], y: [14, 16], fill: '#' }],
+      coins: [{ x: [38, 40], y: 10 }],
+      enemies: [{ type: 'archer', x: 43, y: 13 }, { type: 'blob', x: 47, y: 13, count: 3 }],
       props: [{ type: 'lamp', x: 31, y: 13 }, { type: 'stone', x: 45, y: 13 }],
     },
     {
@@ -53,7 +61,7 @@ defineLevel({
         { type: 'blob', x: 57, y: 13, count: 3 }, { type: 'guard', x: 62, y: 13 },
       ],
       ropes: [{ type: 'log', x: 55, y: [9, 11], over: [57, 60], hang: 9 }],
-      props: [{ type: 'lamp', x: 52, y: 13 }, { type: 'lamp', x: 65, y: 13 }],
+      props: [{ type: 'lamp', x: 52, y: 13 }],
     },
     {
       name: '斷橋', // 坑 67–84：對岸弩手以固定節奏射水平箭，看準再跳
@@ -75,14 +83,14 @@ defineLevel({
       props: [{ type: 'lamp', x: 91, y: 13 }, { type: 'lamp', x: 105, y: 13 }],
     },
     {
-      name: '江景', // 沒有敵人，喘口氣
-      coins: [{ x: [112, 117], y: 12 }],
-      props: [{ type: 'lamp', x: 109, y: 13 }, { type: 'stone', x: 114, y: 13 }, { type: 'lamp', x: 118, y: 13 }],
+      name: '江景', // 登上牌樓高台看江景，沒有敵人，喘口氣；116–119 是登船的跳板
+      tiles: [{ x: [107, 114], y: 13, fill: '#' }, { x: [108, 113], y: 12, fill: '#' }],
+      coins: [{ x: [109, 113], y: 10 }],
+      props: [{ type: 'lamp', x: 108, y: 11 }],
     },
     {
       name: '渡船', // 船 120–139，坑 140–147；斬 131 的船纜開戰，靠岸後跳板自動放下
       ground: [120, 139],
-      tiles: [{ x: [120, 139], y: 14, fill: 'B' }],
       ropes: [
         { type: 'boat', x: 131, y: [11, 13], ambush: '渡船' },
         { type: 'bridge', span: [140, 147], after: '渡船' },
@@ -106,10 +114,14 @@ defineLevel({
       },
     },
     {
-      name: '對岸',
-      ground: [148, 171],
-      coins: [{ x: [152, 156], y: 12 }],
-      props: [{ type: 'lamp', x: 149, y: 13 }, { type: 'stone', x: 158, y: 13 }],
+      name: '對岸', // 踩木樁過淺灘（152–157，失足爬得起來），登上江堤
+      ground: [148, 151],
+      tiles: [
+        { x: [152, 157], y: 16, fill: '#' }, { x: 153, y: 14, row: '=.=' },
+        { x: [158, 171], y: [14, 16], fill: '#' }, { x: [159, 171], y: 13, fill: '#' }, { x: [160, 171], y: 12, fill: '#' }, { x: [161, 171], y: 11, fill: '#' },
+      ],
+      coins: [{ x: 153, y: 12 }, { x: 155, y: 12 }, { x: [159, 161], y: 9 }],
+      props: [{ type: 'lamp', x: 149, y: 13 }],
     },
   ],
 });

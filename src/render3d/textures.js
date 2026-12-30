@@ -255,21 +255,22 @@ export function bambooLeafTexture() {
 }
 
 // 垂在崖邊的草簾（上緣實、下緣鋸齒）
-export function grassFringeTexture() {
+const AUTUMN_FRINGE = { base: '#8a8238', light: '#b0a048', dark: '#7a6c30', edge: '#a8d060' };
+export function grassFringeTexture(tint = AUTUMN_FRINGE) {
   return painted(128, 64, (ctx) => {
-    ctx.fillStyle = '#8a8238';
+    ctx.fillStyle = tint.base;
     ctx.fillRect(0, 0, 128, 14);
     for (let i = 0; i < 40; i++) {
       const x = i * 3.3;
       const len = 14 + hash2(i, 71) * 40;
-      ctx.fillStyle = hash2(71, i) < 0.4 ? '#b0a048' : '#7a6c30';
+      ctx.fillStyle = hash2(71, i) < 0.4 ? tint.light : tint.dark;
       ctx.beginPath();
       ctx.moveTo(x - 3, 10);
       ctx.lineTo(x + 3, 10);
       ctx.lineTo(x + (hash2(i, 72) - 0.5) * 6, 10 + len);
       ctx.fill();
     }
-    ctx.fillStyle = '#a8d060';
+    ctx.fillStyle = tint.edge;
     ctx.fillRect(0, 0, 128, 4);
   });
 }

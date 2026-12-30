@@ -39,11 +39,14 @@ export const TiltShiftShader = {
 };
 
 // 調色：S 形對比、提高飽和、暗部偏青／亮部偏暖金（黃昏冷暖對比）、淡暗角、極細顆粒
+export const DEFAULT_GRADE = { low: [0.92, 0.98, 1.07], high: [1.10, 0.98, 0.84], saturation: 0.2 };
 export const GradeShader = {
   uniforms: {
     tDiffuse: { value: null },
     uTime: { value: 0 },
-    uSaturation: { value: 0.2 },
+    uLow: { value: new THREE.Vector3(...DEFAULT_GRADE.low) },
+    uHigh: { value: new THREE.Vector3(...DEFAULT_GRADE.high) },
+    uSaturation: { value: DEFAULT_GRADE.saturation },
     uContrast: { value: 0.12 },
     uVignette: { value: 0.38 },
   },
@@ -51,6 +54,8 @@ export const GradeShader = {
   fragmentShader: `
     uniform sampler2D tDiffuse;
     uniform float uTime;
+    uniform vec3 uLow;
+    uniform vec3 uHigh;
     uniform float uSaturation;
     uniform float uContrast;
     uniform float uVignette;
@@ -61,7 +66,7 @@ export const GradeShader = {
       float l = dot(c.rgb, vec3(0.299, 0.587, 0.114));
       c.rgb = mix(vec3(l), c.rgb, 1.0 + uSaturation);
       // 分離色調：暗部偏青、亮部偏暖金
-      c.rgb *= mix(vec3(0.92, 0.98, 1.07), vec3(1.10, 0.98, 0.84), smoothstep(0.15, 0.75, l));
+      c.rgb *= mix(uLow, uHigh, smoothstep(0.15, 0.75, l));
       // S 形對比（以中灰為支點，在色調映射前的線性空間做，力道要小）
       c.rgb = mix(c.rgb, c.rgb * c.rgb * (3.0 - 2.0 * clamp(c.rgb, 0.0, 1.0)), uContrast);
       vec2 d = vUv - 0.5;

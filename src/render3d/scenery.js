@@ -10,7 +10,7 @@ import { FLOOR_Y } from './land.js';
 // 顏色有明顯變化時才重畫這張小貼圖
 const SKY_STOPS = [0, 0.36, 0.6, 0.8, 1];
 const SKY_REDRAW = 0.004;
-function createSky() {
+export function createSky() {
   const { c, ctx } = makeCanvas(4, 256);
   const tex = smoothTexture(c);
   let drawn = null;
@@ -115,7 +115,7 @@ function mountainTexture(o) {
   return smoothTexture(c);
 }
 
-function mistTexture(rgb, alpha) {
+export function mistTexture(rgb, alpha) {
   const { c, ctx } = makeCanvas(4, 128);
   const g = ctx.createLinearGradient(0, 0, 0, 128);
   g.addColorStop(0, `rgba(${rgb},0)`);
@@ -129,7 +129,7 @@ function mistTexture(rgb, alpha) {
 // 一層遠山：把貼圖裡的山腳（base）對齊地平線，山不會一半埋在地坪下；山腳再蓋一條霧帶遮住接縫
 const MOUNTAIN_TEX_H = 256;
 const HORIZON_Y = FLOOR_Y - 0.6;
-function addMountainLayer(group, backdrops, o, { w, h, z, mist }, cx) {
+export function addMountainLayer(group, backdrops, o, { w, h, z, mist }, cx) {
   const y = HORIZON_Y + h * (o.base / MOUNTAIN_TEX_H - 0.5);
   const hill = backdrop(mountainTexture(o), w, h, cx, y, z);
   const [rgb, alpha, mistH] = mist;
@@ -142,7 +142,7 @@ function addMountainLayer(group, backdrops, o, { w, h, z, mist }, cx) {
 const FLOOR_FRONT_Z = -1.5;
 const FLOOR_DEPTH = 64;
 
-function backdrop(tex, w, h, x, y, z, extra = {}) {
+export function backdrop(tex, w, h, x, y, z, extra = {}) {
   const m = new THREE.Mesh(
     new THREE.PlaneGeometry(w, h),
     new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, fog: false, ...extra }),

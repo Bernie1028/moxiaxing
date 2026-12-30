@@ -58,6 +58,7 @@ const G = {
   popups: [],
   bumps: new Map(),
   checkpointReached: false,
+  station: 0, // 最近抵達的是第幾座驛站
   goalLit: false,
   toast: null,
   // 魔王戰

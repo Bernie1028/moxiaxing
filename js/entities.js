@@ -492,6 +492,19 @@ function checkEnemies(p) {
   return true;
 }
 
+// 抵達驛站：失手後從最近的一座重來
+function reachStations(p) {
+  level.checkpoints.forEach((cp, i) => {
+    if ((G.checkpointReached && i <= G.station) || p.x <= cp.tx * TILE) return;
+    G.checkpointReached = true;
+    G.station = i;
+    keepCutRopes();
+    SFX.checkpoint();
+    sparkle(cp.tx * TILE + 8, (cp.ty + 1) * TILE - 40, 16, '#b8432f', null);
+    G.toast = { text: '抵達驛站', life: 120 };
+  });
+}
+
 function checkInteractions() {
   const p = G.player;
   if (!checkEnemies(p) || !checkArrows(p)) return;
@@ -506,14 +519,7 @@ function checkInteractions() {
   trackSafeGround(p);
   if (!p.ghost && touchingSpikes(p) && !hitSpikes(p)) return;
   if (p.y > LH * TILE + 8) { killPlayer(true); return; }
-  const cp = level.checkpoint;
-  if (!G.checkpointReached && p.x > cp.tx * TILE) {
-    G.checkpointReached = true;
-    keepCutRopes();
-    SFX.checkpoint();
-    sparkle(cp.tx * TILE + 8, (cp.ty + 1) * TILE - 40, 16, '#b8432f', null);
-    G.toast = { text: '抵達驛站', life: 120 };
-  }
+  reachStations(p);
   if (goalOpen() && p.x + p.w >= level.goal.tx * TILE - 6) reachGoal();
 }
 
@@ -541,6 +547,7 @@ function reachGoal() {
   G.player.attack = 0;
   feel(FEEL.goal);
   SFX.clear();
+  if (level.omen) SFX.omen();
   sparkle(g.tx * TILE + 21, (g.ty + 1) * TILE - 40, 40, '#f7dc9a', '255,220,160');
   setState('clear');
 }

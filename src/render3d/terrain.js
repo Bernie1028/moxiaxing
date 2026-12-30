@@ -11,6 +11,7 @@ const EDGE = 8; // 關卡頭尾的土坡往外多延伸幾格，畫面邊緣不�
 const GRASS = new THREE.Color('#a89a48'); // 秋日草皮：偏枯黃，和地坪一致
 const GRASS_DRY = new THREE.Color('#c8a050');
 const EARTH = new THREE.Color('#8a5c3a');
+const AUTUMN_SOIL = { grass: GRASS, dry: GRASS_DRY, earth: EARTH, face: '#ffffff' }; // face：正面土壁貼圖的染色；fringe：崖邊草簾配色，不寫就是秋草
 
 function runs(tops) {
   const out = [];
@@ -55,7 +56,7 @@ function runShape(tops, x0, x1) {
 const zoneTint = (land, x) => new THREE.Color(land.zoneAt(x).ground);
 
 // 側面（含頂面）以頂點色區分：朝上＝草地、其餘＝土壁
-function colorizeSides(geo, land) {
+function colorizeSides(geo, land, soil) {
   const nrm = geo.attributes.normal;
   const pos = geo.attributes.position;
   const colors = new Float32Array(pos.count * 3);
@@ -64,26 +65,26 @@ function colorizeSides(geo, land) {
     const up = nrm.getY(i);
     const t = THREE.MathUtils.smoothstep(up, 0.35, 0.8);
     const dry = hash2(Math.floor(pos.getX(i) * 2), 3) * 0.35;
-    c.copy(EARTH).lerp(GRASS.clone().lerp(GRASS_DRY, dry), t).multiply(zoneTint(land, pos.getX(i)));
+    c.set(soil.earth).lerp(new THREE.Color(soil.grass).lerp(new THREE.Color(soil.dry), dry), t).multiply(zoneTint(land, pos.getX(i)));
     colors.set([c.r, c.g, c.b], i * 3);
   }
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
 }
 
-function buildGround(group, land) {
+function buildGround(group, land, soil) {
   const { tops } = land;
   const earth = earthTexture();
   earth.repeat.set(0.25, 0.25);
   const detail = detailTexture();
   detail.repeat.set(0.5, 0.5);
   // 法線貼圖由同一張手繪貼圖推算：地層、小石、草地筆觸在夕陽斜照下有起伏
-  const capMat = darkenBelow(new THREE.MeshLambertMaterial({ map: earth, normalMap: normalMapFrom(earth, 3), normalScale: new THREE.Vector2(1, 1) }), FACE_DARKEN);
+  const capMat = darkenBelow(new THREE.MeshLambertMaterial({ color: soil.face, map: earth, normalMap: normalMapFrom(earth, 3), normalScale: new THREE.Vector2(1, 1) }), FACE_DARKEN);
   const sideMat = darkenBelow(new THREE.MeshLambertMaterial({ map: detail, vertexColors: true, normalMap: normalMapFrom(detail, 2.5) }), SIDE_DARKEN);
   for (const [x0, x1] of runs(tops)) {
     const geo = new THREE.ExtrudeGeometry(runShape(tops, x0, x1), {
       depth: DEPTH, bevelEnabled: true, bevelThickness: BEVEL, bevelSize: 0.1, bevelOffset: -0.1, bevelSegments: 3, curveSegments: 3,
     });
-    colorizeSides(geo, land);
+    colorizeSides(geo, land, soil);
     const mesh = new THREE.Mesh(geo, [capMat, sideMat]);
     mesh.position.z = FRONT_Z - DEPTH - BEVEL;
     mesh.castShadow = true;
@@ -112,11 +113,11 @@ const SIDE_DARKEN = { low: 0.03, from: 0.1, to: 2.8 };
 
 // 崖邊草簾：每一欄頂端前緣垂下一片草
 const SIDE_FRINGE_Z = [0.05, -0.95];
-function buildFringe(group, land) {
+function buildFringe(group, land, soil) {
   const { tops, pits } = land;
   const cols = [];
   tops.forEach((top, x) => { if (top >= 0) cols.push(x); });
-  const mat = new THREE.MeshLambertMaterial({ map: grassFringeTexture(), alphaTest: 0.45, side: THREE.DoubleSide });
+  const mat = new THREE.MeshLambertMaterial({ map: grassFringeTexture(soil.fringe), alphaTest: 0.45, side: THREE.DoubleSide });
   // 坑洞左右側壁的上緣也垂一排草（沿前後方向），落腳邊緣有一道亮邊
   const sides = pits.flatMap((p) => [[p.x0, 1], [p.x1, -1]].flatMap(([x, dir]) => SIDE_FRINGE_Z.map((z) => ({ x, dir, z }))));
   const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.08, 0.5), mat, cols.length + sides.length);
@@ -161,9 +162,9 @@ function instanced(geo, mat, count) {
 const m4 = new THREE.Matrix4();
 const HIDDEN = new THREE.Matrix4().makeScale(0, 0, 0);
 
-export function createTerrain(group, land, level) {
-  buildGround(group, land);
-  buildFringe(group, land);
+export function createTerrain(group, land, level, soil = AUTUMN_SOIL) {
+  buildGround(group, land, soil);
+  buildFringe(group, land, soil);
 
   const tiles = collectBlocks(level);
   const t = blockTextures();

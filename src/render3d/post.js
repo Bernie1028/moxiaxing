@@ -10,7 +10,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { CopyShader } from 'three/addons/shaders/CopyShader.js';
-import { TiltShiftShader, GradeShader } from './postShaders.js';
+import { TiltShiftShader, GradeShader, DEFAULT_GRADE } from './postShaders.js';
 
 // 各畫質等級的後製設定：ao 環境光遮蔽、tilt 移軸景深、bloom 泛光強度
 export const POST_LEVELS = [
@@ -102,6 +102,13 @@ export function createPost(renderer, scene, camera) {
       tiltH.enabled = cfg.tilt;
       tiltV.enabled = cfg.tilt;
       bloom.strength = cfg.bloom;
+    },
+    // 分離色調：low 暗部、high 亮部的染色，saturation 飽和度；null 為預設
+    setGrade(tone) {
+      const { low, high, saturation } = tone || DEFAULT_GRADE;
+      grade.uniforms.uLow.value.set(...low);
+      grade.uniforms.uHigh.value.set(...high);
+      grade.uniforms.uSaturation.value = saturation;
     },
     render(t) {
       grade.uniforms.uTime.value = t * 0.01;

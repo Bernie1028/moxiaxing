@@ -152,6 +152,13 @@ const TESTS = {
     run("aboard(); step(60); for (let i = 0; i < 1500 && G.ambush.wave === 0; i++) { G.player.inv = 2; step(); if (i % 60 === 0) killAll(); }");
     assert.strictEqual(run('G.ambush.wave'), 1);
   },
+  '離岸後不能走回原來的岸邊；失手重來時船又靠在岸邊': () => {
+    const run = game();
+    run("place(52); step(2); aboard(); step(80); G.ambush = null; G.arenaLock = false; G.ropes = G.ropes.filter((r) => r.type !== 'hook'); G.enemies = []; Input.down.ArrowLeft = true; step(200);");
+    assert.strictEqual(run('G.player.x'), run('60 * TILE'));
+    run('spawnActors(); G.enemies = []; place(62); step(200); Input.down.ArrowLeft = false;');
+    assert.ok(run('G.player.x < 58 * TILE'));
+  },
   '渡船打完放下跳板；途中失手則回到開船前': () => {
     const run = game();
     run('place(52); step(2); aboard(); step(80); killPlayer(false); step(60);');

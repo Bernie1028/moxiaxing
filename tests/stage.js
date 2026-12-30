@@ -65,8 +65,21 @@ const TESTS = {
     assert.ok(settled.Buffer - before.Buffer < 10, '重新開始後資源變多');
   },
 
+  '第二章換進換出不累積顯示卡資源（含斬索、敵船）': async (evaluate) => {
+    // 走到渡船、斬斷船纜，讓鉤索與敵船都出現過
+    const round = `goTo('ch2', 20); cutRope(G.ropes[0]); testStep(20);
+      G.player.x = G.player.prevX = 130 * TILE; testStep(3); cutRope(G.ropes.find((r) => r.type === 'boat')); testStep(5);
+      G.ambush.wave = 2; G.ambush.delay = 1; testStep(120); window.hooks = G.ropes.filter((r) => r.type === 'hook').length;
+      goTo('ch1', 12); ({ ...live })`;
+    await evaluate(round);
+    const before = await evaluate(round);
+    assert.ok(await evaluate('hooks') > 0, '沒有出現鉤索');
+    assert.deepEqual(await evaluate(`${round}; ${round}`), before);
+    assert.deepEqual(await evaluate('pageErrors'), []);
+  },
+
   '敵人消失後不累積顯示卡資源': async (evaluate) => {
-    const round = `G.enemies = ['blob', 'brute', 'guard', 'bat'].map((type, i) => ({ ...makeEnemy({ type, tx: 14 + i, ty: 11 }), active: true }));
+    const round = `G.enemies = ['blob', 'brute', 'guard', 'bat', 'archer'].map((type, i) => ({ ...makeEnemy({ type, tx: 14 + i, ty: 11 }), active: true }));
       G.player.inv = 99; testStep(3); G.enemies = []; testStep(2); ({ ...live })`;
     await evaluate(`goTo('ch1', 12); ${round}`);
     const before = await evaluate(round);

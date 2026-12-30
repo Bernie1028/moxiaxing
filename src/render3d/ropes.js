@@ -1,8 +1,9 @@
-// ===== 可以斬斷的繩索與箭（灰盒版的簡單外形）：吊橋、懸木、船纜、敵船鉤索。規則在 js/ropes.js、js/archer.js =====
+// ===== 可以斬斷的繩索與箭：吊橋、懸木、船纜、敵船鉤索。規則在 js/ropes.js、js/archer.js =====
 // 能斬的繩索一律綁朱紅布條並輕輕晃動，和背景裝飾的繩索分得開。
 import * as THREE from 'three';
 import { part, toonMat } from './toon.js';
 import { disposeTree, wx, wy } from './util.js';
+import { SetKit } from './sets/kit.js';
 
 const Z = 0.25;
 const ROPE_R = 0.075;
@@ -54,14 +55,35 @@ const link = (rope, to) => bar(new THREE.Vector3(wx(rope.box.x + rope.box.w / 2)
 
 const post = (x, y0, y1) => bar(new THREE.Vector3(x, y0, -0.3), new THREE.Vector3(x, y1, -0.3), 0.12, mats.wood());
 
+// 吊橋：一片片橋板釘在兩道縱樑上，立起來時看得出是橋
+const BOARDS = ['#7a6450', '#6c5745', '#857059'];
+function bridgeDeck(length) {
+  const kit = new SetKit();
+  for (let i = 0; i < length * 2; i++) kit.box(0.4, 0.12, 1.4, BOARDS[Math.floor(hash2(71, i) * 3)], [i / 2 + 0.25, -0.06, 0]);
+  for (const z of [-0.72, 0.72]) kit.box(length, 0.24, 0.14, '#40322a', [length / 2, -0.08, z]);
+  kit.box(length, 0.16, 0.2, '#40322a', [length / 2, -0.2, 0]);
+  for (const x of [0.12, length / 2, length - 0.12]) kit.box(0.2, 0.3, 1.66, '#3c3d45', [x, -0.1, 0]);
+  return kit.build();
+}
+
+// 懸木：帶樹節的粗原木，兩端是年輪，包著鐵箍
+function trunk(w) {
+  const kit = new SetKit();
+  kit.cyl(0.42, 0.42, w, '#6b5240', [0, 0, 0], [0, 0, Math.PI / 2], 14);
+  for (let i = 0; i < 9; i++) kit.beam([-w / 2 + 0.1, Math.cos(i * 0.7) * 0.41, Math.sin(i * 0.7) * 0.41], [w / 2 - 0.1, Math.cos(i * 0.7 + 0.12) * 0.41, Math.sin(i * 0.7 + 0.12) * 0.41], 0.025, '#4c3a2e', 4);
+  for (const s of [-1, 1]) {
+    kit.cyl(0.46, 0.46, 0.16, '#55555e', [s * w * 0.36, 0, 0], [0, 0, Math.PI / 2], 14);
+    [[0.38, '#c0a27c', 0.01], [0.26, '#a58660', 0.02], [0.13, '#c0a27c', 0.03]].forEach(([r, color, out]) => kit.cyl(r, r, 0.03, color, [s * (w / 2 + out), 0, 0], [0, 0, Math.PI / 2], 14));
+  }
+  return kit.build();
+}
+
 function buildBridge(rope, group) {
   const [x0, x1] = rope.span;
   const floor = wy(GROUND_TOP * TILE);
   const hinge = new THREE.Group();
   hinge.position.set(x0, floor, -0.2);
-  const plank = part(new THREE.BoxGeometry(x1 - x0 + 1, 0.24, 1.3), mats.wood());
-  plank.position.set((x1 - x0 + 1) / 2, -0.12, 0);
-  hinge.add(plank);
+  hinge.add(bridgeDeck(x1 - x0 + 1));
   group.add(hinge);
   const line = rope.box ? upright(rope) : null;
   const tie = line ? link(rope, new THREE.Vector3(x0 + 0.6, floor + (x1 - x0 + 1) * 0.92, -0.2)) : null;
@@ -77,8 +99,7 @@ function buildBridge(rope, group) {
 
 function buildLog(rope, group) {
   const w = rope.w / TILE;
-  const log = part(new THREE.CylinderGeometry(0.42, 0.42, w, 12), mats.wood());
-  log.rotation.z = Math.PI / 2;
+  const log = trunk(w);
   const line = upright(rope);
   const beamY = wy(rope.hang * TILE) + 1;
   const hangers = [0.12, 0.88].map((k) => bar(new THREE.Vector3(wx(rope.x0) + w * k, beamY - 1, 0), new THREE.Vector3(wx(rope.x0) + w * k, beamY, 0), ROPE_R, mats.rope()));
@@ -96,7 +117,7 @@ function buildBoat(rope, group) {
   const deck = wy(GROUND_TOP * TILE);
   const mast = wx(rope.box.x) + POST_GAP + 0.4;
   const tie = link(rope, new THREE.Vector3(mast, deck + 4.6, -0.3));
-  group.add(line, tie, post(mast, deck, deck + 5));
+  group.add(line, tie, post(mast, deck, deck + 4.7));
   return (t) => {
     tie.visible = !rope.cut;
     sway(line, rope, t);

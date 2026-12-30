@@ -9,7 +9,7 @@ import { createWraith, createBrute, preloadWraith } from './chars/wraith.js';
 import { createGuard, preloadGuard } from './chars/guard.js';
 import { createCrow, preloadCrow } from './chars/crow.js';
 import { createTaotie } from './chars/taotie.js';
-import { createArcher } from './chars/archer.js';
+import { createArcher, preloadArcher } from './chars/archer.js';
 import { createRopes } from './ropes.js';
 import { createStreaks, createSplats } from './impactFx.js';
 import { createPickups } from './pickups.js';
@@ -122,6 +122,7 @@ export function createActors(scene) {
   preloadWraith();
   preloadGuard();
   preloadCrow();
+  preloadArcher();
   const createEnemy = { blob: createWraith, brute: createBrute, guard: createGuard, bat: createCrow, archer: createArcher };
   const enemies = new Map();
   const glows = createGlows(scene);

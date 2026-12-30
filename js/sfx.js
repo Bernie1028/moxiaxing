@@ -11,6 +11,8 @@ const MELODIC = new Set(['ember', 'chain', 'heal', 'rune', 'die', 'checkpoint', 
 // 播放時把配樂壓低多久（秒）
 const DUCKING = { heavyHit: 0.16, guardBreak: 0.2, perfectParry: 0.4, bossRoar: 0.8, bossSlam: 0.25, riposte: 0.25, burstCharge: 0.5, burst: 1, bossDie: 1.5, die: 0.8, ambushStart: 0.5, ambushClear: 0.6 };
 
+const OMEN_DELAY = 1.6; // 過關聲收尾後才響（秒）
+
 const voice = { out: null, pitch: 1 }; // 目前這個音效的輸出與音高倍率
 const lastPlayed = {};
 
@@ -142,6 +144,8 @@ const SOUNDS = {
   clear: () => { gong(actx.currentTime, 0.25, voice.out); gliss(actx.currentTime + 0.3, 5, 20, 220, voice.out, 0.1, 0.06); },
   pause: () => woodblock(actx.currentTime, 0.15, voice.out),
   // ---- 饕餮 ----
+  // 過關餘韻：等過關聲收尾後，遠山傳來一聲低沉的吼
+  omen: () => { tone(58, 2.2, 'sawtooth', 0.07, 24, OMEN_DELAY); whoosh(1.9, 0.3, 110, 380, OMEN_DELAY); },
   bossRumble: () => { tone(52, 1.6, 'sawtooth', 0.16, 10); whoosh(1.4, 0.6, 150, 500); },
   bossRoar: () => { tone(110, 0.9, 'sawtooth', 0.24, -45); tone(163, 0.9, 'sawtooth', 0.16, -65); whoosh(0.9, 1.2, 350, 1100); },
   bossStep: () => { tone(60, 0.25, 'sine', 0.35, -15); whoosh(0.12, 0.6, 700, 250); },

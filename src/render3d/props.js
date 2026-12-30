@@ -18,6 +18,7 @@ const MATS = {
   stoneDark: shared(mat('#6c6a65')),
   gold: shared(mat('#b8943a', { emissive: '#3a2a08' })),
   lantern: shared(mat('#d8442e', { emissive: '#e03a14', emissiveIntensity: 0.9 })),
+  lanternWarm: shared(mat('#ffc060', { emissive: '#ff8a1c', emissiveIntensity: 0.42 })),
   warmLight: shared(mat('#ffd890', { emissive: '#ff9a30', emissiveIntensity: 1.3 })),
 };
 
@@ -38,14 +39,16 @@ function baseOf(p) {
 }
 
 // 紅燈籠：木桿＋橫桿＋會搖晃的燈籠
-function makeLamp(p, lights) {
+// warm：暖黃燈籠（夜景；紅色留給危險與能斬的東西）
+function makeLamp(p, lights, warm) {
+  const paperMat = warm ? MATS.lanternWarm : MATS.lantern;
   const { x, y } = baseOf(p);
   const g = new THREE.Group();
   g.add(box(0.12, 2.3, 0.12, MATS.wood, x, y + 1.15, PROP_Z));
   g.add(box(0.6, 0.08, 0.08, MATS.wood, x + 0.26, y + 2.26, PROP_Z));
   const swing = new THREE.Group();
   swing.position.set(x + 0.5, y + 2.22, PROP_Z);
-  const paper = part(new THREE.SphereGeometry(0.29, 14, 10), MATS.lantern, { outline: OUTLINE });
+  const paper = part(new THREE.SphereGeometry(0.29, 14, 10), paperMat, { outline: OUTLINE });
   paper.scale.y = 0.95;
   paper.position.y = -0.42;
   swing.add(paper);
@@ -57,10 +60,10 @@ function makeLamp(p, lights) {
   }
   swing.add(cyl(0.13, 0.13, 0.06, 10, MATS.gold, 0, -0.15, 0));
   swing.add(cyl(0.13, 0.13, 0.06, 10, MATS.gold, 0, -0.69, 0));
-  swing.add(box(0.03, 0.25, 0.03, MATS.lantern, 0, -0.84, 0));
+  swing.add(box(0.03, 0.25, 0.03, paperMat, 0, -0.84, 0));
   g.add(swing);
   const pos = new THREE.Vector3(x + 0.5, y + 1.8, PROP_Z + 0.4);
-  lights.push({ pos, color: '#ff8050', intensity: 14, range: 8, phase: x });
+  lights.push({ pos, color: warm ? '#ffb060' : '#ff8050', intensity: 14, range: 8, phase: x });
   return { group: g, update: (t) => { swing.rotation.z = Math.sin(t * 0.03 + x) * 0.08; } };
 }
 
@@ -81,7 +84,7 @@ function makeStoneLantern(x, y, z, lights) {
 }
 
 // 驛站旗：抵達後旗面轉紅、燈點亮
-function makeCheckpoint(p, lights) {
+function makeCheckpoint(p, order, lights, warm) {
   const { x, y } = baseOf(p);
   const g = new THREE.Group();
   g.add(box(0.1, 3.4, 0.1, MATS.wood, x, y + 1.7, PROP_Z));
@@ -89,7 +92,7 @@ function makeCheckpoint(p, lights) {
   // 抵達前、後各一面旗，切換顯示
   const [offFlag, onFlag] = [
     signTexture('驛', '#e8e0cc', '#2a2622', 24, 36),
-    signTexture('驛', '#b8432f', '#f4efe2', 24, 36, '#2a2622'),
+    signTexture('驛', warm ? '#e0a040' : '#b8432f', warm ? '#2a2622' : '#f4efe2', 24, 36, '#2a2622'),
   ].map((map) => {
     const flag = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 1.2), new THREE.MeshLambertMaterial({ map, side: THREE.DoubleSide }));
     flag.position.set(x + 0.5, y + 2.66, PROP_Z);
@@ -97,16 +100,17 @@ function makeCheckpoint(p, lights) {
     g.add(flag);
     return flag;
   });
+  const reached = () => G.checkpointReached && G.station >= order;
   const lampMat = mat('#55504a', { emissive: '#ffb050', emissiveIntensity: 0 });
   g.add(box(0.3, 0.32, 0.3, lampMat, x, y + 3.6, PROP_Z));
-  const light = { pos: new THREE.Vector3(x, y + 3.5, PROP_Z + 0.5), color: '#ff9a50', intensity: 16, range: 9, phase: 3, active: () => G.checkpointReached };
+  const light = { pos: new THREE.Vector3(x, y + 3.5, PROP_Z + 0.5), color: '#ff9a50', intensity: 16, range: 9, phase: 3, active: reached };
   lights.push(light);
   return {
     group: g,
     update: (t) => {
-      offFlag.visible = !G.checkpointReached;
-      onFlag.visible = G.checkpointReached;
-      lampMat.emissiveIntensity = G.checkpointReached ? 2.2 : 0;
+      offFlag.visible = !reached();
+      onFlag.visible = reached();
+      lampMat.emissiveIntensity = reached() ? 2.2 : 0;
       offFlag.rotation.y = Math.sin(t * 0.04) * 0.15;
       onFlag.rotation.y = offFlag.rotation.y;
     },
@@ -147,19 +151,28 @@ function makeGoal(p, lights) {
   };
 }
 
-export function createProps(group, level) {
+export function createProps(group, level, look) {
   const lights = [];
   const items = [];
+  const placed = (tx, item) => items.push({ ...item, tx });
   for (const pr of level.props) {
     if (pr.type === 'stone') {
       const { x, y } = baseOf(pr);
-      items.push(makeStoneLantern(x, y, -1.0, lights));
+      placed(pr.tx, makeStoneLantern(x, y, -1.0, lights));
     } else {
-      items.push(makeLamp(pr, lights));
+      placed(pr.tx, makeLamp(pr, lights, look.warmLamps));
     }
   }
-  items.push(makeCheckpoint(level.checkpoint, lights));
-  items.push(makeGoal(level.goal, lights));
+  level.checkpoints.forEach((p, i) => placed(p.tx, makeCheckpoint(p, i, lights, look.warmLamps)));
+  placed(level.goal.tx, (look.goal || makeGoal)(level.goal, lights));
   items.forEach((it) => group.add(it.group));
-  return { lights, update: (t) => items.forEach((it) => it.update(t)) };
+  // look.drift(tx)：這一格的擺設目前要往旁邊移多遠（渡船離岸時，岸上的燈跟著退）
+  const { drift } = look;
+  return {
+    lights,
+    update: (t) => items.forEach((it) => {
+      it.update(t);
+      if (drift) it.group.position.x = drift(it.tx);
+    }),
+  };
 }

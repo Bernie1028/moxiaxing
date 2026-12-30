@@ -1,10 +1,9 @@
 // ===== 3D 小怪：持盾墨俑（Blender 製作，tools/blender/build_guard.py 產生 guard.glb） =====
-// 部件都是剛性、直接掛在骨頭節點上，所以可以直接複製節點樹；幾何全部墨俑共用，材質各自一份（白閃、溶解互不影響）。
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import guardGlb from '../../../assets/models/guard.glb';
 import { riseAmount } from './creature.js';
-import { toonMat, outlineMat, collectMaterials, setFlash, setDissolve } from '../toon.js';
+import { buildRigid, loadRigid } from './rigid.js';
+import { collectMaterials, setFlash, setDissolve } from '../toon.js';
 import { disposeTree } from '../util.js';
 
 const SCALE = 1.28;
@@ -21,29 +20,7 @@ const WALK_RATE = 0.04; // 每前進一格動畫推進的秒數
 const BLOCK_JOLT = 0.012;
 
 let source = null;
-export function preloadGuard() {
-  const bytes = guardGlb.buffer.slice(guardGlb.byteOffset, guardGlb.byteOffset + guardGlb.byteLength);
-  new GLTFLoader().parse(bytes, '', (gltf) => { source = gltf; }, (err) => console.warn('持盾墨俑模型載入失敗：', err));
-}
-
-function toonify(model) {
-  const cache = new Map();
-  const meshes = [];
-  model.traverse((o) => { if (o.isMesh) meshes.push(o); });
-  for (const mesh of meshes) {
-    const src = mesh.material;
-    const glow = src.name === 'Glow';
-    if (!cache.has(src.name)) {
-      const color = `#${src.color.getHexString()}`;
-      cache.set(src.name, toonMat(color, glow ? { emissive: new THREE.Color(color), emissiveIntensity: 1.6 } : {}));
-    }
-    mesh.material = cache.get(src.name);
-    mesh.geometry.userData.shared = true;
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    if (!glow) mesh.add(new THREE.Mesh(mesh.geometry, outlineMat(OUTLINE)));
-  }
-}
+export function preloadGuard() { source = loadRigid(guardGlb, '持盾墨俑'); }
 
 // 依狀態決定動作片段與時間軸進度（0～1）；progress 為 null 表示照時間循環播放
 function pickClip(e) {
@@ -57,16 +34,9 @@ function pickClip(e) {
 }
 
 function buildBody(root) {
-  const model = source.scene.clone(true);
-  model.scale.setScalar(SCALE);
-  toonify(model);
-  root.add(model);
-  const mixer = new THREE.AnimationMixer(model);
-  const actions = {};
-  for (const clip of source.animations) actions[clip.name] = mixer.clipAction(clip);
-  ONCE.forEach((n) => { actions[n].setLoop(THREE.LoopOnce, 1); actions[n].clampWhenFinished = true; });
-
-  return { model, mixer, actions, materials: collectMaterials(root), current: null };
+  const body = buildRigid(source, { scale: SCALE, outline: OUTLINE, once: ONCE });
+  root.add(body.model);
+  return { ...body, materials: collectMaterials(root) };
 }
 
 export function createGuard(scene) {
@@ -113,7 +83,7 @@ export function createGuard(scene) {
       const target = e.dir * (striking ? ATTACK_YAW : YAW);
       yaw = yaw === null ? target : lerp(yaw, target, 0.2);
       root.rotation.y = yaw;
-      if (!body && source) body = buildBody(root);
+      if (!body && source.gltf) body = buildBody(root);
       if (!body) return;
       animate(e, dt);
       // 盾被斬中：整個身體往後震一下

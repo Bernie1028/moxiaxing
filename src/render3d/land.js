@@ -17,8 +17,10 @@ const PIT_BACKDROP_Z = -12; // 坑洞上方是平台與銅錢的路線，後面�
 const SET_CLEARANCE = 5; // 樹退到佈景後方多遠
 
 // 每一欄的地面頂端列（沒有地面為 -1）
-function columnTops({ width, grid }) {
-  return Array.from({ length: width }, (_, tx) => grid.findIndex((row) => row[tx] === '#'));
+// decks：這些範圍由景色自己蓋（棧橋、石岸、船），不畫成土坡
+function columnTops({ width, grid }, decks) {
+  const built = (tx) => decks.some((d) => tx >= d.from && tx <= d.to);
+  return Array.from({ length: width }, (_, tx) => (built(tx) ? -1 : grid.findIndex((row) => row[tx] === '#')));
 }
 
 // 所有坑洞 { x0, x1, rim }：x0～x1 是坑口左右緣、rim 是坑後緣平均高度
@@ -39,7 +41,7 @@ const footprints = (sets, pits) => [
 ];
 
 export function createLand(level, scene) {
-  const tops = columnTops(level);
+  const tops = columnTops(level, scene.decks || []);
   const pits = findPits(tops);
   const course = scene.stream ? createCourse(scene.stream, RIM_Z) : null;
   const blocked = footprints(scene.sets, pits);
@@ -70,6 +72,7 @@ export function createLand(level, scene) {
   // 地坪在 (x, z) 的高度：坑後方緩緩升到坑緣，其他地方就是平坦地坪
   function bankY(x, z) {
     let y = FLOOR_Y;
+    if (scene.water) return y; // 臨水的關卡：坑裡是江水，後方沒有緩坡
     for (const p of pits) {
       const out = Math.max(p.x0 - x, x - p.x1, 0);
       if (out > BANK_SIDE + BANK_FADE) continue;

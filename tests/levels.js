@@ -45,13 +45,58 @@ const TESTS = {
     assert.throws(() => game.run(`defineLevel(${JSON.stringify(MINI)})`), /mini 重複登錄/);
   },
 
-  '第二章（灰盒）可以從頭走到過關': () => {
+  '第二章會受傷也走得完：不同時機出發，只有斷橋會摔死，而且從斷橋前重來': () => {
+    for (const wait of [0, 23, 47, 71]) {
+      const { run } = loadGame();
+      run(`G.levelId = 'ch2'; resetGame(); startNewRun(); falls = []; back = []; for (let i = 0; i < ${wait}; i++) update();`);
+      run(`was = G.state; for (let n = 0; n < ${DRAFT_FRAMES} && G.state !== 'clear'; n++) {
+        G.lives = 9; botStep(); update();
+        if (was === 'play' && G.state === 'dying' && G.player.fell) falls.push(Math.round(G.player.x / TILE));
+        if (was === 'dying' && G.state === 'play') back.push(Math.round(G.player.x / TILE));
+        was = G.state; }`);
+      assert.equal(run('G.state'), 'clear', `等 ${wait} 格出發，停在第 ${run('Math.round(G.player.x / TILE)')} 格`);
+      const falls = run('falls.join()').split(',').filter(Boolean).map(Number);
+      assert.ok(falls.every((x) => x >= 66 && x <= 84), `摔落位置：${falls}`);
+      if (falls.length) assert.ok(run('back.includes(65)'), `重生位置：${run('back.join()')}`);
+    }
+  },
+
+  '第二章的淺灘爬得起來，不會失去一命也不會卡住': () => {
+    for (const [from, to] of [[39, 42], [152, 159], [154, 159], [156, 159]]) {
+      const { run } = loadGame();
+      run(`G.levelId = 'ch2'; resetGame(); startNewRun(); G.enemies = []; level.ambushes.forEach((a) => G.ambushCleared.add(a.id)); resetRopes();
+        Object.assign(G.player, { x: ${from} * TILE, prevX: ${from} * TILE, y: 15 * TILE, prevY: 15 * TILE });
+        for (let i = 0; i < 400 && G.player.x < ${to} * TILE; i++) { G.enemies = []; botStep(); update(); }`);
+      assert.ok(run(`G.player.x >= ${to} * TILE && G.deathCount === 0`), `從第 ${from} 格爬不出來`);
+    }
+  },
+
+  '驛站可以有好幾座：從最近的重來，不會卡在方塊裡，斷橋前那座身後不再有敵人': () => {
+    const { run } = loadGame();
+    run("G.levelId = 'ch2'; resetGame(); startNewRun();");
+    [65, 110].forEach((x, i) => {
+      run(`cp = level.checkpoints[${i}]; G.enemies = []; G.player.x = cp.tx * TILE + 2; G.player.y = (cp.ty + 1) * TILE - G.player.h; update(); spawnActors(); update();`);
+      assert.equal(run('G.station'), i);
+      assert.equal(run('Math.floor(G.player.x / TILE)'), x);
+      assert.ok(run('!solidAt(Math.floor(G.player.x / TILE), Math.floor((G.player.y + G.player.h - 2) / TILE)) && G.player.onGround'));
+      if (i === 0) assert.ok(run('G.enemies.length > 0 && G.enemies.every((e) => e.x > 65 * TILE)'));
+    });
+    const bad = { ...MINI, checkpoint: [{ x: 25, y: 13 }, { x: 10, y: 14 }] };
+    assert.throws(() => load(bad), /埋在方塊裡[\s\S]*由左到右/);
+  },
+
+  '有墨俑或厲魘的圍攻場地有台階時會報錯': () => {
+    const siege = { name: '台階', tiles: [{ x: 8, y: 13, fill: '#' }], ambush: { arena: [4, 18], waves: [[{ type: 'guard', x: 6, y: 13 }]] } };
+    assert.throws(() => load({ ...MINI, sections: [...MINI.sections, siege] }), /圍攻場地第 8 格不平整/);
+  },
+
+  '第二章可以從頭走到過關': () => {
     const { run } = loadGame();
     run("G.levelId = 'ch2'; resetGame(); startNewRun();");
     let frames = 0;
     while (run('botStep(); G.player.inv = 2; G.lives = 9; update(); G.state') !== 'clear' && frames < DRAFT_FRAMES) frames++;
     assert.equal(run('G.state'), 'clear', `停在第 ${run('Math.round(G.player.x / TILE)')} 格`);
-    assert.equal(run('G.deathCount'), 0);
+    assert.ok(run('G.deathCount') <= 1, '斷橋可能跳不準，其他地方不該失手');
   },
 
   '沒有魔王的關卡可以直接走到終點過關': () => {

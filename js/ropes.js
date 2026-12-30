@@ -43,11 +43,23 @@ function cutRope(r) {
   if (r.cut) return;
   r.cut = true;
   r.t = 0;
-  if (r.type === 'boat') startAmbush(level.ambushes.find((a) => a.id === r.ambush));
+  if (r.type === 'boat') {
+    r.away = true; // 船已離岸（失手重來時船回到岸邊，away 也跟著清掉）
+    startAmbush(level.ambushes.find((a) => a.id === r.ambush));
+  }
   if (r.type === 'hook') dropClimbers(r);
 }
 
+// 離岸後身後是江水：打完也不能走回原來的岸邊
+function stayAboard(p) {
+  const boat = G.ropes.find((r) => r.type === 'boat' && r.away);
+  if (!boat) return;
+  const stern = level.ambushes.find((a) => a.id === boat.ambush).arenaL * TILE;
+  if (p.x < stern) { p.x = stern; p.vx = Math.max(0, p.vx); }
+}
+
 function checkRopes(p) {
+  stayAboard(p);
   const box = attackBox(p);
   if (!box) return;
   for (const r of G.ropes) {

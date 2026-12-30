@@ -15,24 +15,29 @@ export function createStage(scene, level) {
   const look = sceneOf(level);
   const land = createLand(level, look);
   const group = new THREE.Group();
-  const scenery = createScenery(group, land);
-  const terrain = createTerrain(group, land, level);
-  const props = createProps(group, level);
+  // 景色可以自帶背景、植被、建物與終點；沒有寫的就用共用的那一套
+  const scenery = (look.backdrop || createScenery)(group, land, level);
+  const terrain = createTerrain(group, land, level, look.soil);
+  const props = createProps(group, level, look);
   const sets = createSets(group, land, look.sets);
-  createChasms(group, land, look.chasms);
-  createVegetation(group, land, look);
+  if (!look.water) createChasms(group, land, look.chasms);
+  (look.flora || createVegetation)(group, land, look);
+  const extras = (look.extras || []).map((make) => make(group, land, level));
+  const updates = extras.filter((x) => x.update);
   scene.add(group);
   scene.background = scenery.sky;
 
   return {
     levelId: level.id,
-    lights: [...props.lights, ...sets.lights],
+    look,
+    lights: [...props.lights, ...sets.lights, ...extras.flatMap((x) => x.lights || [])],
     moodAt: createMood(look.moods),
     // grid：目前這一局的圖塊
     update(t, camera, mood, grid) {
       terrain.update(t, grid);
       props.update(t);
       scenery.update(t, camera, mood);
+      updates.forEach((x) => x.update(t));
     },
     dispose() {
       scene.remove(group);

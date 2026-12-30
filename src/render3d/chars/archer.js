@@ -1,63 +1,82 @@
-// ===== 3D 小怪：墨弩手（灰盒版的簡單外形）。先確定剪影：高瘦、戴斗笠、橫舉長弩，遠看就和墨俑不同 =====
+// ===== 3D 小怪：墨弩手（Blender 製作，tools/blender/build_archer.py 產生 archer.glb） =====
+// 平時弩口朝下站著；瞄準時沉成弓步、弩身舉平，箭頭越來越亮；放箭後往上彈。
 import * as THREE from 'three';
-import { part, toonMat, collectMaterials, setFlash, setDissolve } from '../toon.js';
+import archerGlb from '../../../assets/models/archer.glb';
+import { riseAmount, dissolveAmount, createClock } from './creature.js';
+import { buildRigid, loadRigid } from './rigid.js';
+import { collectMaterials, setFlash, setDissolve } from '../toon.js';
 import { disposeTree } from '../util.js';
-import { riseAmount, dissolveAmount } from './creature.js';
 
+const SCALE = 1.14;
+const OUTLINE = 0.013;
+const YAW = Math.PI / 2 - 0.5; // 略朝鏡頭，看得到臉
+const AIM_YAW = Math.PI / 2 - 0.16; // 瞄準時轉成側面，弩口才會指向箭飛出去的方向
+const TURN = 0.2;
+const FADE = 0.08;
+const DEAD_FRAMES = 22;
 const DISSOLVE = { start: 10, frames: 26 };
 const SPIN = 0.12; // 被擊飛時翻轉的速度
-const YAW = 0.45; // 略朝鏡頭，看得到臉
+const TIP = [0, 0.82, 0.85]; // 舉平時箭頭的位置
 
-function buildBody() {
-  const cloth = toonMat('#2c3444');
-  const hat = toonMat('#8a7048');
-  const wood = toonMat('#5a3a26');
-  const eye = toonMat('#ff7040', { emissive: new THREE.Color('#ff5020'), emissiveIntensity: 1.6 });
-  const body = new THREE.Group();
-  const add = (geo, mat, [x, y, z], rot = [0, 0, 0]) => {
-    const m = part(geo, mat, { outline: 0.014 });
-    m.position.set(x, y, z);
-    m.rotation.set(...rot);
-    body.add(m);
-    return m;
-  };
-  add(new THREE.ConeGeometry(0.36, 1.15, 10), cloth, [0, 0.58, 0]);
-  add(new THREE.SphereGeometry(0.2, 12, 8), cloth, [0, 1.22, 0]);
-  add(new THREE.ConeGeometry(0.46, 0.28, 14), hat, [0, 1.42, 0]);
-  add(new THREE.BoxGeometry(0.06, 0.06, 0.2), eye, [0.18, 1.22, 0.06]);
-  const bow = new THREE.Group();
-  const stock = part(new THREE.BoxGeometry(1, 0.1, 0.1), wood, { outline: 0.014 });
-  const limb = part(new THREE.BoxGeometry(0.08, 0.95, 0.08), wood, { outline: 0.014 });
-  stock.position.x = 0.4;
-  limb.position.x = 0.75;
-  bow.add(stock, limb);
-  bow.position.set(0.1, 0.84, 0.3);
-  body.add(bow);
-  const tip = new THREE.Object3D();
-  tip.position.x = 0.95;
-  bow.add(tip);
-  return { body, bow, tip };
+let source = null;
+export function preloadArcher() { source = loadRigid(archerGlb, '墨弩手'); }
+
+// 依狀態決定動作片段與時間軸進度（0～1）；progress 為 null 表示照時間循環播放
+function pickClip(e) {
+  if (e.dead) return ['Dead', e.dead / DEAD_FRAMES];
+  if (e.state === 'aim') return ['Aim', e.t / ARCHER.aim];
+  if (e.state === 'recover') return ['Shoot', e.t / ARCHER.recover];
+  return ['Idle', null];
+}
+
+function animate(body, e, dt) {
+  const [name, progress] = pickClip(e);
+  const act = body.actions[name];
+  if (body.current !== name) {
+    act.reset().play();
+    if (body.current) body.actions[body.current].crossFadeTo(act, FADE, false);
+    body.current = name;
+  }
+  body.mixer.update(dt);
+  if (progress === null) return;
+  act.paused = false;
+  act.time = Math.min(0.999, progress) * act.getClip().duration;
+  body.mixer.update(0);
 }
 
 export function createArcher(scene) {
   const root = new THREE.Group();
-  const { body, bow, tip } = buildBody();
-  root.add(body);
+  const turn = new THREE.Group(); // 轉向；root 只負責位置與被擊飛的翻轉
+  const tip = new THREE.Object3D();
+  tip.position.set(...TIP);
+  turn.add(tip);
+  root.add(turn);
   scene.add(root);
-  const materials = collectMaterials(root);
+  const clock = createClock();
   const marker = { obj: tip, r: 0.2, rgb: '255,90,50', a: 0 };
   let markers = [marker];
+  let body = null;
+  let materials = [];
+  let yaw = null;
   return {
     root,
     markers: () => markers,
-    update(e, t) {
-      body.rotation.y = e.dir > 0 ? -YAW : Math.PI + YAW;
+    update(e) {
+      const dt = clock();
+      const target = e.dir * (e.state === 'watch' ? YAW : AIM_YAW);
+      yaw = yaw === null ? target : lerp(yaw, target, TURN);
+      turn.rotation.y = yaw;
+      if (!body && source.gltf) {
+        body = buildRigid(source, { scale: SCALE, outline: OUTLINE, once: ['Aim', 'Shoot', 'Dead'] });
+        turn.add(body.model);
+        materials = collectMaterials(root);
+      }
+      if (!body) return;
+      animate(body, e, dt);
       const aim = e.state === 'aim' ? e.t / ARCHER.aim : 0;
-      // 平時弩口朝下，瞄準時舉平；箭頭越來越亮，鎖定後最亮
-      bow.rotation.z = lerp(bow.rotation.z, e.state === 'aim' ? 0 : -0.7, 0.25);
       marker.a = aim * 0.9;
       marker.r = 0.2 + aim * 0.5;
-      root.rotation.z = e.dead && e.flip ? -(Math.sign(e.kx) || 1) * e.dead * SPIN : Math.sin(t * 0.05 + e.x) * 0.015;
+      root.rotation.z = e.dead && e.flip ? -(Math.sign(e.kx) || 1) * e.dead * SPIN : 0;
       if (e.dead) markers = [];
       setFlash(materials, e.flash > 0);
       setDissolve(root, materials, e.rise ? riseAmount(e) : dissolveAmount(e.dead, DISSOLVE.start, DISSOLVE.frames));

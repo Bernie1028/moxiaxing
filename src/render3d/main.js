@@ -6,7 +6,7 @@ import { createLighting } from './lighting.js';
 import { createStage } from './stage.js';
 import { createActors } from './actors.js';
 import { createPost } from './post.js';
-import { windUniforms, outlineUniforms } from './toon.js';
+import { windUniforms, outlineUniforms, rimUniforms, heroRimUniforms } from './toon.js';
 import { createAutoScale } from './autoscale.js';
 import { installHeightFog } from './atmosphere.js';
 
@@ -42,7 +42,7 @@ function init(canvas) {
   renderer.toneMappingExposure = 1.0;
   scene = new THREE.Scene();
   // 暖色空氣霧：越遠越淡、越偏夕陽色
-  scene.fog = new THREE.Fog('#e8b890', 38, 300);
+  scene.fog = new THREE.Fog('#e8b890', ...DUSK.fog);
   cam = createCamera();
   lighting = createLighting(scene);
   actors = createActors(scene);
@@ -57,8 +57,19 @@ function ensureStage() {
   if (stage) stage.dispose();
   stage = null;
   stage = createStage(scene, level);
+  applyLook(stage.look);
   smoothCutouts();
   cam.snap();
+}
+
+// 整個畫面的氣氛：霧的遠近、角色輪廓光、調色。景色沒有指定時用黃昏的設定
+const DUSK = { fog: [38, 300], rim: '#ffcf9a', heroRim: '#ffd9a0', grade: null };
+function applyLook(look) {
+  const { fog, rim, heroRim, grade } = { ...DUSK, ...look.tone };
+  [scene.fog.near, scene.fog.far] = fog;
+  rimUniforms.uRimColor.value.set(rim);
+  heroRimUniforms.uRimColor.value.set(heroRim);
+  post.setGrade(grade);
 }
 
 // 鏤空貼圖（草、葉、花）的邊緣改用多重取樣的覆蓋率，不再是「有或沒有」的硬切

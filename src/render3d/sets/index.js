@@ -13,7 +13,7 @@ export function createSets(group, land, sets) {
     def.build(kit);
     const g = kit.build();
     const s = def.s || 1;
-    g.position.set(def.x, land.bankY(def.x, def.z), def.z);
+    g.position.set(def.x, def.y ?? land.bankY(def.x, def.z), def.z);
     g.rotation.y = def.ry || 0;
     g.scale.setScalar(s);
     group.add(g);

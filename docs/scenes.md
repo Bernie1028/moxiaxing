@@ -23,6 +23,24 @@
 | `groves` | 茂密竹林的範圍：`from`、`to`、`clumps` 叢數 |
 | `stream` | 溪流：河道位置 `x`、`width`，以及落入坑洞的位置 `fall: { x, half }`；沒有溪流寫 `null` |
 
+### 需要時才寫的欄位
+
+不寫就沿用第一章的做法（夕陽秋景、土坡、深淵、劍塚）。完整範例看 [ch2](../src/render3d/scenes/ch2/index.js)。
+
+| 欄位 | 說明 |
+|---|---|
+| `tone` | 整體色調：`fog: [近, 遠]`、`rim` 與 `heroRim` 輪廓光、`grade` 調色（`low` 暗部、`high` 亮部、`saturation` 飽和度增減） |
+| `water` | `true` 時坑裡是水面，不畫坑壁與深淵；水要自己在 `flora`、`backdrop` 或 `extras` 裡建 |
+| `decks` | 由景色自己蓋平台的範圍：`from`、`to`（格）。這些地方不畫土坡，**要自己蓋出頂面 y=3 的地面** |
+| `soil` | 土坡染色：`grass`、`dry`、`earth`、`face`（可用大於 1 的 `THREE.Color`），以及崖邊草簾 `fringe: { base, light, dark, edge }` |
+| `drift` | `(tx) => 位移`：那一格的燈與驛站旗目前要左右移多遠（第二章離岸時用） |
+| `backdrop` | 取代天空、遠山、霧的函式 `(group, land, level)`，回傳每格更新用的函式 |
+| `flora` | 取代樹木與草叢的函式 `(group, land, look)` |
+| `extras` | 額外景物的函式清單，每個 `(group, land, level)` 回傳 `{ update?(t), lights? }` |
+| `goal` | 取代劍塚的終點 `(p, lights)`，回傳 `{ group, update(t) }`；`G.goalLit` 為真時要亮起來 |
+| `warmLamps` | `true` 時燈籠改成暖黃色，紅色留給危險與能斬的繩索 |
+| `sets[].y` | 建築的地坪高度，不寫就貼著地面 |
+
 ## 擺放規則
 
 - 佈景比可玩平面遠，畫面上會往鏡頭中心靠；坑洞附近的物件，起跳前與落地後都要看一次。

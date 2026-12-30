@@ -6,6 +6,7 @@ const { withAudioPage } = require('./audioPage.js');
 const ATTACKS = ['slash', 'slash2', 'slash3', 'hit', 'heavyHit', 'bossHit'];
 // 需要參數的音效
 const ARGS = { chain: '5', step: "undefined, { surface: 'grass', run: true }", land: "undefined, { surface: 'stone', force: 1 }" };
+const LONG_SOUNDS = { omen: 4 }; // 過一會兒才響的音效要錄久一點（秒）
 const ATTACK_TAKES = 12; // 音高與雜訊每次隨機，單量一次會差 1 dB 以上，取多次平均才準
 const MAX_CENTS = 25; // 樂器音高與正確音高最多差幾音分（100 = 半音）
 const NOTES = { zheng: [57, 64, 69, 76, 81, 88], dizi: [69, 72, 76, 81, 84, 88], suona: [67, 69, 72, 76, 79, 81, 86] };
@@ -19,7 +20,7 @@ withAudioPage(async (evaluate) => {
   };
 
   const sounds = {};
-  for (const name of await evaluate('Object.keys(SFX)')) sounds[name] = await measure(1.5, `SFX.${name}(${ARGS[name] || ''});`);
+  for (const name of await evaluate('Object.keys(SFX)')) sounds[name] = await measure(LONG_SOUNDS[name] || 1.5, `SFX.${name}(${ARGS[name] || ''});`);
   if (process.argv.includes('--list')) for (const [k, v] of Object.entries(sounds)) console.log(k.padEnd(14), JSON.stringify(v));
   const loudestMusic = async (id, battle) => {
     const starts = await evaluate(`songOf('${id}').steps.flatMap((s, i) => (s.first || (s.at !== undefined && i % 64 === 0) ? [i] : []))`);

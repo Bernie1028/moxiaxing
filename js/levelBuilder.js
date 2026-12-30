@@ -67,6 +67,7 @@ function createSpotChecks(def, grid, report) {
   const inside = ({ x, y }) => x >= 0 && x < def.width && y >= 0 && y < LH;
   const ground = (where, what, s) => {
     if (!s) { report(where, `缺少${what}`); return; }
+    if (inside(s) && SOLID.has(grid[s.y][s.x])) { report(where, `${what} (${s.x}, ${s.y}) 埋在方塊裡`); return; }
     const below = grid[s.y + 1] && grid[s.y + 1][s.x];
     if (!inside(s) || !(SOLID.has(below) || below === '=')) report(where, `${what} (${s.x}, ${s.y}) 腳下沒有地面`);
   };
@@ -105,6 +106,10 @@ function checkAmbush(section, def, grid, checks, report) {
   for (let x = left; x < right; x++) if (!SOLID.has(grid[GROUND_TOP][x])) report(section.name, `圍攻場地第 ${x} 格沒有地面`);
   if (!waves.length || waves.some((w) => !w.length)) report(section.name, '圍攻戰的每一波都要有敵人');
   const foes = waves.flat();
+  // 墨俑與厲魘不會跳：場地裡有台階，主角站上去就打不到了
+  if (foes.some((e) => SOLDIERS[e.type])) {
+    for (let x = left; x < right; x++) if (SOLID.has(grid[STAIR_BASE][x])) report(section.name, `圍攻場地第 ${x} 格不平整，墨俑與厲魘上不去`);
+  }
   checkFoes(section.name, foes, checks, report);
   if (hooks.some((h) => !(h.x >= left && h.x < right) || !waves[h.wave] || !ENEMIES[h.brings] || !(h.every > 0) || !(h.supply > 0))) report(section.name, '鉤索 hooks 要在場地內，並寫對 wave、brings、every、supply');
   if (foes.some((e) => e.x < left || e.x + (e.count || 1) > right)) report(section.name, '圍攻戰的敵人要在場地內');
@@ -119,12 +124,20 @@ function checkBoss(def, { ground }, report) {
   ground('魔王', '重來位置 respawn', respawn);
 }
 
+// 驛站可以寫一座或一個陣列（由左到右）；重生的位置不可以卡在方塊裡
+const stationsOf = (def) => (Array.isArray(def.checkpoint) ? def.checkpoint : [def.checkpoint]);
+function checkStations(def, { ground }, report) {
+  const list = stationsOf(def);
+  list.forEach((s) => ground('整關', '驛站 checkpoint', s));
+  if (list.some((s, i) => i > 0 && !(s.x > list[i - 1].x))) report('整關', '驛站 checkpoint 要由左到右');
+}
+
 function checkLevel(def, grid, report) {
   checkBasics(def, report);
   checkSounds(def, report);
   const checks = createSpotChecks(def, grid, report);
   checks.ground('整關', '起點 start', def.start);
-  checks.ground('整關', '驛站 checkpoint', def.checkpoint);
+  checkStations(def, checks, report);
   checks.ground('整關', '終點 goal', def.goal);
   def.sections.forEach((s) => {
     checkSection(s, checks, report);
@@ -161,9 +174,9 @@ function buildLevel(def) {
   if (errors.length) throw new Error(`關卡 ${def.id} 的資料有 ${errors.length} 個問題：\n${errors.join('\n')}`);
 
   const collect = (key, convert) => def.sections.flatMap((s) => (s[key] || []).flatMap(convert));
-  const { id, scene, chapter, title, clearText, width, timeLimit, rating, ambience = DEFAULT_AMBIENCE, surfaces = [] } = def;
+  const { id, scene, chapter, title, clearText, width, timeLimit, rating, omen, ambience = DEFAULT_AMBIENCE, surfaces = [] } = def;
   return {
-    id, draft: !!def.draft, scene, chapter, title, clearText, width, timeLimit, rating, ambience, surfaces,
+    id, draft: !!def.draft, scene, chapter, title, clearText, width, timeLimit, rating, omen: !!omen, ambience, surfaces,
     grid: canvas.grid,
     spawns: collect('enemies', spawnsOf),
     ambushes: def.sections.filter((s) => s.ambush).map(ambushOf),
@@ -172,7 +185,7 @@ function buildLevel(def) {
     ropes: collect('ropes', (r) => r).map((r, i) => ({ ...r, id: `繩${i}` })),
     props: collect('props', (p) => ({ type: p.type, ...spot(p) })),
     start: spot(def.start),
-    checkpoint: spot(def.checkpoint),
+    checkpoints: stationsOf(def).map((s) => ({ ...spot(s), calm: !!s.calm })),
     goal: spot(def.goal),
     boss: def.boss ? bossOf(def.boss) : null,
   };

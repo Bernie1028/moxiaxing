@@ -60,14 +60,15 @@ function resetCamera() {
 }
 
 function spawnActors() {
-  const pos = G.bossCheckpoint ? level.boss.respawn : G.checkpointReached ? level.checkpoint : level.start;
+  const station = G.checkpointReached ? level.checkpoints[G.station] : null;
+  const pos = G.bossCheckpoint ? level.boss.respawn : station || level.start;
   G.player = makePlayer(pos.tx * TILE + 3, (pos.ty + 1) * TILE - PLAYER_H);
   G.player.inv = G.checkpointReached ? 60 : 0;
   resetBoss();
   G.ambush = null;
   G.arrows = [];
   resetRopes();
-  G.enemies = level.spawns.map(makeEnemy);
+  G.enemies = level.spawns.filter((s) => !(station && station.calm && s.tx < station.tx)).map(makeEnemy);
   G.pickups = [];
   G.platforms = level.platforms.map(makePlatform);
   G.bumps.clear();
@@ -86,6 +87,7 @@ function resetGame() {
   G.lives = 3;
   G.emberCount = 0;
   G.checkpointReached = false;
+  G.station = 0;
   G.goalLit = false;
   G.bossDefeated = false;
   G.bossCheckpoint = false;

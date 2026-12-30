@@ -34,6 +34,12 @@ const SHOTS = {
     testStep(110); G.particles = []; G.pickups = []; testStep(1);`,
   // 解鎖第二章後的標題：章名、評等與換章箭頭
   chapters: `defineLevel(${JSON.stringify(MINI)}); saveRecord('ch1', { bestTime: 90, bestScore: 0, bestGrade: '甲' }); testStep(30);`,
+  'ch2-reeds': `G.levelId = 'ch2'; backToTitle(); ${at(12)}`,
+  'ch2-village': `G.levelId = 'ch2'; ${at(45)}`,
+  'ch2-port': `G.levelId = 'ch2'; ${at(112)}`,
+  // 斬斷船纜開戰，敵船帶著鉤索靠過來
+  'ch2-ferry': `G.levelId = 'ch2'; ${at(130, 13, true)} cutRope(G.ropes.find((r) => r.type === 'boat')); testStep(5);
+    G.ambush.wave = 2; G.ambush.delay = 1; for (let i = 0; i < 200; i++) { G.player.inv = 9; testStep(1); }`,
 };
 
 // 頁面裡的輔助函式：等模型與字型就緒、合成場景與介面、計算差異
