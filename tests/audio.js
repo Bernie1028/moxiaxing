@@ -21,7 +21,7 @@ withAudioPage(async (evaluate) => {
   for (const name of await evaluate('Object.keys(SFX)')) sounds[name] = await measure(1.5, `SFX.${name}(${ARGS[name] || ''});`);
   if (process.argv.includes('--list')) for (const [k, v] of Object.entries(sounds)) console.log(k.padEnd(14), JSON.stringify(v));
   const loudestMusic = async (id, battle) => {
-    const starts = await evaluate(`SONGS.${id}.steps.flatMap((s, i) => (s.first ? [i] : []))`);
+    const starts = await evaluate(`songOf('${id}').steps.flatMap((s, i) => (s.first || (s.at !== undefined && i % 64 === 0) ? [i] : []))`);
     let max = null;
     for (const from of starts) {
       const v = await measure(4, `playBars('${id}', ${from}, 16, ${battle});`);

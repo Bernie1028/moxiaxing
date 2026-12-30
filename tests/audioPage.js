@@ -15,6 +15,8 @@ const HELPERS = `
     G.camX = 0;
     initAudio();
     await loadSamples();
+    await loadTracks();
+    Tracks.playing = null;
     actx.suspend(WARM_UP).then(() => { play(); actx.resume(); });
     return actx.startRendering();
   };
@@ -41,14 +43,15 @@ const HELPERS = `
     return { peak: db(peak), left: loudest(l), right: loudest(r), mid: loudest(highPassed(l)) };
   };
   // 從第 from 格起演奏 count 格；battle 為 true 時疊上戰鬥鼓點
-  window.playBars = (id, from, count, battle = false) => {
-    const song = SONGS[id];
+  window.playBars = (id, from, count, battle = false, song = songOf(id)) => {
     musicGain.gain.value = MUSIC_VOLUME;
     battleGain.gain.value = battle ? 1 : 0;
-    for (let i = 0; i < count; i++) {
-      const t = actx.currentTime + 0.01 + i * song.stepSeconds;
-      playStep(song, from + i, t);
-      if (battle) playBattleStep(from + i, t, song.stepSeconds);
+    let t = actx.currentTime + 0.01;
+    for (let i = from; i < from + count; i++) {
+      const seconds = song.steps[i].seconds || song.stepSeconds;
+      playStep(song, i, t);
+      if (battle) playBattleStep(i, t, seconds);
+      t += seconds;
     }
   };
   // 只演奏旋律或伴奏，量整段的平均響度：mid 是 250Hz 以上，low 是 150Hz 以下
@@ -69,7 +72,7 @@ const HELPERS = `
   };
   window.partLevel = async (part, id, from, count) => {
     setParts(PARTS[part]);
-    const b = await renderSound(count * SONGS[id].stepSeconds, () => playBars(id, from, count));
+    const b = await renderSound(count * SONGS[id].stepSeconds, () => playBars(id, from, count, false, SONGS[id])); // 分得出旋律與伴奏的只有樂譜
     setParts(Object.keys(original));
     const d = b.getChannelData(0).slice(WARM_UP * RATE);
     return { mid: average(highPassed(d)), low: average(lowPassed(d)) };

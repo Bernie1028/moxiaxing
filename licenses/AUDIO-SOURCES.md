@@ -1,6 +1,6 @@
 # 錄音來源
 
-配樂樂器、環境聲與腳步聲使用下列真實錄音，授權皆為 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)（公眾領域，可自由使用，不需署名）。
+配樂樂器、環境聲與腳步聲（不含一般曲的整首音檔，見最後一節）使用下列真實錄音，授權皆為 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)（公眾領域，可自由使用，不需署名）。
 錄音經過裁切、校音與壓縮，由 `tools/audio/build_samples.py` 產生 `js/sampleData.js`。
 
 | 用途 | 錄音 | 作者 | 網址 |
@@ -20,3 +20,8 @@
 | 竹林 | bamboo forest (2) | Codly | https://freesound.org/s/546986/ |
 | 蟲鳴 | cherping summer night crickets | Dashman71 | https://freesound.org/s/477863/ |
 | 古廟風鈴 | Truc Lam Zen Monastery Wind Chimes (Short) | EliasArtista | https://freesound.org/s/840816/ |
+
+## 一般曲的整首音檔（不是 CC0）
+
+`js/trackData.js` 是〈踏葉行（重編）〉：由本專案原創的〈踏葉行〉樂譜，經 Suno（v6-mini）重新編曲而成。
+2026-12-30 以 Suno 免費方案產生，依其條款僅限個人、非商業使用，請勿另作他用。

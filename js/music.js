@@ -5,7 +5,7 @@ const RESTART_DELAY = 0.05;
 const BATTLE = { range: 150, hold: 2.5, fadeIn: 0.15, fadeOut: 0.8 }; // 敵人多近算戰鬥（像素）、結束後續多久（秒）
 const BATTLE_TAIL = 3; // 淡出期間仍要繼續打鼓的秒數
 
-const Music = { song: null, step: 0, nextTime: 0, volume: -1, battleOn: false, battleUntil: -Infinity };
+const Music = { song: null, score: null, step: 0, nextTime: 0, volume: -1, battleOn: false, battleUntil: -Infinity };
 
 // ---------- 選曲 ----------
 // 回傳樂曲代號；null 表示留白（魔王倒下的演出）
@@ -24,9 +24,12 @@ function inBattle() {
 
 // 進入狂怒要等這一小節奏完才換，節拍才接得上；其他情況立即換
 function changeSong(want) {
-  if (Music.song === want) return;
-  if (Music.song === 'boss' && want === 'rage' && SONGS.boss.steps[Music.step].beat !== 0) return;
+  const score = songOf(want); // 樂譜或錄好的音檔（tracks.js）
+  if (Music.score === score) return;
+  if (Music.song === 'boss' && want === 'rage' && Music.score.steps[Music.step].beat !== 0) return;
+  stopTrack();
   Music.song = want;
+  Music.score = score;
   Music.step = 0;
 }
 
@@ -89,6 +92,7 @@ function playMelody(song, step, t) {
 
 function playStep(song, index, t) {
   const step = song.steps[index];
+  if (song.buffer) { followTrack(song, step, t); return; }
   if (step.first && step.section.opening) OPENINGS[step.section.opening](t, song);
   playMelody(song, step, t);
   playZheng(song, step, t);
@@ -119,22 +123,23 @@ function updateBattleLayer(now) {
 
 // 每 30 毫秒呼叫一次（initAudio）：把接下來一小段時間的音符排進去
 function scheduleMusic() {
-  if (!actx || !Samples.ready) return;
+  if (!actx || !Samples.ready || !Tracks.ready) return;
   const now = actx.currentTime;
   const want = pickSong();
   const playing = G.musicOn && want !== null && (G.state === 'play' || G.state === 'title');
   updateMusicVolume(playing ? MUSIC_VOLUME : 0);
   updateBattleLayer(now);
-  if (want === null) Music.song = null;
+  if (want === null) Music.song = Music.score = null;
   // 暫停、倒地時停在原處，回來從同一拍接著演奏
   if (!playing || Music.nextTime < now - 1) Music.nextTime = now + RESTART_DELAY;
-  if (!playing) return;
+  if (!playing) { stopTrack(); return; }
   while (Music.nextTime < now + LOOK_AHEAD_SECONDS) {
     changeSong(want);
-    const song = SONGS[Music.song];
+    const song = Music.score;
+    const seconds = song.steps[Music.step].seconds || song.stepSeconds;
     playStep(song, Music.step, Music.nextTime);
-    if (song.id === 'field' && now < Music.battleUntil + BATTLE_TAIL) playBattleStep(Music.step, Music.nextTime, song.stepSeconds);
-    Music.nextTime += song.stepSeconds;
+    if (song.id === 'field' && now < Music.battleUntil + BATTLE_TAIL) playBattleStep(Music.step, Music.nextTime, seconds);
+    Music.nextTime += seconds;
     Music.step = Music.step + 1 < song.steps.length ? Music.step + 1 : song.loopStart;
   }
 }

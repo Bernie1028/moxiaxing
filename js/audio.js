@@ -9,6 +9,7 @@ let master = null;
 let musicGain = null;
 let musicDuck = null;
 let battleGain = null; // 戰鬥鼓點的音量，由 music.js 淡入淡出
+let trackBus = null; // 錄好的整首配樂（tracks.js）
 let sfxBus = null;
 const MUSIC_VOLUME = 0.22;
 const MASTER_VOLUME = 0.5;
@@ -74,6 +75,8 @@ function initAudio() {
     musicGain.connect(musicDuck);
     musicDuck.connect(master);
     musicDuck.connect(reverb);
+    trackBus = actx.createGain();
+    trackBus.connect(musicGain);
     sfxBus = actx.createGain();
     sfxBus.connect(master);
     const sfxSend = actx.createGain();
@@ -85,6 +88,7 @@ function initAudio() {
     Ambience.next = 0;
     Ambience.bus.connect(master);
     loadSamples();
+    loadTracks();
     setInterval(() => { scheduleMusic(); updateAmbience(); }, 30);
   } catch (err) {
     console.warn('音效初始化失敗，遊戲將以靜音進行：', err);

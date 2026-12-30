@@ -11,6 +11,7 @@ function musicGame() {
     const param = () => ({ value: 0, target: 0, setTargetAtTime(v) { this.target = v; } });
     actx = { currentTime: 0 };
     Samples.ready = true;
+    Tracks.ready = true;
     musicGain = { gain: param() };
     battleGain = { gain: param() };
     var played = [];
@@ -25,6 +26,20 @@ function musicGame() {
     };`);
   return { run: game.run, listen: (seconds) => JSON.parse(game.run(`listen(${seconds})`)) };
 }
+// 換成錄好的音檔，記錄每次從音檔第幾秒開始播
+function trackGame() {
+  const game = musicGame();
+  game.run(`
+    var starts = [];
+    var stops = 0;
+    const node = () => ({ gain: { setValueAtTime() {}, linearRampToValueAtTime() {} }, connect() {}, start(t, at) { starts.push([t, at]); }, stop() { stops++; } });
+    Object.assign(actx, { createGain: node, createBufferSource: node });
+    playStep = (song, i, t) => { played.push([song.id, i]); if (song.buffer) followTrack(song, song.steps[i], t); };
+    Tracks.songs.field = compileTrack('field', TRACK_DATA.field, {});
+    startNewRun(); G.enemies = [];`);
+  return { ...game, starts: () => JSON.parse(game.run('JSON.stringify(starts)')) };
+}
+const near = (a, b) => Math.abs(a - b) < 0.001;
 const START_BOSS = "startNewRun(); G.enemies = []; G.bossStarted = true; setBossState(G.boss, 'walk');";
 
 const TESTS = {
@@ -96,6 +111,35 @@ const TESTS = {
     assert.strictEqual(dying.played.length, 0);
     run("setBossState(G.boss, 'dead'); G.bossDefeated = true;");
     assert.deepStrictEqual(listen(1).played[0], ['field', 0]);
+  },
+  '一般曲的音檔連續播放，播到結尾才跳回循環點': () => {
+    const { run, listen, starts } = trackGame();
+    listen(260);
+    const bars = JSON.parse(run('JSON.stringify(TRACK_DATA.field.bars)'));
+    const loop = run('Tracks.songs.field.steps[Tracks.songs.field.loopStart].at');
+    const [first, second, third] = starts();
+    assert.strictEqual(starts().length, 3);
+    assert.ok(near(first[1], bars[0]) && near(second[1], loop) && near(third[1], loop));
+    assert.ok(third[0] - second[0] > 90, '循環太短');
+  },
+  '音檔暫停時停下，回來從同一拍接著播': () => {
+    const { run, listen, starts } = trackGame();
+    const last = listen(5).played.pop()[1];
+    run("setState('paused');");
+    listen(3);
+    assert.strictEqual(run('stops'), 1);
+    run("setState('play');");
+    listen(1);
+    assert.strictEqual(starts().length, 2);
+    assert.ok(near(starts()[1][1], run(`Tracks.songs.field.steps[${last + 1}].at`)));
+  },
+  '換到魔王曲時音檔停下，不會兩首重疊': () => {
+    const { run, listen } = trackGame();
+    listen(3);
+    run(START_BOSS);
+    listen(1);
+    assert.strictEqual(run('stops'), 1);
+    assert.strictEqual(run('Tracks.playing'), null);
   },
   '暫停後從同一拍接著演奏': () => {
     const { run, listen } = musicGame();

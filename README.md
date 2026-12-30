@@ -67,6 +67,7 @@
 - `js/instruments.js`：樂器與各自的音量（`GAIN`），以真實錄音演奏；`js/ambience.js`：環境聲，各區聽到什麼寫在關卡資料的 `ambience`。
 - `js/sampleData.js`：內嵌的錄音，由 `python3 -I tools/audio/build_samples.py <原始錄音資料夾>` 產生。來源全部是 CC0，列在 [licenses/AUDIO-SOURCES.md](licenses/AUDIO-SOURCES.md)。
 - `js/songs.js`：樂譜，用簡譜記，改旋律或加段落只要改這裡，寫法在檔案開頭；`js/music.js`：依戰況選曲、換段與加入戰鬥鼓點。
+- `js/tracks.js`：播放錄好的整首配樂。一般曲用的是音檔（`js/trackData.js`，由 `python3 -I tools/audio/build_track.py <音檔>` 產生），其他三首照樂譜演奏；戰鬥鼓點照音檔的拍點走。授權見 [licenses/AUDIO-SOURCES.md](licenses/AUDIO-SOURCES.md)。
 - `js/`：遊戲邏輯（一般 script）——物理、敵人、魔王饕餮、音樂音效、介面。改完直接重新整理即可。
 - `src/render3d/`：3D 繪圖（ES module）——場景、光影、後製、角色造型。**改完需要重新打包**：
 
