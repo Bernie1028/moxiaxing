@@ -24,8 +24,6 @@ const PHYS = {
   stomp: 4.4,
   stompHold: 6.4,
 };
-// 命中停頓（hitstop）幀數
-const HITSTOP = { boss: 2, stomp: 5, bump: 4 };
 const BLOB_SPEED = 0.4;
 const PLAYER_H = 20;
 const EXTRA_LIFE_EVERY = 30;
@@ -430,8 +428,7 @@ function stomp(p, e) {
   p.stretch = 1;
   hitSpark(e.x + e.w / 2, e.y + 2, 0);
   SFX.stomp(e.x);
-  G.hitstop = HITSTOP.stomp;
-  G.shake = Math.max(G.shake, 3);
+  feel(FEEL.stomp);
 }
 
 // ---------- 方塊互動 ----------
@@ -442,12 +439,12 @@ function bumpTile(tx, ty) {
     SFX.rune(tx * TILE);
     spawnParticle({ kind: 'ember', x: tx * TILE + 8, y: ty * TILE - 4, vy: -3.6, g: 0.2, life: 30, glow: '255,180,90' });
     collectEmber(tx * TILE + 8, ty * TILE - 10);
-    G.hitstop = Math.max(G.hitstop, HITSTOP.bump);
+    feel(FEEL.rune);
   } else {
     SFX.bump(tx * TILE);
   }
   if (t === '?' || t === 'B') G.bumps.set(tx + ',' + ty, 10);
-  G.shake = Math.max(G.shake, 1.5);
+  feel(FEEL.bump);
   const zone = { x: tx * TILE, y: ty * TILE - 16, w: TILE, h: 16 };
   for (const e of G.enemies) {
     if (e.active && !e.dead && overlap(e, zone)) {
@@ -526,7 +523,7 @@ function killPlayer(fell) {
   p.attack = 0;
   G.lives--;
   G.deathCount++;
-  G.shake = 8;
+  feel(FEEL.die);
   SFX.die();
   setState('dying');
 }
@@ -539,7 +536,7 @@ function reachGoal() {
   G.goalLit = true;
   G.player.vx = 0;
   G.player.attack = 0;
-  G.shake = 6;
+  feel(FEEL.goal);
   SFX.clear();
   sparkle(g.tx * TILE + 21, (g.ty + 1) * TILE - 40, 40, '#f7dc9a', '255,220,160');
   setState('clear');

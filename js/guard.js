@@ -7,7 +7,7 @@
 const GUARD = {
   w: 14, h: 20, hp: 3, speed: 0.35, sight: 130, stopGap: 20, edge: 2,
   wind: 30, thrust: 10, thrustHit: 5, recover: 34, rest: 40, stagger: 60, flinch: 16, turnDelay: 32,
-  reach: 24, thrustY: 7, thrustH: 8, dmg: 4, bonus: 300, blockPush: 1.3, blockHitstop: 3, blockStall: 10,
+  reach: 24, thrustY: 7, thrustH: 8, dmg: 4, bonus: 300, blockPush: 1.3, blockStall: 10,
   shield: true,
 };
 const BRUTE = {
@@ -152,7 +152,7 @@ function blockSlash(p, e) {
   spawnParticle({ kind: 'ring', x, y: e.y + 9, life: 8, size: 3 });
   sparkle(x, e.y + 9, 5, '#fff1c8', '255,220,150');
   SFX.block(e.x);
-  G.hitstop = Math.max(G.hitstop, GUARD.blockHitstop);
+  feel(FEEL.blocked);
   if (G.guardHinted) return;
   G.guardHinted = true;
   G.toast = { text: '第三刀破盾', life: 200 };

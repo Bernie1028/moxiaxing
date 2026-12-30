@@ -1,14 +1,10 @@
 // ===== 樹木：楓樹（彎曲樹幹＋內層樹冠＋楓葉卡片）、松樹（多層下垂枝葉）、枯樹 =====
 // 樹冠是風格化樹木常見的做法：內層用暗色圓球撐出體積、擋住縫隙，外層鋪滿楓葉叢卡片（鏤空、隨風顫動），
-// 輪廓蓬鬆不規則、近看有一片片葉子，遠看仍是一團團色塊。各段的樹種比例見 zones.js
+// 輪廓蓬鬆不規則、近看有一片片葉子，遠看仍是一團團色塊。各段的樹種比例寫在景色資料的 zones
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { toonGradient, windUniforms, inkWash } from './toon.js';
 import { leafClusterTexture } from './textures.js';
-import { zoneAt } from './zones.js';
-import { behindSets } from './sets/index.js';
-import { inStream } from './sets/stream.js';
-import { bankY } from './pits.js';
 
 const MAPLE_SLOTS = 46; // 可能種楓樹的位置數，實際種幾棵依各段密度
 const PINE_SLOTS = 44;
@@ -140,14 +136,14 @@ function pineFoliage() {
   return mergeGeometries(parts);
 }
 
-function crownCenters(x, z, h, i) {
+function crownCenters(x, base, z, h, i) {
   const out = [];
   for (let k = 0; k < CROWNS_PER_TREE; k++) {
     const a = (k / (CROWNS_PER_TREE - 1)) * Math.PI * 2;
     const r = k === 0 ? 0 : 1.05 + hash2(i, k) * 0.8;
     out.push({
       x: x + Math.cos(a) * r * 1.15,
-      y: bankY(x, z) + h + 0.2 + hash2(k, i) * 1.1 + (k === 0 ? 0.9 : 0),
+      y: base + h + 0.2 + hash2(k, i) * 1.1 + (k === 0 ? 0.9 : 0),
       z: z + Math.sin(a) * r * 0.6,
       s: 0.95 + hash2(i + k, 6) * 0.7,
     });
@@ -174,28 +170,28 @@ export function leafCards(center, color, seed, count = CARDS_PER_CROWN, size = C
 }
 
 // 沿關卡平均取樣的種植點：依該段密度決定要不要種，避開建築與溪流
-function plant(slots, seed, kind, place) {
+function plant(land, slots, seed, kind, place) {
   for (let i = 0; i < slots; i++) {
-    const x = -15 + (i + hash2(i, seed)) * ((level.width + 30) / slots);
-    const zone = zoneAt(x);
+    const x = -15 + (i + hash2(i, seed)) * ((land.width + 30) / slots);
+    const zone = land.zoneAt(x);
     if (hash2(i, seed + 7) >= zone[kind]) continue;
-    const z = behindSets(x, place.z(i), 1.5);
-    if (inStream(x, z, 2)) continue;
-    place.add(x, z, i, zone);
+    const z = land.behindSets(x, place.z(i), 1.5);
+    if (land.inStream(x, z, 2)) continue;
+    place.add({ x, y: land.bankY(x, z), z }, i, zone);
   }
 }
 
-export function buildMapleTrees(group, pickColor) {
+export function buildMapleTrees(group, land, pickColor) {
   const trunks = [];
   const inner = [];
   const cards = [];
-  plant(MAPLE_SLOTS, 1, 'maple', {
+  plant(land, MAPLE_SLOTS, 1, 'maple', {
     z: (i) => HERO_ROW_Z - hash2(1, i) * 16,
-    add(x, z, i, zone) {
+    add({ x, y, z }, i, zone) {
       const h = 3 + hash2(i, 2) * 3;
-      trunks.push({ x, y: bankY(x, z), z, sx: h * 1.05, sy: h, sz: h * 1.05, ry: hash2(i, 3) * 6.3 });
+      trunks.push({ x, y, z, sx: h * 1.05, sy: h, sz: h * 1.05, ry: hash2(i, 3) * 6.3 });
       const first = Math.floor(hash2(i, 4) * zone.leaves.length);
-      crownCenters(x, z, h, i).forEach((c, k) => {
+      crownCenters(x, y, z, h, i).forEach((c, k) => {
         const color = pickColor(zone.leaves[(first + Math.floor(hash2(k, i + 7) * 1.6)) % zone.leaves.length]);
         tmp.c.set(color).multiplyScalar(INNER.darken);
         const s = c.s * INNER.scale;
@@ -209,14 +205,14 @@ export function buildMapleTrees(group, pickColor) {
   group.add(instanced(new THREE.PlaneGeometry(1, 1), leafCardMaterial(), cards, true));
 }
 
-export function buildPines(group) {
+export function buildPines(group, land) {
   const list = [];
   const trunks = [];
-  plant(PINE_SLOTS, 31, 'pine', {
+  plant(land, PINE_SLOTS, 31, 'pine', {
     z: (i) => -15 - hash2(31, i) * 14,
-    add(x, z, i) {
+    add({ x, y, z }, i) {
       const h = 6 + hash2(i, 33) * 5;
-      const it = { x, y: bankY(x, z), z, s: h, ry: hash2(i, 34) * 6 };
+      const it = { x, y, z, s: h, ry: hash2(i, 34) * 6 };
       list.push({ ...it, color: ['#4e6240', '#5c6c42', '#425840'][i % 3] });
       trunks.push(it);
     },
@@ -225,13 +221,13 @@ export function buildPines(group) {
   group.add(instanced(limb([[0, 0, 0], [0.01, 0.2, 0], [0, 0.5, 0]], 0.028, 0.015, 3, 6), toon({ color: '#4c3428' }), trunks, true));
 }
 
-export function buildBareTrees(group) {
+export function buildBareTrees(group, land) {
   const list = [];
-  plant(BARE_SLOTS, 131, 'bare', {
+  plant(land, BARE_SLOTS, 131, 'bare', {
     z: (i) => (i % 3 ? -6.5 - hash2(131, i) * 5 : -13 - hash2(131, i) * 9),
-    add(x, z, i) {
+    add({ x, y, z }, i) {
       const h = 5.2 + hash2(i, 132) * 3.4;
-      list.push({ x, y: bankY(x, z), z, sx: h * (i % 2 ? 1 : -1) * 1.05, sy: h, sz: h, ry: (hash2(i, 133) - 0.5) * 0.9 });
+      list.push({ x, y, z, sx: h * (i % 2 ? 1 : -1) * 1.05, sy: h, sz: h, ry: (hash2(i, 133) - 0.5) * 0.9 });
     },
   });
   // 左右翻面的枯樹會把三角形正反面顛倒，因此雙面繪製

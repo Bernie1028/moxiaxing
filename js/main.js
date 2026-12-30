@@ -71,9 +71,7 @@ function spawnActors() {
   G.bumps.clear();
   G.time = level.timeLimit;
   resetCamera();
-  G.hitstop = 0;
-  G.slowmo = 0;
-  G.punch = 0;
+  resetFeel();
   G.chain = freshChain();
   G.look = 0;
   G.lookDir = 1;
@@ -122,12 +120,7 @@ function updateCamera() {
 function updatePlay() {
   if (pausePressed()) { SFX.pause(); setState('paused'); return; }
   // 命中停頓：整個世界凍結數幀，打擊才有「咬住」的手感
-  if (G.hitstop > 0) { G.hitstop--; return; }
-  if (G.slowmo > 0) {
-    const skip = slowmoSkips();
-    G.slowmo--;
-    if (skip) return;
-  }
+  if (tickFreeze()) return;
   // 魔王登場演出期間鎖住操作
   const c = bossIntroLock() ? EMPTY_CTRL : readControls();
   updateHints(c);
@@ -250,7 +243,7 @@ function rememberPrevious() {
 
 function update() {
   // 命中停頓期間按下的鍵要保留到停頓結束，否則停頓中按跳或斬會被吃掉
-  const frozen = G.state === 'play' && (G.hitstop > 0 || slowmoSkips());
+  const frozen = G.state === 'play' && worldFrozen();
   Input.keepPresses = frozen;
   rememberPrevious();
   pollGamepad();
@@ -275,8 +268,7 @@ function update() {
     updateParticles();
     if (G.toast && --G.toast.life <= 0) G.toast = null;
     if (G.bossTitle > 0) G.bossTitle--;
-    G.shake = Math.max(0, G.shake - 0.5);
-    G.punch = Math.max(0, G.punch - 0.06);
+    fadeFeel();
   }
   // 停頓中按了暫停而離開 play 時照常清空，否則保留的暫停鍵會在下一格立刻取消暫停
   if (!frozen || G.state !== 'play') Input.pressed = Object.create(null);

@@ -1,27 +1,15 @@
-// ===== 溪流：溪谷段從遠山流向坑洞，越過坑緣的缺口落入深淵；水紋流動、映著暮色 =====
+// ===== 溪流：從遠山流向坑洞，越過坑緣的缺口落入深淵；水紋流動、映著暮色（河道形狀在 course.js） =====
 import * as THREE from 'three';
 import { windUniforms } from '../toon.js';
-import { FALL, RIM_Z, groundAt } from '../pits.js';
 
-const STREAM = { x: 63.5, z0: RIM_Z, z1: -52, width: 7, lift: 0.07, steps: 60 };
-// 靠近坑洞時河道收窄、對準坑緣的缺口（z 從 GORGE[0] 到 GORGE[1] 之間過渡）
-const GORGE = [-11, -2.5];
-const depthOf = (z) => (z - STREAM.z0) / (STREAM.z1 - STREAM.z0);
-const narrow = (z) => THREE.MathUtils.smoothstep(z, GORGE[0], GORGE[1]);
-// 河道中線隨深度左右蜿蜒；遠處略窄
-const center = (z) => {
-  const d = depthOf(z);
-  return THREE.MathUtils.lerp(STREAM.x + Math.sin(d * 5.2) * 6 * d - d * 9, FALL.x, narrow(z));
-};
-const halfWidth = (z) => {
-  const d = depthOf(z);
-  return THREE.MathUtils.lerp((STREAM.width / 2) * (1 - d * 0.25 + Math.sin(d * 17) * 0.08), FALL.half, narrow(z));
-};
+const LIFT = 0.07; // 水面高出地面多少
+const STEPS = 60; // 河面縱向分段
 // 瀑布：越過坑緣後落下的截面 [離坑緣多深, z, 剩餘亮度]；很快沒入黑暗，坑底看不到水面
 const CASCADE = [[0.03, -1.2, 0.8], [0.2, -0.86, 0.62], [0.6, -0.68, 0.36], [1.1, -0.62, 0.17], [1.6, -0.6, 0.06], [2.1, -0.6, 0.01], [2.6, -0.6, 0], [3.4, -0.6, 0]];
 const ACROSS = 6; // 河面橫向分段，貼合地面起伏
 
-function ribbon() {
+function ribbon({ course, groundAt }) {
+  const { fall, nearZ, farZ } = course;
   const pos = [];
   const uv = [];
   const shade = [];
@@ -34,13 +22,13 @@ function ribbon() {
       shade.push(light);
     }
   };
-  for (let i = STREAM.steps; i >= 0; i--) { // 由遠到近；近處較密
-    const z = THREE.MathUtils.lerp(STREAM.z0, STREAM.z1, (i / STREAM.steps) ** 1.7);
-    row(center(z), halfWidth(z), (x) => [x, groundAt(x, z) + STREAM.lift, z], depthOf(z) * 50, 1);
+  for (let i = STEPS; i >= 0; i--) { // 由遠到近；近處較密
+    const z = THREE.MathUtils.lerp(nearZ, farZ, (i / STEPS) ** 1.7);
+    row(course.center(z), course.halfWidth(z), (x) => [x, groundAt(x, z) + LIFT, z], course.depthOf(z) * 50, 1);
   }
-  const lip = groundAt(FALL.x, STREAM.z0) + STREAM.lift;
-  CASCADE.forEach(([drop, z, light]) => row(FALL.x, FALL.half * (1 - drop * 0.06), (x) => [x, lip - drop, z], -drop * 1.6, light));
-  const rows = STREAM.steps + 1 + CASCADE.length;
+  const lip = groundAt(fall.x, nearZ) + LIFT;
+  CASCADE.forEach(([drop, z, light]) => row(fall.x, fall.half * (1 - drop * 0.06), (x) => [x, lip - drop, z], -drop * 1.6, light));
+  const rows = STEPS + 1 + CASCADE.length;
   for (let r = 0; r + 1 < rows; r++) {
     for (let i = 0; i < ACROSS; i++) {
       const a = r * (ACROSS + 1) + i;
@@ -57,7 +45,7 @@ function ribbon() {
   return geo;
 }
 
-export function createStream() {
+export function createStream(land) {
   const mat = new THREE.ShaderMaterial({
     side: THREE.DoubleSide,
     uniforms: { uTime: windUniforms.uTime, uDeep: { value: new THREE.Color('#3c6478') }, uSky: { value: new THREE.Color('#e8b498') } },
@@ -77,6 +65,5 @@ export function createStream() {
         gl_FragColor = vec4(mix(vec3(0.004, 0.003, 0.004), c, vShade), 1.0);
       }`,
   });
-  return new THREE.Mesh(ribbon(), mat);
+  return new THREE.Mesh(ribbon(land), mat);
 }
-export const inStream = (x, z, margin = 1) => z <= STREAM.z0 && z >= STREAM.z1 && Math.abs(x - center(z)) < halfWidth(z) + margin;

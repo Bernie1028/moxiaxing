@@ -4,10 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { grassBladeTexture, flowerTexture, leafTexture, bambooLeafTexture } from './textures.js';
 import { addWind, inkWash, toonGradient } from './toon.js';
 import { buildMapleTrees, buildPines, buildBareTrees, instanced, leafCards, leafCardMaterial } from './trees.js';
-import { zoneAt } from './zones.js';
-import { behindSets } from './sets/index.js';
-import { inStream } from './sets/stream.js';
-import { bankY, groundAt, nearPit, pits, FALL, RIM_Z } from './pits.js';
+import { RIM_Z } from './land.js';
 
 const AUTUMN = ['#d2452a', '#e06a2c', '#e8903a', '#f0b84a', '#e8cf5a', '#c8402a', '#a8321e'];
 
@@ -38,37 +35,40 @@ function crossQuad(w, h) {
 
 // 坑後緣的矮草：蓋住斷口的稜線；比可玩地面的草暗、矮，才不會像可以踩的路面
 const RIM_TUFTS = 3;
-function rimGrass(grass) {
-  for (const p of pits()) {
+function rimGrass(grass, land) {
+  const fall = land.course && land.course.fall;
+  for (const p of land.pits) {
     for (let i = 0; i < (p.x1 - p.x0) * RIM_TUFTS; i++) {
       const x = p.x0 + (i + hash2(i, 321)) / RIM_TUFTS;
       const z = RIM_Z - 0.05 - hash2(321, i) * 0.7;
-      if (Math.abs(x - FALL.x) < FALL.half + 0.35) continue;
-      grass.push({ x, y: groundAt(x, z) - 0.1, z, s: 0.42 + hash2(i, 322) * 0.2, ry: hash2(i, 323) * 3, color: tinted('#b8a888', zoneAt(x).ground) });
+      if (fall && Math.abs(x - fall.x) < fall.half + 0.35) continue;
+      grass.push({ x, y: land.groundAt(x, z) - 0.1, z, s: 0.42 + hash2(i, 322) * 0.2, ry: hash2(i, 323) * 3, color: tinted('#b8a888', land.zoneAt(x).ground) });
     }
   }
 }
 
 // 溪邊的石頭：水在石間流過，收窄處與坑緣缺口才接得自然
-function streamRocks(list) {
+function streamRocks(list, land) {
+  if (!land.course) return;
+  const { fall } = land.course;
   for (let i = 0; i < 22; i++) {
     const z = RIM_Z - 0.35 - (i / 22) ** 1.3 * 13;
     const side = i % 2 ? 1 : -1;
-    let x = FALL.x;
-    while (inStream(x, z, 0.12) && Math.abs(x - FALL.x) < 12) x += side * 0.15;
+    let x = fall.x;
+    while (land.inStream(x, z, 0.12) && Math.abs(x - fall.x) < 12) x += side * 0.15;
     const s = 0.26 + hash2(i, 331) * 0.34;
-    list.push({ x: x + side * s * 0.4, y: groundAt(x, z) + 0.04, z, s, sy: s * 0.7, ry: hash2(331, i) * 3, color: hash2(i, 332) < 0.5 ? '#7a7c74' : '#6c7a64' });
+    list.push({ x: x + side * s * 0.4, y: land.groundAt(x, z) + 0.04, z, s, sy: s * 0.7, ry: hash2(331, i) * 3, color: hash2(i, 332) < 0.5 ? '#7a7c74' : '#6c7a64' });
   }
 }
 
 // 地面上的草叢與花（依關卡地形）
-function groundFlora(group, tops) {
+function groundFlora(group, land) {
   const grass = [];
   const flowers = [];
-  tops.forEach((top, x) => {
+  land.tops.forEach((top, x) => {
     if (top < 0) return;
     const y = LH - top;
-    const zone = zoneAt(x);
+    const zone = land.zoneAt(x);
     for (let k = 0; k < 5; k++) {
       const front = k === 4;
       grass.push({
@@ -80,7 +80,7 @@ function groundFlora(group, tops) {
     }
     if (hash2(x, 77) < 0.28 + zone.bare * 0.5) flowers.push({ x: x + hash2(x, 78), y: y - 0.02, z: -1.2 + hash2(78, x) * 0.6, s: 0.55 });
   });
-  rimGrass(grass);
+  rimGrass(grass, land);
   const grassMat = addWind(new THREE.MeshLambertMaterial({ map: grassBladeTexture(), alphaTest: 0.4, side: THREE.DoubleSide }), 0.16, 1.6);
   group.add(instanced(crossQuad(0.9, 0.6), grassMat, grass, false));
   const flowerMat = addWind(new THREE.MeshLambertMaterial({ map: flowerTexture(), alphaTest: 0.4, side: THREE.DoubleSide, emissive: '#3a0a06' }), 0.12, 1.6);
@@ -88,40 +88,41 @@ function groundFlora(group, tops) {
 }
 
 // 楓樹／銀杏：樹幹、分枝、內層樹冠＋楓葉卡片（見 trees.js）
-function trees(group) {
-  buildMapleTrees(group, (k) => backTreeColor(AUTUMN[k]));
+function trees(group, land) {
+  buildMapleTrees(group, land, (k) => backTreeColor(AUTUMN[k]));
 }
 
-// 竹林：平時零星幾叢，竹海段（四）種成一大片；竹節與竹葉分開繪製
+// 竹林：平時零星幾叢，景色資料的 groves 種成一大片；竹節與竹葉分開繪製
 const BAMBOO_CLUMPS = 9;
-const GROVE = { from: 97, to: 135, clumps: 30 };
-function bamboo(group) {
+function bamboo(group, land, groves) {
   const clumps = [];
-  for (let g = 0; g < BAMBOO_CLUMPS; g++) clumps.push([8 + g * (level.width / BAMBOO_CLUMPS) + hash2(g, 41) * 6, -6.5 - hash2(41, g) * 4, 5]);
-  for (let g = 0; g < GROVE.clumps; g++) {
-    const deep = g % 4 !== 0;
-    clumps.push([GROVE.from + (g + hash2(g, 44)) * ((GROVE.to - GROVE.from) / GROVE.clumps), deep ? -14 - hash2(44, g) * 11 : -7 - hash2(44, g) * 3, deep ? 9 : 5]);
+  for (let g = 0; g < BAMBOO_CLUMPS; g++) clumps.push([8 + g * (land.width / BAMBOO_CLUMPS) + hash2(g, 41) * 6, -6.5 - hash2(41, g) * 4, 5]);
+  for (const { from, to, clumps: count } of groves) {
+    for (let g = 0; g < count; g++) {
+      const deep = g % 4 !== 0;
+      clumps.push([from + (g + hash2(g, 44)) * ((to - from) / count), deep ? -14 - hash2(44, g) * 11 : -7 - hash2(44, g) * 3, deep ? 9 : 5]);
+    }
   }
   const stalks = [];
   const joints = [];
   const leaves = [];
   clumps.forEach(([gx, gz0, count], g) => {
-    const zone = zoneAt(gx);
+    const zone = land.zoneAt(gx);
     if (zone.bare >= 0.5) return;
-    const gz = behindSets(gx, gz0, 1);
-    if (inStream(gx, gz, 2)) return;
+    const gz = land.behindSets(gx, gz0, 1);
+    if (land.inStream(gx, gz, 2)) return;
     for (let k = 0; k < count; k++) {
       const x = gx + (hash2(g, k) - 0.5) * (count > 5 ? 3.6 : 2);
       const z = gz + (hash2(k, g) - 0.5) * 1.6;
       const h = 9 + hash2(g + k, 42) * 5;
       const rz = (hash2(k, g + 43) - 0.5) * 0.1;
       const color = ['#86ac4c', '#7a9c48', '#9ab458'][(g + k) % 3];
-      stalks.push({ x, y: bankY(x, z), z, sx: 1, sy: h, sz: 1, rz, color });
-      for (let j = 1; j < 9; j++) joints.push({ x: x - Math.sin(rz) * h * (j / 9), y: bankY(x, z) + h * (j / 9), z, s: 1, rz, color: '#c8cc84' });
+      stalks.push({ x, y: land.bankY(x, z), z, sx: 1, sy: h, sz: 1, rz, color });
+      for (let j = 1; j < 9; j++) joints.push({ x: x - Math.sin(rz) * h * (j / 9), y: land.bankY(x, z) + h * (j / 9), z, s: 1, rz, color: '#c8cc84' });
       for (let j = 0; j < 9; j++) {
         const up = 0.42 + j * 0.065;
         leaves.push({
-          x: x - Math.sin(rz) * h * up + (hash2(j, k + g) - 0.5) * 1.1, y: bankY(x, z) + h * up, z: z + (hash2(g, j) - 0.5) * 0.9,
+          x: x - Math.sin(rz) * h * up + (hash2(j, k + g) - 0.5) * 1.1, y: land.bankY(x, z) + h * up, z: z + (hash2(g, j) - 0.5) * 0.9,
           s: 1.15 + hash2(j, k) * 0.6, ry: hash2(j, g + k) * 6, rz: (hash2(k, j) - 0.5) * 0.5, color: ['#7c9c40', '#8eac4a', '#6a8a38'][(j + k) % 3],
         });
       }
@@ -135,21 +136,16 @@ function bamboo(group) {
   group.add(instanced(new THREE.PlaneGeometry(1, 1), addWind(toonMat({ map: bambooLeafTexture(), alphaTest: 0.45, side: THREE.DoubleSide }), 0.08, 1), leaves, true));
 }
 
-// 金色稻田與芒草：各段遠處地坪上成片的長草；農舍段是稻田，其餘段落顏色隨之改變
-const FIELDS = [
-  { x: 1, w: 16, z: -14, color: '#f0c860' }, { x: 19, w: 15, z: -13.5, color: '#f4cc64' }, { x: 33, w: 13, z: -14.5, color: '#ecc058' },
-  { x: 49, w: 8, z: -13, color: '#d8c890' }, { x: 70, w: 5, z: -12, color: '#d8c080' }, { x: 98, w: 10, z: -12, color: '#a8b060' },
-  { x: 122, w: 11, z: -13, color: '#b0b068' }, { x: 134, w: 18, z: -11, color: '#a89080' }, { x: 155, w: 10, z: -12, color: '#b07860' }, { x: 182, w: 14, z: -11, color: '#b07860' },
-];
+// 稻田與芒草：遠處地坪上成片的長草，位置與顏色寫在景色資料的 fields
 const STALKS_PER_UNIT = 15;
-function ricePaddies(group) {
+function tallGrass(group, land, fields) {
   const stalks = [];
-  FIELDS.forEach((f, p) => {
+  fields.forEach((f, p) => {
     for (let i = 0; i < f.w * STALKS_PER_UNIT; i++) {
       const x = f.x + hash2(i, p) * f.w;
       const z = f.z - hash2(p, i) * 5;
-      if (inStream(x, z, 0.6)) continue;
-      stalks.push({ x, y: bankY(x, z), z, s: 0.9 + hash2(i, p + 1) * 0.4, ry: hash2(i, 52) * 3, color: f.color });
+      if (land.inStream(x, z, 0.6)) continue;
+      stalks.push({ x, y: land.bankY(x, z), z, s: 0.9 + hash2(i, p + 1) * 0.4, ry: hash2(i, 52) * 3, color: f.color });
     }
   });
   const mat = addWind(new THREE.MeshLambertMaterial({ map: grassBladeTexture(), alphaTest: 0.4, side: THREE.DoubleSide }), 0.2, 1.4);
@@ -173,32 +169,32 @@ function rockGeometry() {
   return geo;
 }
 
-function rocks(group) {
+function rocks(group, land) {
   const list = [];
   for (let i = 0; i < 40; i++) {
-    const x = hash2(i, 61) * level.width;
+    const x = hash2(i, 61) * land.width;
     const z = -3 - hash2(61, i) * 12;
-    if (inStream(x, z, 0.4) || nearPit(x, 1)) continue; // 坑緣中央不放大石，免得像落腳點
+    if (land.inStream(x, z, 0.4) || land.nearPit(x, 1)) continue; // 坑緣中央不放大石，免得像落腳點
     list.push({
-      x, y: bankY(x, z) + 0.2, z, s: 0.4 + hash2(i, 62) * 0.8,
+      x, y: land.bankY(x, z) + 0.2, z, s: 0.4 + hash2(i, 62) * 0.8,
       sy: 0.3 + hash2(i, 63) * 0.4, ry: hash2(i, 64) * 3, color: hash2(i, 65) < 0.5 ? '#8a8a7c' : '#7a8a68',
     });
   }
-  streamRocks(list);
+  streamRocks(list, land);
   group.add(instanced(rockGeometry(), new THREE.MeshLambertMaterial({ flatShading: true }), list, true));
 }
 
 // 前景：鏡頭前方失焦的枝葉（移軸景深會將其模糊），顏色跟著各段的樹種
 const FOREGROUND_COUNT = 18;
 const FOREGROUND_CLEAR = 3;
-function foreground(group) {
+function foreground(group, land) {
   const cards = [];
   for (let i = 0; i < FOREGROUND_COUNT; i++) {
-    const x = (i + hash2(i, 71)) * (level.width / FOREGROUND_COUNT);
-    const zone = zoneAt(x);
+    const x = (i + hash2(i, 71)) * (land.width / FOREGROUND_COUNT);
+    const zone = land.zoneAt(x);
     if (hash2(i, 77) > 0.35 + zone.maple) continue;
     const low = hash2(i, 72) < 0.6;
-    if (low && nearPit(x, FOREGROUND_CLEAR)) continue; // 不擋坑口：起跳點與落點要看得清楚
+    if (low && land.nearPit(x, FOREGROUND_CLEAR)) continue; // 不擋坑口：起跳點與落點要看得清楚
     const center = { x, y: low ? -1.6 + hash2(71, i) : 16 + hash2(73, i) * 2, z: 8 + hash2(i, 74) * 3, s: 1.3 + hash2(i, 75) };
     cards.push(...leafCards(center, AUTUMN[zone.leaves[i % zone.leaves.length]], i * 13 + 900, 40, 1));
   }
@@ -207,11 +203,11 @@ function foreground(group) {
 
 // 落葉：土坡頂面平鋪的楓葉，顏色深淺不一；只鋪在草叢後方與縫隙，不擋住角色腳下的判讀
 const LITTER_PER_COLUMN = 4;
-function leafLitter(group, tops) {
+function leafLitter(group, land) {
   const list = [];
-  tops.forEach((top, x) => {
+  land.tops.forEach((top, x) => {
     if (top < 0) return;
-    const zone = zoneAt(x);
+    const zone = land.zoneAt(x);
     for (let k = 0; k < LITTER_PER_COLUMN; k++) {
       list.push({
         x: x + hash2(x, k + 40), y: LH - top + 0.015 + k * 0.002, z: -1.35 + hash2(k + 40, x) * 1.5,
@@ -225,16 +221,14 @@ function leafLitter(group, tops) {
   group.add(mesh);
 }
 
-export function createVegetation(scene, tops) {
-  const group = new THREE.Group();
-  groundFlora(group, tops);
-  leafLitter(group, tops);
-  trees(group);
-  buildPines(group);
-  buildBareTrees(group);
-  bamboo(group);
-  ricePaddies(group);
-  rocks(group);
-  foreground(group);
-  scene.add(group);
+export function createVegetation(group, land, { groves, fields }) {
+  groundFlora(group, land);
+  leafLitter(group, land);
+  trees(group, land);
+  buildPines(group, land);
+  buildBareTrees(group, land);
+  bamboo(group, land, groves);
+  tallGrass(group, land, fields);
+  rocks(group, land);
+  foreground(group, land);
 }

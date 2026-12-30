@@ -1,10 +1,10 @@
-// ===== 坑洞：崩落的立體岩壁（往下沒入墨黑）、坑後緩坡、每個坑各自的來由 =====
+// ===== 坑洞：崩落的立體岩壁（往下沒入墨黑）、坑後緩坡、每個坑各自的來由（景色資料的 chasms） =====
 // 掉下去就是死，所以坑一定要「一眼看出是深淵」：下半部全黑、坑內沒有平台狀的東西、最亮的只有兩側落腳邊緣。
-// 岩壁與細節不受光（明暗直接算進頂點色），任何畫質下深度都一樣清楚；五個坑併成一個網格。
+// 岩壁與細節不受光（明暗直接算進頂點色），任何畫質下深度都一樣清楚；所有坑併成一個網格。
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { floorTexture } from './textures.js';
-import { pits, groundAt, rimOffset, RIM_Z, BANK_REACH, FLOOR_Y } from './pits.js';
+import { RIM_Z, BANK_REACH, FLOOR_Y } from './land.js';
 
 const COLUMN = 0.5; // 岩壁每欄寬
 const OVERLAP = 0.5; // 左右伸入土坡，不露縫
@@ -27,14 +27,7 @@ function depthLight(y) {
   return 0;
 }
 
-// 各坑的來由（依關卡順序）：rim 坑緣土色、rock 岩面色；兩個顏色表示由左往右漸變
-const STORIES = [
-  { rim: ['#7a4e30'], rock: ['#7c5236'], build: washedField },
-  { rim: ['#6e6250'], rock: ['#756c5e'], strata: true, build: brokenGorge },
-  { rim: ['#66665a'], rock: ['#64706e'], strata: true, build: riverCliff },
-  { rim: ['#745838'], rock: ['#7a5c3e'], build: collapsedRoad },
-  { rim: ['#5e6a3a', '#5a4038'], rock: ['#66703e', '#6c4638'], build: earthRift },
-];
+const PLAIN_STORY = { rim: ['#7a4e30'], rock: ['#7c5236'] }; // 景色沒有指定來由時：一般土石斷面
 const across = (colors, k) => {
   const c = new THREE.Color(colors[0]);
   return colors.length > 1 ? c.lerp(new THREE.Color(colors[1]), k) : c;
@@ -42,7 +35,13 @@ const across = (colors, k) => {
 
 // 收集幾何並把「面向＋深度」的明暗寫進頂點色
 class Painter {
-  constructor() { this.parts = []; }
+  constructor(land) {
+    this.parts = [];
+    this.land = land;
+  }
+
+  // 坑緣在 x 的高度
+  rimAt(p, x) { return p.rim + this.land.rimOffset(x); }
 
   add(geo, colorAt) {
     const g = geo.index ? geo.toNonIndexed() : geo;
@@ -75,14 +74,12 @@ class Painter {
   }
 }
 
-const rimAt = (p, x) => p.rim + rimOffset(x);
-
 function wall(paint, p, story, index) {
   const xs = [];
   for (let x = p.x0 - OVERLAP; x <= p.x1 + OVERLAP + 0.01; x += COLUMN) xs.push(x);
   const point = (i, r) => {
     const x = xs[i];
-    const rim = rimAt(p, x);
+    const rim = paint.rimAt(p, x);
     if (r === 0) return [x, rim, RIM_Z];
     if (r === ROWS.length) return [x, DEEP, WALL_FAR];
     const jag = hash2(i + index * 50, r + 7);
@@ -108,48 +105,10 @@ function wall(paint, p, story, index) {
   });
 }
 
-// 一、農田：雨水沖垮的田埂，露出樹根
-function washedField(paint, p) {
-  [[0.35, 0.7, 0.16], [1.1, 1.1, -0.14], [1.75, 0.55, 0.12], [2.6, 0.95, -0.2]].forEach(([dx, len, sway]) => paint.root(p.x0 + dx, rimAt(p, p.x0 + dx), len, '#8a6440', sway));
-}
-
-// 二、溪谷裂口：崩落的橋石卡在岩壁上，殘存棧道的木樁往下沒入黑暗
-const TRESTLE_TOP = 5.72; // 木棧板底面
-function brokenGorge(paint, p) {
-  [[0.9, 1.0, 0.3], [3.6, 0.8, -0.4], [4.3, 1.35, 0.7]].forEach(([dx, down, rot], i) => paint.piece(new THREE.BoxGeometry(0.62, 0.36, 0.5), i % 2 ? '#5e6450' : '#6a665c', [p.x0 + dx, p.rim - down, -0.98], [0.3, rot, rot]));
-  for (const [dx, lean] of [[1.25, 0.03], [3.75, -0.04]]) {
-    const h = TRESTLE_TOP + 1;
-    paint.piece(new THREE.CylinderGeometry(0.075, 0.095, h, 6), '#8a6240', [p.x0 + dx, TRESTLE_TOP - h / 2, -0.62], [0, 0, lean]);
-  }
-}
-
-// 三、主河谷：瀑布兩側的濕岩（瀑布在 sets/stream.js）
-function riverCliff(paint, p) {
-  [[1.05, 0.25, 0.42], [3.55, 0.3, 0.46], [6.4, 0.45, 0.4]].forEach(([dx, down, r], i) => {
-    const rock = new THREE.IcosahedronGeometry(r, 1);
-    rock.scale(1, 0.75, 0.55);
-    paint.piece(rock, i === 1 ? '#5c6660' : '#525c5c', [p.x0 + dx, p.rim - down, -1.08], [0.2, i, 0.3 * i]);
-  });
-}
-
-// 四、驛道塌方：路樁斷在坑緣，半埋的車輪掛在岩壁深處
-function collapsedRoad(paint, p) {
-  [[0.7, 0.5, 0.35], [2.2, 0.62, -0.5], [4.1, 0.45, 0.62]].forEach(([dx, h, lean]) => paint.piece(new THREE.CylinderGeometry(0.07, 0.09, h * 1.7, 6), '#6e4e32', [p.x0 + dx, p.rim - 0.42, -0.9], [0.5, 0, lean]));
-  const [wx, wy] = [p.x0 + 3.2, p.rim - 1.1];
-  paint.piece(new THREE.TorusGeometry(0.42, 0.055, 5, 14), '#7a5636', [wx, wy, -0.8], [0.25, 0.2, 0]);
-  for (let i = 0; i < 3; i++) paint.piece(new THREE.BoxGeometry(0.8, 0.05, 0.05), '#6a4a30', [wx, wy, -0.8], [0.25, 0.2, (i * Math.PI) / 3]);
-}
-
-// 五、地裂：左邊還是竹海（竹根垂掛），右邊已是焦土（燒黑的斷木）
-function earthRift(paint, p) {
-  [[0.3, 0.8, 0.14], [0.9, 1.2, -0.12], [1.6, 0.6, 0.18], [2.5, 1.0, 0.1], [3.4, 0.7, -0.16]].forEach(([dx, len, sway]) => paint.root(p.x0 + dx, rimAt(p, p.x0 + dx), len, '#8a8a50', sway, 0.035));
-  [[6.3, 0.55, 0.9], [8.0, 0.75, -0.7]].forEach(([dx, down, lean]) => paint.piece(new THREE.CylinderGeometry(0.09, 0.13, 1.3, 6), '#3a2a26', [p.x0 + dx, p.rim - down, -0.92], [0.35, 0, lean]));
-}
-
 // 坑緣的墨線：把斷口輪廓勾出來
 function rimLine(paint, p) {
   const pts = [];
-  for (let x = p.x0 - OVERLAP; x <= p.x1 + OVERLAP + 0.01; x += COLUMN) pts.push(new THREE.Vector3(x, rimAt(p, x), RIM_Z + 0.02));
+  for (let x = p.x0 - OVERLAP; x <= p.x1 + OVERLAP + 0.01; x += COLUMN) pts.push(new THREE.Vector3(x, paint.rimAt(p, x), RIM_Z + 0.02));
   const curve = new THREE.CurvePath();
   for (let i = 0; i + 1 < pts.length; i++) curve.add(new THREE.LineCurve3(pts[i], pts[i + 1]));
   paint.add(new THREE.TubeGeometry(curve, (pts.length - 1) * 2, 0.018, 4), () => new THREE.Color('#1c140f'));
@@ -158,7 +117,7 @@ function rimLine(paint, p) {
 // 坑後緩坡：沿用地坪的貼圖，從坑緣慢慢降回地坪高度
 const BANK_STEP = 0.5;
 const FLOOR_TILE = 4; // 地坪貼圖一格的長度，與 scenery.js 相同
-function bankGeometry(p) {
+function bankGeometry(p, groundAt) {
   const x0 = p.x0 - OVERLAP - Math.ceil(BANK_REACH.side / BANK_STEP) * BANK_STEP;
   const nx = Math.round((p.x1 + BANK_REACH.side + OVERLAP - x0) / BANK_STEP);
   const nz = Math.round((RIM_Z - BANK_REACH.back) / BANK_STEP);
@@ -186,16 +145,18 @@ function bankGeometry(p) {
   return geo;
 }
 
-export function createChasms(scene) {
-  const paint = new Painter();
-  pits().forEach((p, i) => {
-    const story = STORIES[Math.min(i, STORIES.length - 1)];
+// stories：依關卡順序，各坑的 { rim 坑緣土色, rock 岩面色（兩個顏色表示由左往右漸變）, strata 岩層, build(paint, p) 專屬細節 }
+export function createChasms(group, land, stories) {
+  if (!land.pits.length) return;
+  const paint = new Painter(land);
+  land.pits.forEach((p, i) => {
+    const story = stories[Math.min(i, stories.length - 1)] || PLAIN_STORY;
     wall(paint, p, story, i);
     rimLine(paint, p);
-    story.build(paint, p);
+    if (story.build) story.build(paint, p);
   });
   const rock = new THREE.Mesh(mergeGeometries(paint.parts), new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, fog: false }));
-  const bank = new THREE.Mesh(mergeGeometries(pits().map(bankGeometry)), new THREE.MeshLambertMaterial({ map: floorTexture() }));
+  const bank = new THREE.Mesh(mergeGeometries(land.pits.map((p) => bankGeometry(p, land.groundAt))), new THREE.MeshLambertMaterial({ map: floorTexture() }));
   bank.receiveShadow = true;
-  scene.add(rock, bank);
+  group.add(rock, bank);
 }

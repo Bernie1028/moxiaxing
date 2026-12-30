@@ -158,9 +158,9 @@ function buildLevel(def) {
   if (errors.length) throw new Error(`關卡 ${def.id} 的資料有 ${errors.length} 個問題：\n${errors.join('\n')}`);
 
   const collect = (key, convert) => def.sections.flatMap((s) => (s[key] || []).flatMap(convert));
-  const { id, chapter, title, clearText, width, timeLimit, rating, ambience = DEFAULT_AMBIENCE, surfaces = [] } = def;
+  const { id, scene, chapter, title, clearText, width, timeLimit, rating, ambience = DEFAULT_AMBIENCE, surfaces = [] } = def;
   return {
-    id, chapter, title, clearText, width, timeLimit, rating, ambience, surfaces,
+    id, scene, chapter, title, clearText, width, timeLimit, rating, ambience, surfaces,
     grid: canvas.grid,
     spawns: collect('enemies', spawnsOf),
     ambushes: def.sections.filter((s) => s.ambush).map(ambushOf),

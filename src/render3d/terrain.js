@@ -2,9 +2,6 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { earthTexture, detailTexture, blockTextures, grassFringeTexture, normalMapFrom } from './textures.js';
-import { disposeTree } from './util.js';
-import { zoneAt } from './zones.js';
-import { columnTops, pits } from './pits.js';
 
 const FRONT_Z = 0.55;  // 土坡正面位置（角色站在頂面 z = 0 一帶）
 const DEPTH = 2.0;
@@ -18,8 +15,8 @@ const EARTH = new THREE.Color('#8a5c3a');
 function runs(tops) {
   const out = [];
   let start = -1;
-  for (let x = 0; x <= level.width; x++) {
-    const has = x < level.width && tops[x] >= 0;
+  for (let x = 0; x <= tops.length; x++) {
+    const has = x < tops.length && tops[x] >= 0;
     if (has && start < 0) start = x;
     if (!has && start >= 0) { out.push([start, x - 1]); start = -1; }
   }
@@ -30,7 +27,7 @@ function runs(tops) {
 function runShape(tops, x0, x1) {
   const H = (x) => LH - tops[x];
   const left = x0 === 0 ? -EDGE : x0;
-  const right = x1 === level.width - 1 ? level.width + EDGE : x1 + 1;
+  const right = x1 === tops.length - 1 ? tops.length + EDGE : x1 + 1;
   const pts = [[left, BOTTOM], [left, H(x0)]];
   for (let x = x0; x <= x1; x++) {
     pts.push([x === x1 ? right : x + 1, H(x)]);
@@ -55,10 +52,10 @@ function runShape(tops, x0, x1) {
   return shape;
 }
 
-const zoneTint = (x) => new THREE.Color(zoneAt(x).ground);
+const zoneTint = (land, x) => new THREE.Color(land.zoneAt(x).ground);
 
 // 側面（含頂面）以頂點色區分：朝上＝草地、其餘＝土壁
-function colorizeSides(geo) {
+function colorizeSides(geo, land) {
   const nrm = geo.attributes.normal;
   const pos = geo.attributes.position;
   const colors = new Float32Array(pos.count * 3);
@@ -67,13 +64,14 @@ function colorizeSides(geo) {
     const up = nrm.getY(i);
     const t = THREE.MathUtils.smoothstep(up, 0.35, 0.8);
     const dry = hash2(Math.floor(pos.getX(i) * 2), 3) * 0.35;
-    c.copy(EARTH).lerp(GRASS.clone().lerp(GRASS_DRY, dry), t).multiply(zoneTint(pos.getX(i)));
+    c.copy(EARTH).lerp(GRASS.clone().lerp(GRASS_DRY, dry), t).multiply(zoneTint(land, pos.getX(i)));
     colors.set([c.r, c.g, c.b], i * 3);
   }
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
 }
 
-function buildGround(group, tops) {
+function buildGround(group, land) {
+  const { tops } = land;
   const earth = earthTexture();
   earth.repeat.set(0.25, 0.25);
   const detail = detailTexture();
@@ -85,7 +83,7 @@ function buildGround(group, tops) {
     const geo = new THREE.ExtrudeGeometry(runShape(tops, x0, x1), {
       depth: DEPTH, bevelEnabled: true, bevelThickness: BEVEL, bevelSize: 0.1, bevelOffset: -0.1, bevelSegments: 3, curveSegments: 3,
     });
-    colorizeSides(geo);
+    colorizeSides(geo, land);
     const mesh = new THREE.Mesh(geo, [capMat, sideMat]);
     mesh.position.z = FRONT_Z - DEPTH - BEVEL;
     mesh.castShadow = true;
@@ -114,30 +112,31 @@ const SIDE_DARKEN = { low: 0.03, from: 0.1, to: 2.8 };
 
 // 崖邊草簾：每一欄頂端前緣垂下一片草
 const SIDE_FRINGE_Z = [0.05, -0.95];
-function buildFringe(group, tops) {
+function buildFringe(group, land) {
+  const { tops, pits } = land;
   const cols = [];
   tops.forEach((top, x) => { if (top >= 0) cols.push(x); });
   const mat = new THREE.MeshLambertMaterial({ map: grassFringeTexture(), alphaTest: 0.45, side: THREE.DoubleSide });
   // 坑洞左右側壁的上緣也垂一排草（沿前後方向），落腳邊緣有一道亮邊
-  const sides = pits().flatMap((p) => [[p.x0, 1], [p.x1, -1]].flatMap(([x, dir]) => SIDE_FRINGE_Z.map((z) => ({ x, dir, z }))));
+  const sides = pits.flatMap((p) => [[p.x0, 1], [p.x1, -1]].flatMap(([x, dir]) => SIDE_FRINGE_Z.map((z) => ({ x, dir, z }))));
   const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.08, 0.5), mat, cols.length + sides.length);
   const m4 = new THREE.Matrix4();
   cols.forEach((x, i) => {
     m4.makeTranslation(x + 0.5, LH - tops[x] - 0.2, FRONT_Z + BEVEL + 0.02);
     mesh.setMatrixAt(i, m4);
-    mesh.setColorAt(i, zoneTint(x));
+    mesh.setColorAt(i, zoneTint(land, x));
   });
   sides.forEach(({ x, dir, z }, i) => {
     const edge = dir > 0 ? x - 1 : x;
     m4.makeRotationY((Math.PI / 2) * dir).setPosition(x + dir * 0.03, LH - tops[edge] - 0.2, z);
     mesh.setMatrixAt(cols.length + i, m4);
-    mesh.setColorAt(cols.length + i, zoneTint(edge));
+    mesh.setColorAt(cols.length + i, zoneTint(land, edge));
   });
   mesh.receiveShadow = true;
   group.add(mesh);
 }
 
-function collectBlocks() {
+function collectBlocks(level) {
   const out = { B: [], rune: [], plank: [], spike: [] };
   for (let ty = 0; ty < LH; ty++) {
     for (let tx = 0; tx < level.width; tx++) {
@@ -162,14 +161,11 @@ function instanced(geo, mat, count) {
 const m4 = new THREE.Matrix4();
 const HIDDEN = new THREE.Matrix4().makeScale(0, 0, 0);
 
-export function createTerrain(scene) {
-  const group = new THREE.Group();
-  scene.add(group);
-  const tops = columnTops();
-  buildGround(group, tops);
-  buildFringe(group, tops);
+export function createTerrain(group, land, level) {
+  buildGround(group, land);
+  buildFringe(group, land);
 
-  const tiles = collectBlocks();
+  const tiles = collectBlocks(level);
   const t = blockTextures();
   const cube = new RoundedBoxGeometry(0.98, 0.98, 0.98, 3, 0.1);
   const brick = instanced(cube, new THREE.MeshLambertMaterial({ map: t.stone, normalMap: normalMapFrom(t.stone, 4) }), tiles.B.length);
@@ -206,9 +202,10 @@ export function createTerrain(scene) {
     return v ? Math.sin((v / 10) * Math.PI) * 0.3 : 0;
   }
 
-  function update(time) {
+  // grid 是目前這一局的圖塊（重新開始時會換新），頂過的方塊每局復原都由它決定
+  function update(time, grid) {
     tiles.rune.forEach((p, i) => {
-      const c = level.grid[p.ty][p.tx];
+      const c = grid[p.ty][p.tx];
       m4.makeTranslation(p.tx + 0.5, LH - p.ty - 0.5 + bumpY(p.tx, p.ty), 0);
       rune.setMatrixAt(i, c === '?' ? m4 : HIDDEN);
       used.setMatrixAt(i, c === 'U' ? m4 : HIDDEN);
@@ -223,10 +220,5 @@ export function createTerrain(scene) {
     runeMat.emissiveIntensity = 0.6 + Math.sin(time * 0.08) * 0.3;
   }
 
-  function dispose() {
-    scene.remove(group);
-    disposeTree(group);
-  }
-
-  return { update, dispose, tops, FRONT_Z };
+  return { update };
 }

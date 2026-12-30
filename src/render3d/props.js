@@ -4,20 +4,21 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { signTexture } from './textures.js';
 import { toonMat, part, inkWash } from './toon.js';
 import { SetKit } from './sets/kit.js';
-import { disposeTree } from './util.js';
 
 const PROP_Z = -0.9;
 const OUTLINE = 0.009;
 const BEVEL = 0.03;
 const mat = (color, extra = {}) => inkWash(toonMat(color, extra));
+// 各關共用，換關時不釋放
+const shared = (material) => { material.userData.shared = true; return material; };
 const MATS = {
-  ink: mat('#1e1b1a'),
-  wood: mat('#3a2c22'),
-  stone: mat('#8e8b85'),
-  stoneDark: mat('#6c6a65'),
-  gold: mat('#b8943a', { emissive: '#3a2a08' }),
-  lantern: mat('#d8442e', { emissive: '#e03a14', emissiveIntensity: 0.9 }),
-  warmLight: mat('#ffd890', { emissive: '#ff9a30', emissiveIntensity: 1.3 }),
+  ink: shared(mat('#1e1b1a')),
+  wood: shared(mat('#3a2c22')),
+  stone: shared(mat('#8e8b85')),
+  stoneDark: shared(mat('#6c6a65')),
+  gold: shared(mat('#b8943a', { emissive: '#3a2a08' })),
+  lantern: shared(mat('#d8442e', { emissive: '#e03a14', emissiveIntensity: 0.9 })),
+  warmLight: shared(mat('#ffd890', { emissive: '#ff9a30', emissiveIntensity: 1.3 })),
 };
 
 function box(w, h, d, material, x, y, z) {
@@ -85,13 +86,17 @@ function makeCheckpoint(p, lights) {
   const g = new THREE.Group();
   g.add(box(0.1, 3.4, 0.1, MATS.wood, x, y + 1.7, PROP_Z));
   g.add(box(1.0, 0.08, 0.08, MATS.wood, x + 0.45, y + 3.3, PROP_Z));
-  const offTex = signTexture('驛', '#e8e0cc', '#2a2622', 24, 36);
-  const onTex = signTexture('驛', '#b8432f', '#f4efe2', 24, 36, '#2a2622');
-  const flagMat = new THREE.MeshLambertMaterial({ map: offTex, side: THREE.DoubleSide });
-  const flag = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 1.2), flagMat);
-  flag.position.set(x + 0.5, y + 2.66, PROP_Z);
-  flag.castShadow = true;
-  g.add(flag);
+  // 抵達前、後各一面旗，切換顯示
+  const [offFlag, onFlag] = [
+    signTexture('驛', '#e8e0cc', '#2a2622', 24, 36),
+    signTexture('驛', '#b8432f', '#f4efe2', 24, 36, '#2a2622'),
+  ].map((map) => {
+    const flag = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 1.2), new THREE.MeshLambertMaterial({ map, side: THREE.DoubleSide }));
+    flag.position.set(x + 0.5, y + 2.66, PROP_Z);
+    flag.castShadow = true;
+    g.add(flag);
+    return flag;
+  });
   const lampMat = mat('#55504a', { emissive: '#ffb050', emissiveIntensity: 0 });
   g.add(box(0.3, 0.32, 0.3, lampMat, x, y + 3.6, PROP_Z));
   const light = { pos: new THREE.Vector3(x, y + 3.5, PROP_Z + 0.5), color: '#ff9a50', intensity: 16, range: 9, phase: 3, active: () => G.checkpointReached };
@@ -99,9 +104,11 @@ function makeCheckpoint(p, lights) {
   return {
     group: g,
     update: (t) => {
-      flagMat.map = G.checkpointReached ? onTex : offTex;
+      offFlag.visible = !G.checkpointReached;
+      onFlag.visible = G.checkpointReached;
       lampMat.emissiveIntensity = G.checkpointReached ? 2.2 : 0;
-      flag.rotation.y = Math.sin(t * 0.04) * 0.15;
+      offFlag.rotation.y = Math.sin(t * 0.04) * 0.15;
+      onFlag.rotation.y = offFlag.rotation.y;
     },
   };
 }
@@ -140,7 +147,7 @@ function makeGoal(p, lights) {
   };
 }
 
-export function createProps(scene) {
+export function createProps(group, level) {
   const lights = [];
   const items = [];
   for (const pr of level.props) {
@@ -153,15 +160,6 @@ export function createProps(scene) {
   }
   items.push(makeCheckpoint(level.checkpoint, lights));
   items.push(makeGoal(level.goal, lights));
-  const group = new THREE.Group();
   items.forEach((it) => group.add(it.group));
-  scene.add(group);
-  return {
-    lights,
-    update: (t) => items.forEach((it) => it.update(t)),
-    dispose: () => {
-      scene.remove(group);
-      disposeTree(group);
-    },
-  };
+  return { lights, update: (t) => items.forEach((it) => it.update(t)) };
 }

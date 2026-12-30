@@ -42,9 +42,10 @@ const G = {
   look: 0,
   lookDir: 1, // 鏡頭目前往哪一側多看一點
   lookWait: 0, // 角色回頭後已經過幾格
+  // 打擊回饋：只由 feel.js 修改
   shake: 0,
   hitstop: 0, // 命中停頓剩餘幀數
-  slowmo: 0, // 慢動作剩餘幀數（彈刀）
+  slowmo: 0, // 慢動作剩餘幀數
   punch: 0, // 重擊時鏡頭推近的程度（1 → 0）
   chain: { n: 0, t: 0, pop: 0 }, // 連擊數、剩餘時間、數字彈跳（impact.js）
   musicOn: true, // 背景音樂（M 鍵切換）

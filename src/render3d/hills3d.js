@@ -4,24 +4,14 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { toonGradient } from './toon.js';
-import { zoneIndexAt } from './zones.js';
+import { FLOOR_Y } from './land.js';
 import { instanced } from './trees.js';
 
-const FLOOR_Y = 0.4;
 const DEPTH = 30; // 由前緣往後延伸的深度
 const SEG = 2; // 每幾個單位一格網格
 const LOW = new THREE.Color('#8a6a40');
 const HIGH = new THREE.Color('#4e4032');
 const PATCH = new THREE.Color('#a8703a');
-// 坡上樹叢依段落換色：楓林、溪谷、驛站、竹海（青綠）、荒村（灰褐）、古廟（暗紅）
-const TREE_COLORS = [
-  ['#a8583a', '#b87a40', '#bc9448', '#94503a', '#7a6a3a'],
-  ['#a88048', '#8a8450', '#b89458', '#6e7850', '#98703e'],
-  ['#a8583a', '#b87a40', '#bc9448', '#94503a', '#7a6a3a'],
-  ['#6e8248', '#809050', '#5c7446', '#98984e', '#66804a'],
-  ['#6e5a50', '#7c6654', '#5e5048', '#86684e', '#68584e'],
-  ['#803a30', '#944a34', '#6a3430', '#a05a3a', '#5a3834'],
-];
 const TREES_PER_UNIT = 1.9; // 每單位寬度大約幾棵
 
 function ridge(x, d) {
@@ -31,7 +21,7 @@ function ridge(x, d) {
   return FLOOR_Y + Math.max(0, rise + bumps);
 }
 
-export function createHills3D(group, frontZ, width, cx) {
+export function createHills3D(group, land, frontZ, width, cx) {
   const geo = new THREE.PlaneGeometry(width, DEPTH, Math.round(width / SEG), Math.round(DEPTH / SEG));
   geo.rotateX(-Math.PI / 2);
   const pos = geo.attributes.position;
@@ -53,7 +43,7 @@ export function createHills3D(group, frontZ, width, cx) {
   ground.position.set(cx, 0, frontZ - DEPTH / 2);
   ground.receiveShadow = true;
   group.add(ground);
-  group.add(slopeTrees(frontZ, width, cx));
+  group.add(slopeTrees(land, frontZ, width, cx));
 }
 
 // 一叢樹：五團高低不一的樹冠併在一起，輪廓像蓬鬆的樹叢而不是一顆球
@@ -72,13 +62,13 @@ function groveGeometry() {
   }));
 }
 
-function pickGroveColor(x, i) {
-  const colors = TREE_COLORS[zoneIndexAt(x + (hash2(i, 85) - 0.5) * 16)]; // 交界處混色
+function pickGroveColor(land, x, i) {
+  const colors = land.zoneAt(x + (hash2(i, 85) - 0.5) * 16).hills; // 交界處混色
   return colors[Math.floor(hash2(i, 83) * colors.length)];
 }
 
 // 坡上的樹叢：大小、方向隨機
-function slopeTrees(frontZ, width, cx) {
+function slopeTrees(land, frontZ, width, cx) {
   const count = Math.round(width * TREES_PER_UNIT);
   const list = [];
   for (let i = 0; i < count; i++) {
@@ -86,7 +76,7 @@ function slopeTrees(frontZ, width, cx) {
     const d = 0.08 + hash2(81, i) * 0.85;
     const r = 0.75 + hash2(i, 82) * 0.85;
     list.push({
-      x, y: ridge(x, d) + r * 0.6, z: frontZ - d * DEPTH, s: r, sy: r * (0.8 + hash2(82, i) * 0.4), ry: hash2(i, 84) * 6.3, color: pickGroveColor(x, i),
+      x, y: ridge(x, d) + r * 0.6, z: frontZ - d * DEPTH, s: r, sy: r * (0.8 + hash2(82, i) * 0.4), ry: hash2(i, 84) * 6.3, color: pickGroveColor(land, x, i),
     });
   }
   return instanced(groveGeometry(), new THREE.MeshToonMaterial({ gradientMap: toonGradient() }), list, false);

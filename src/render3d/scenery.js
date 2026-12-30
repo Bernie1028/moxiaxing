@@ -3,11 +3,10 @@ import * as THREE from 'three';
 import { makeCanvas, smoothTexture, radialGlowTexture } from './util.js';
 import { floorTexture, cloudTexture, leafTexture } from './textures.js';
 import { createHills3D } from './hills3d.js';
+import { FLOOR_Y } from './land.js';
 
-const FLOOR_Y = 0.4;
-export const SUN_DIR = new THREE.Vector3(0.55, 0.32, -0.77).normalize(); // 夕陽在右後方
 
-// 天空漸層：五個顏色由天頂到地平線（顏色隨關卡段落改變，見 zones.js）。
+// 天空漸層：五個顏色由天頂到地平線（顏色隨關卡段落改變，見 mood.js）。
 // 顏色有明顯變化時才重畫這張小貼圖
 const SKY_STOPS = [0, 0.36, 0.6, 0.8, 1];
 const SKY_REDRAW = 0.004;
@@ -139,7 +138,7 @@ function addMountainLayer(group, backdrops, o, { w, h, z, mist }, cx) {
   backdrops.push(hill, haze);
 }
 
-// 地坪範圍：從土坡後緣鋪到近山腳下（坑洞的深淵崖壁在 terrain.js）
+// 地坪範圍：從土坡後緣鋪到近山腳下（坑洞的深淵崖壁在 chasm.js）
 const FLOOR_FRONT_Z = -1.5;
 const FLOOR_DEPTH = 64;
 
@@ -239,12 +238,9 @@ function makeDrift(group) {
   };
 }
 
-export function createScenery(scene) {
+export function createScenery(group, land) {
   const sky = createSky();
-  scene.background = sky.tex;
-  const group = new THREE.Group();
-  scene.add(group);
-  const cx = level.width / 2;
+  const cx = land.width / 2;
 
   // 夕陽
   const sun = new THREE.Group();
@@ -270,7 +266,7 @@ export function createScenery(scene) {
   addMountainLayer(group, backdrops, far, { w: 820, h: 110, z: -230, mist: ['255,226,200', 0.7, 40] }, cx);
   addMountainLayer(group, backdrops, mid, { w: 560, h: 70, z: -150, mist: ['255,230,205', 0.6, 26] }, cx);
   // 近山改成立體地形＋坡上樹叢（hills3d.js）；原本的平面近山層不再使用
-  createHills3D(group, FLOOR_FRONT_Z - FLOOR_DEPTH + 1, 640, cx);
+  createHills3D(group, land, FLOOR_FRONT_Z - FLOOR_DEPTH + 1, 640, cx);
 
   // 地坪只鋪到近山前：原本一路鋪到遠山，中景變成一大片平坦的土色，把近山樹叢整層遮住
   const floorTex = floorTexture();
@@ -285,6 +281,7 @@ export function createScenery(scene) {
   const updateDrift = makeDrift(group);
 
   return {
+    sky: sky.tex,
     update(t, camera, mood) {
       sky.update(mood.sky);
       disc.material.color.copy(mood.disc);

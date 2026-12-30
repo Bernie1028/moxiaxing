@@ -1,32 +1,16 @@
-// ===== 共用工具：座標轉換、畫布材質、雜湊 =====
+// ===== 共用工具：座標轉換、畫布材質、顏色、資源釋放 =====
 // 遊戲邏輯仍使用 2D 像素座標（全域 G、level 等由一般 script 提供），
 // 3D 世界以「1 單位 = 1 格（16px）」換算，y 軸向上。
 import * as THREE from 'three';
 
-export const T = () => TILE;
 export const wx = (px) => px / TILE;
 export const wy = (py) => (LH * TILE - py) / TILE;
-export const groundTopY = (ty) => LH - ty;
 
 export function makeCanvas(w, h) {
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;
   return { c, ctx: c.getContext('2d') };
-}
-
-// 像素風畫布材質：放大時保持銳利
-export function pixelTexture(canvas, { repeat = false } = {}) {
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.magFilter = THREE.NearestFilter;
-  tex.minFilter = THREE.NearestFilter;
-  tex.generateMipmaps = false;
-  if (repeat) {
-    tex.wrapS = THREE.RepeatWrapping;
-    tex.wrapT = THREE.RepeatWrapping;
-  }
-  return tex;
 }
 
 // 平滑畫布材質：天空、遠山、霧
@@ -36,10 +20,12 @@ export function smoothTexture(canvas) {
   return tex;
 }
 
-// 釋放一整棵物件樹的 GPU 資源（幾何、材質、貼圖），重建關卡或小兵重生時呼叫，避免記憶體累積。
+// 釋放一整棵物件樹的 GPU 資源（幾何、材質、貼圖），換關或小兵消失時呼叫，避免記憶體累積。
 // 跨模型共用的資源（userData.shared：描邊材質、明暗貼圖）保留不釋放
 export function disposeTree(root) {
   root.traverse((o) => {
+    if (o.isInstancedMesh) o.dispose(); // 每個實例的位置與顏色另外存放
+    if (o.isSkinnedMesh) o.skeleton.dispose(); // 骨架姿勢存在自己的貼圖裡
     if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose();
     const mats = Array.isArray(o.material) ? o.material : o.material ? [o.material] : [];
     mats.forEach((m) => {
@@ -48,10 +34,6 @@ export function disposeTree(root) {
       m.dispose();
     });
   });
-}
-
-export function hash(a, b) {
-  return hash2(a, b);
 }
 
 const colorCache = new Map();

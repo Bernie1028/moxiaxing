@@ -12,7 +12,7 @@ const SLASHES = [
 // buffer：提早按的斬會記住這麼多格；window：一刀收完後多久內再按仍接下一刀
 const COMBO = { buffer: 12, window: 18, cooldown: 4, heavyCooldown: 8 };
 // 彈刀：判定開始後的前幾格碰到敵人攻擊才算
-const PARRY = { frames: 4, slowmo: 18, hitstop: 8, reflectSpeed: 5, reflectDmg: 2, points: 200 };
+const PARRY = { frames: 4, reflectSpeed: 5, reflectDmg: 2, points: 200 };
 const LUNGE_CLEAR = 14; // 前方敵人比這更近時不再前踏，避免自己撞上去
 
 const slashOf = (p) => SLASHES[p.slash] || ARTS[p.slash];
@@ -110,15 +110,9 @@ function parryEffect(x, y, dir) {
   G.player.riposte = RIPOSTE.window;
   gainInk(INK.parry);
   SFX.perfectParry(x);
-  buzz(BUZZ.parry);
-  G.hitstop = Math.max(G.hitstop, PARRY.hitstop);
-  G.slowmo = PARRY.slowmo;
-  G.shake = Math.max(G.shake, 5);
+  feel(FEEL.parry);
   addScore(PARRY.points, x, y - 8);
 }
-
-// 慢動作：每兩格才讓世界前進一格
-const slowmoSkips = () => G.slowmo % 2 === 1;
 
 const isPowerHit = (p) => !!slashOf(p).heavy || !!p.rush;
 
@@ -130,10 +124,8 @@ function hitFeedback(p, x, y, dir = p.facing) {
   hitSpark(x, y, dir, power);
   if (power) SFX.heavyHit(x);
   else SFX.hit(x);
-  buzz(power ? BUZZ.heavy : BUZZ.light);
-  if (power) G.punch = 1;
-  G.hitstop = power ? Math.max(s.hitstop, IMPACT.rushHitstop) : s.hitstop;
-  G.shake = Math.max(G.shake, power ? Math.max(SLASHES[2].shake, s.shake) : s.shake);
+  feel(s); // 這一刀自己的停頓與震動
+  feel(power ? FEEL.heavyHit : FEEL.hit);
   if (!p.onGround && p.vy > -1) p.vy = -1.8; // 空中命中短暫滯空，方便連斬
 }
 

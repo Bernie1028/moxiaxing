@@ -41,7 +41,7 @@ export function createLighting(scene) {
   }
 
   // sources：props 登記的光源；選離鏡頭最近的幾盞實際點亮
-  // mood：這一段的天色（見 zones.js）；燈籠在天色越暗的段落越亮
+  // mood：這一段的天色（見 mood.js）；燈籠在天色越暗的段落越亮
   function update(t, focusX, sources, heroPos, bossInfo, mood) {
     hemi.color.copy(mood.hemi);
     hemi.groundColor.copy(mood.bounce);

@@ -16,7 +16,7 @@ function damagePlayer(amount, sourceX) {
   p.hp = Math.max(0, p.hp - amount);
   G.hurtCount++;
   G.chain = freshChain();
-  buzz(BUZZ.hurt);
+  feel(FEEL.touched);
   if (p.hp <= 0) {
     killPlayer(false);
     return false;
@@ -30,8 +30,7 @@ function damagePlayer(amount, sourceX) {
   p.hurt = HEALTH.stunFrames;
   p.attack = 0;
   p.riposte = 0;
-  G.shake = Math.max(G.shake, 4);
-  G.hitstop = Math.max(G.hitstop, 4);
+  feel(FEEL.hurt);
   SFX.hurt();
   return true;
 }

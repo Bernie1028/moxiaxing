@@ -121,9 +121,15 @@ export function createCamera() {
     return { x: (v.x + 1) / 2 * VW, y: (1 - v.y) / 2 * VH };
   }
 
+  // 換關後直接對準新位置，不從上一關滑過來
+  function snap() {
+    follow.x = null;
+    follow.y = null;
+  }
+
   function setDebug(px, py, dist) {
     debug = px === undefined ? null : { x: wx(px), y: wy(py), dist };
   }
 
-  return { camera, update, project, setDebug, DIST };
+  return { camera, update, project, snap, setDebug };
 }

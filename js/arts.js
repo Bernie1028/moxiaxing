@@ -17,7 +17,7 @@ const DASH = {
   back: { vx: 5, vy: -4, ghost: 32, frames: 18 }, // 魔王貼著牆、穿不過去時借力翻回來（frames 內不受方向鍵影響）
 };
 const RIPOSTE = { window: 100, vx: 3.4 }; // 彈刀後幾格內的下一刀是反擊
-const BURST = { reach: 175, up: 125, down: 45, slowmo: 22, hold: 18 }; // hold：按住幾格放出；按下當格照常出第一刀，普通斬不會變慢
+const BURST = { reach: 175, up: 125, down: 45, hold: 18 }; // hold：按住幾格放出；按下當格照常出第一刀，普通斬不會變慢
 // 墨氣：命中累積，連擊越長給得越多；彈刀另外加。失去一條命時歸零
 const INK = { max: 100, hit: 8, perChain: 2, chainCap: 5, parry: 20 };
 
@@ -93,7 +93,7 @@ const ART_SETUP = {
     p.holdT = 0;
     p.ink = 0;
     p.landed = true; // 放完就能行動，不算揮空
-    G.slowmo = BURST.slowmo;
+    feel(FEEL.burstCharge);
   },
 };
 
@@ -173,9 +173,7 @@ function releaseInk(p) {
     if (i % 4 === 0) spawnParticle({ kind: 'splat', x: x + Math.cos(a) * 30, y: y + Math.sin(a) * 16, life: 34, size: 70, angle: a, seed: Math.random() });
   }
   SFX.burst();
-  buzz(BUZZ.burst);
-  G.punch = 1;
-  G.shake = Math.max(G.shake, ARTS.burst.shake);
+  feel(FEEL.burstRelease);
 }
 
 const ART_BOX = {

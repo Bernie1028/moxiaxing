@@ -1,8 +1,7 @@
 'use strict';
-// ===== 打擊感：滑斬、連擊計數、重擊擊飛（撞倒後面的敵人）、手機震動 =====
+// ===== 打擊感：滑斬、連擊計數、重擊擊飛（撞倒後面的敵人）；停頓與震動在 feel.js =====
 const IMPACT = {
   rushSpeed: 2.1, // 出刀瞬間速度達此值算「疾行斬」：和第三刀一樣把敵人擊飛
-  rushHitstop: 9,
   slideFriction: 0.05, // 按住前進方向出刀時的減速：順著衝勢滑出去，不煞車
   slideProbe: [10, 22], // 滑斬前方這些距離（像素）都要有地面，否則照常煞住，不會滑下坑
   launchVx: 6.5, launchVy: -1.8, launchGrav: 0.12, // 擊飛：貼地平飛
@@ -11,7 +10,6 @@ const IMPACT = {
 };
 // 連擊：斬中、踏頂、撞倒都算；window 格內沒有再命中，或受傷，就中斷
 const CHAIN = { window: 180, bonus: 50, bonusCap: 10, showFrom: 3, pop: 10 };
-const BUZZ = { light: 12, heavy: 30, parry: 22, hurt: 45, burst: 70 }; // 震動毫秒數
 
 const freshChain = () => ({ n: 0, t: 0, pop: 0 });
 
@@ -27,11 +25,6 @@ function updateChain() {
 }
 
 const chainBonus = () => CHAIN.bonus * Math.min(Math.max(0, G.chain.n - 1), CHAIN.bonusCap);
-
-// 手機震動（Android 支援；iPhone 的瀏覽器不提供，自動略過）
-function buzz(ms) {
-  if (TOUCH.active && navigator.vibrate) navigator.vibrate(ms);
-}
 
 // 滑斬：按著出刀方向、前方有地面、沒有會撞上的敵人，才保留衝勢
 function canSlide(p, want) {
@@ -56,8 +49,7 @@ function strikeByBody(e, target) {
   registerHit();
   hitSpark(x, y, dir);
   SFX.hit(x);
-  G.hitstop = Math.max(G.hitstop, HITSTOP.stomp);
-  G.shake = Math.max(G.shake, 5);
+  feel(FEEL.relay);
   if (SOLDIERS[target.type]) { staggerGuard(target, dir, 1.7); return; }
   defeatEnemy(target, true, dir);
   launchEnemy(target, dir, Math.abs(e.kx) * IMPACT.relay);

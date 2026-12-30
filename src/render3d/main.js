@@ -3,15 +3,9 @@
 import * as THREE from 'three';
 import { createCamera } from './camera.js';
 import { createLighting } from './lighting.js';
-import { createScenery } from './scenery.js';
-import { createTerrain } from './terrain.js';
-import { createChasms } from './chasm.js';
-import { createProps } from './props.js';
-import { createSets } from './sets/index.js';
-import { createMood } from './zones.js';
+import { createStage } from './stage.js';
 import { createActors } from './actors.js';
 import { createPost } from './post.js';
-import { createVegetation } from './vegetation.js';
 import { windUniforms, outlineUniforms } from './toon.js';
 import { createAutoScale } from './autoscale.js';
 import { installHeightFog } from './atmosphere.js';
@@ -31,15 +25,9 @@ let renderer = null;
 let scene = null;
 let cam = null;
 let lighting = null;
-let scenery = null;
 let actors = null;
 let post = null;
-let terrain = null;
-let props = null;
-let sets = null;
-let lights = [];
-let builtFor = null;
-const moodAt = createMood();
+let stage = null;
 let quality = { level: DEFAULT_LEVEL, pixelRatio: 1 };
 const perf = { frameMs: 16.7, cpuMs: 0, last: 0 };
 let size = { w: 960, h: 540 };
@@ -57,29 +45,20 @@ function init(canvas) {
   scene.fog = new THREE.Fog('#e8b890', 38, 300);
   cam = createCamera();
   lighting = createLighting(scene);
-  scenery = createScenery(scene);
   actors = createActors(scene);
   post = createPost(renderer, scene, cam.camera);
   post.setLevel(quality.level);
   lighting.setShadowSize(LEVELS[quality.level].shadow);
 }
 
-// 關卡重建（重新開始時 level 物件會換新）。地形方塊與道具會隨遊玩改變，每次重建；
-// 佈景與植被只跟固定的地形有關，建一次就一直沿用，重來時才不會卡頓
-function ensureLevel() {
-  if (builtFor === level) return;
-  if (terrain) terrain.dispose();
-  if (props) props.dispose();
-  terrain = createTerrain(scene);
-  props = createProps(scene);
-  if (!sets) {
-    sets = createSets(scene);
-    createChasms(scene);
-    createVegetation(scene, terrain.tops);
-  }
+// 換到不同的關卡才重建舞台；同一關重新開始時沿用（會變的方塊、旗幟、機關都依當下的遊戲狀態畫），重來不卡頓
+function ensureStage() {
+  if (stage && stage.levelId === level.id) return;
+  if (stage) stage.dispose();
+  stage = null;
+  stage = createStage(scene, level);
   smoothCutouts();
-  lights = [...props.lights, ...sets.lights];
-  builtFor = level;
+  cam.snap();
 }
 
 // 鏤空貼圖（草、葉、花）的邊緣改用多重取樣的覆蓋率，不再是「有或沒有」的硬切
@@ -95,17 +74,15 @@ function render(alpha) {
   if (perf.last && G.state === 'play') autoScale.sample(start - perf.last);
   if (perf.last) perf.frameMs += (start - perf.last - perf.frameMs) * PERF_SMOOTH;
   perf.last = start;
-  ensureLevel();
+  ensureStage();
   const t = G.frame;
   windUniforms.uTime.value = performance.now() / 1000;
   const focus = cam.update(alpha);
-  terrain.update(t);
-  props.update(t);
-  const mood = moodAt(focus.x);
+  const mood = stage.moodAt(focus.x);
   scene.fog.color.copy(mood.fog);
-  scenery.update(t, cam.camera, mood);
+  stage.update(t, cam.camera, mood, level.grid);
   actors.update(alpha, t);
-  lighting.update(t, focus.x, lights, actors.heroLight, actors.bossLight, mood);
+  lighting.update(t, focus.x, stage.lights, actors.heroLight, actors.bossLight, mood);
   post.render(t);
   perf.cpuMs += (performance.now() - start - perf.cpuMs) * PERF_SMOOTH;
 }

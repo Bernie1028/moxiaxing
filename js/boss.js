@@ -78,7 +78,7 @@ function hintParry() {
 // ---------- 各狀態行為 ----------
 const BOSS_STATES = {
   intro(b) {
-    if (b.t === 70) { SFX.bossRoar(b.x + b.w / 2); G.shake = 8; }
+    if (b.t === 70) { SFX.bossRoar(b.x + b.w / 2); feel(FEEL.bossRoar); }
     if (b.t >= BOSS.introFrames) setBossState(b, 'idle');
   },
   idle(b, p) {
@@ -86,7 +86,7 @@ const BOSS_STATES = {
     const dist = Math.abs(p.x + p.w / 2 - (b.x + b.w / 2));
     b.vx = dist > 60 ? b.facing * (bossEnraged(b) ? 0.8 : 0.5) : 0;
     if (b.vx !== 0 && b.anim % 28 === 0) {
-      G.shake = Math.max(G.shake, 1.5);
+      feel(FEEL.bossStep);
       puff(b.x + b.w / 2 + b.facing * 14, b.y + b.h, 4);
       SFX.bossStep(b.x + b.w / 2);
     }
@@ -107,8 +107,7 @@ const BOSS_STATES = {
     if (b.t % 2 === 0) b.afterimages.push({ x: b.x, y: b.y, life: 10 });
     const hitWall = (b.facing > 0 && b.x + b.w >= arenaRight() - 1) || (b.facing < 0 && b.x <= arenaLeft() + 1);
     if (hitWall || b.t > 90) {
-      G.shake = 9;
-      G.hitstop = 4;
+      feel(FEEL.bossCrash);
       SFX.bossSlam(b.x + b.w / 2);
       for (let i = 0; i < 14; i++) sparkle(b.facing > 0 ? b.x + b.w : b.x, b.y + Math.random() * b.h, 1, '#8a7e6c', null);
       setBossState(b, 'stunned');
@@ -138,7 +137,7 @@ const BOSS_STATES = {
         color: '#f1e8d2', glow: '241,232,210', size: 3,
       });
     }
-    if (b.t >= timing(b, 'inhale')) { setBossState(b, 'bite'); SFX.bossBite(b.x + b.w / 2); G.shake = 6; }
+    if (b.t >= timing(b, 'inhale')) { setBossState(b, 'bite'); SFX.bossBite(b.x + b.w / 2); feel(FEEL.bossBite); }
   },
   bite(b) {
     if (b.t >= timing(b, 'bite')) setBossState(b, 'biteRecover');
@@ -161,8 +160,7 @@ const BOSS_STATES = {
   leap(b) {
     if (b.t > 4 && b.onGround) {
       b.vx = 0;
-      G.shake = 10;
-      G.hitstop = 3;
+      feel(FEEL.bossLand);
       SFX.bossSlam(b.x + b.w / 2);
       spawnShock(b, -1);
       spawnShock(b, 1);
@@ -199,7 +197,7 @@ const BOSS_STATES = {
         });
       }
     }
-    if (b.t % 30 === 0) { G.shake = 4; SFX.stomp(b.x + b.w / 2); }
+    if (b.t % 30 === 0) { feel(FEEL.bossCrumble); SFX.stomp(b.x + b.w / 2); }
     if (b.t >= 160) finishBoss(b);
   },
   dead() {},
@@ -246,7 +244,7 @@ function updateBoss() {
   if (!b.enraged && bossEnraged(b) && b.state !== 'dying') {
     b.enraged = true;
     SFX.bossRoar(b.x + b.w / 2);
-    G.shake = 8;
+    feel(FEEL.bossRoar);
   }
 }
 
@@ -286,10 +284,7 @@ function damageBoss(b, dmg, dir) {
   b.trailDelay = 30;
   hitSpark(b.x + b.w / 2 + dir * 8, b.y + 10, dir || 1, dmg > 1);
   registerHit();
-  buzz(dmg > 1 ? BUZZ.heavy : BUZZ.light);
-  if (dmg > 1) G.punch = 1;
-  G.hitstop = Math.max(G.hitstop, (dmg > 1 ? SLASHES[2] : SLASHES[0]).hitstop + HITSTOP.boss);
-  G.shake = Math.max(G.shake, 5);
+  feel(dmg > 1 ? FEEL.bossHeavyHit : FEEL.bossHit);
   SFX.bossHit(b.x + b.w / 2);
   addScore(100 + chainBonus(), b.x + b.w / 2, b.y - 4);
   if (b.hp <= 0) defeatBoss(b);
@@ -298,8 +293,7 @@ function damageBoss(b, dmg, dir) {
 function defeatBoss(b) {
   setBossState(b, 'dying');
   G.bossShots = [];
-  G.hitstop = 30;
-  G.shake = 12;
+  feel(FEEL.bossDie);
   SFX.bossDie();
   addScore(BOSS.points, b.x + b.w / 2, b.y - 16);
 }
@@ -346,7 +340,7 @@ function checkBossShots(p, box) {
       s.dead = true;
       hitSpark(s.x + s.w / 2, s.y + s.h / 2, p.facing);
       SFX.parry(s.x);
-      G.hitstop = Math.max(G.hitstop, 3);
+      feel(FEEL.cutShot);
       continue;
     }
     if (!overlap(p, s) || untouchable(p)) continue;

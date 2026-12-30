@@ -4,6 +4,7 @@
 // 各欄位的寫法見 docs/levels.md。
 defineLevel({
   id: 'ch1',
+  scene: 'ch1', // 3D 景色（src/render3d/scenes/ch1）
   chapter: '第一章',
   title: '楓林晚照',
   clearText: '劍 塚 得 劍',

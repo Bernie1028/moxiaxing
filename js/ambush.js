@@ -4,7 +4,6 @@
 const AMBUSH = {
   trigger: 44, // 走進場地多深才封場（像素），確保退路已經在身後
   firstDelay: 34, waveDelay: 22, // 封場後、上一波清空後，隔幾格出現下一波
-  hitstop: 12, slowmo: 34, // 最後一擊的定格與慢動作
   margin: 20,
 };
 const RISE = { frames: 46, wait: 90, clear: 22 }; // 爬出的格數；主角站在上面時最多多等幾格，避免一出現就撞傷
@@ -18,7 +17,7 @@ const arenaGround = () => (arenaNow().ty + 1) * TILE;
 function startAmbush(def) {
   G.ambush = { ...def, wave: -1, t: 0, delay: AMBUSH.firstDelay, foes: [] };
   G.arenaLock = true;
-  G.shake = Math.max(G.shake, 5);
+  feel(FEEL.ambushStart);
   SFX.ambushStart();
 }
 
@@ -41,9 +40,7 @@ function finishAmbush(a) {
   G.ambushCleared.add(a.id);
   G.ambush = null;
   G.arenaLock = false;
-  G.hitstop = Math.max(G.hitstop, AMBUSH.hitstop);
-  G.slowmo = AMBUSH.slowmo;
-  G.punch = 1;
+  feel(FEEL.ambushClear);
   SFX.ambushClear();
 }
 
