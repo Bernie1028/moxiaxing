@@ -5,9 +5,9 @@
 ## 新增一關
 
 1. 新增 `js/levels/ch2.js`，用 `defineLevel({ ... })` 寫入內容，`id` 不可與其他關重複。
-2. 在 `index.html` 的關卡資料區加上 `<script src="js/levels/ch2.js"></script>`。載入順序就是章節順序。
+2. 在 `index.html` 的關卡資料區加上 `<script src="js/levels/ch2.js"></script>`。載入順序就是章節順序，過了前一章就會解鎖。
 3. 執行 `npm run test:levels` 檢查資料，再執行 `npm run stamp` 更新版本號。
-4. 想先試玩時，把 `js/core.js` 的 `levelId` 暫時改成新關卡的 `id`。
+4. 想先試玩時，開啟遊戲後在瀏覽器主控台輸入 `G.levelId = 'ch2'; backToTitle();`，不必先過前一章。
 
 3D 場景會跟著關卡切換。新關卡沒寫 `scene` 時使用預設景色，可以先試玩、調整關卡，之後再做專屬佈景，寫法見 [scenes.md](scenes.md)。
 

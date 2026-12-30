@@ -83,6 +83,22 @@ function circle(x, y, r, color) {
   sctx.fill();
 }
 
+// 換章的箭頭：一撇一捺，dir 為 -1 朝左、1 朝右
+function arrow(x, y, s, dir) {
+  const u = U();
+  sctx.beginPath();
+  sctx.moveTo((x - dir * s * 0.5) * u, (y - s) * u);
+  sctx.lineTo((x + dir * s * 0.5) * u, y * u);
+  sctx.lineTo((x - dir * s * 0.5) * u, (y + s) * u);
+  sctx.lineCap = 'round';
+  sctx.lineJoin = 'round';
+  for (const [width, color] of [[6, HALO], [2.6, MOONLIT]]) {
+    sctx.lineWidth = width * u;
+    sctx.strokeStyle = color;
+    sctx.stroke();
+  }
+}
+
 // 主角頭像：斗笠、黑髮、臉與眉眼、朱紅領巾。旁邊接數字代表剩幾條命；s 為頭像寬度
 const FACE = { skin: '#e8bd92', hair: '#1c1a22', straw: '#d9b368', strawDark: '#8f6a34' };
 function heroIcon(x, y, s) {

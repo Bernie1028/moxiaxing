@@ -169,8 +169,8 @@ function updateClear() {
   updatePlayer(G.player, EMPTY_CTRL);
   updateCamera();
   if (!screenReady()) return;
-  if (startPressed()) startNewRun();
-  else if (backPressed()) backToTitle();
+  if (startPressed()) (nextChapter() ? goNextChapter : startNewRun)();
+  else if (backPressed()) leaveToNextTitle();
 }
 
 // 剛進結算／失敗畫面的一小段時間不接受按鍵：避免戰鬥中的連按直接跳過
@@ -191,6 +191,7 @@ const backPressed = () => wasPressed(KEYS.title) || wasPressed(KEYS.pause) || In
 function startNewRun() {
   if (!G.levelFresh) resetGame();
   G.levelFresh = false;
+  updateSave({ chapter: G.levelId });
   resetCamera();
   setState('play');
   G.toast = { text: level.title, sub: level.chapter, life: 150 };
@@ -222,9 +223,19 @@ const TITLE_IGNORES = new Set([...KEYS.music, ...KEYS.pause, 'KeyQ', 'Backquote'
 const anyKeyPressed = () => Object.keys(Input.pressed)
   .some((k) => !TITLE_IGNORES.has(k) && !/^(Meta|Control|Alt|Shift)/.test(k));
 
+const TITLE_PAN = { from: 40, range: 520 }; // 標題背景左右平移的範圍（像素）
+// 有其他章節可選時，左右鍵換章；否則和其他鍵一樣直接開始
+function browsePressed() {
+  const dir = (wasPressed(KEYS.right) || Input.padPressed.right ? 1 : 0) - (wasPressed(KEYS.left) || Input.padPressed.left ? 1 : 0);
+  return chapterBeside(-1) || chapterBeside(1) ? dir : 0;
+}
+
 function updateTitle() {
-  G.camX = 40 + (Math.sin(G.frame * 0.003) * 0.5 + 0.5) * 520;
-  if (startPressed() || anyKeyPressed()) startNewRun();
+  const range = Math.min(TITLE_PAN.range, level.width * TILE - VW - TITLE_PAN.from);
+  G.camX = TITLE_PAN.from + (Math.sin(G.frame * 0.003) * 0.5 + 0.5) * range;
+  const dir = browsePressed();
+  if (dir) browseChapter(dir);
+  else if (startPressed() || anyKeyPressed()) startNewRun();
 }
 
 // 回標題時就重設關卡：標題背景不殘留上一局（已頂的方塊、倒地的主角），開始時也不必再建一次
@@ -254,7 +265,8 @@ function update() {
     G.musicOn = !G.musicOn;
     G.toast = { text: G.musicOn ? '音樂：開' : '音樂：關', life: 80 };
   }
-  switch (G.state) {
+  const covered = updateVeil();
+  switch (covered ? '' : G.state) {
     case 'title': updateTitle(); break;
     case 'play': updatePlay(); break;
     case 'paused': updatePaused(); break;
@@ -297,6 +309,7 @@ function render(alpha) {
   sctx.setTransform(1, 0, 0, 1, 0, 0);
   sctx.clearRect(0, 0, screen.width, screen.height);
   drawHUD();
+  drawVeil();
 }
 
 // ---------- 主迴圈（固定步長 60Hz，畫面插值） ----------
@@ -316,6 +329,7 @@ function frame(now) {
 }
 
 function boot() {
+  G.levelId = resumeChapter();
   loadLevel(G.levelId); // 3D 場景的佈景依關卡寬度建立
   try {
     Render3D.init(gl);

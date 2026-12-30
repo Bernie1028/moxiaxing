@@ -17,21 +17,11 @@ const ACTION_HINTS = [
 const Hints = { learned: loadLearned(), current: null };
 
 function loadLearned() {
-  try {
-    const list = JSON.parse(window.localStorage.getItem(LEARNED_KEY) || '[]');
-    return new Set(Array.isArray(list) ? list : []);
-  } catch (err) {
-    return new Set(); // 讀不到只是會再教一次
-  }
+  const list = readStore(LEARNED_KEY, []);
+  return new Set(Array.isArray(list) ? list : []); // 讀不到只是會再教一次
 }
 
-function saveLearned() {
-  try {
-    window.localStorage.setItem(LEARNED_KEY, JSON.stringify([...Hints.learned]));
-  } catch (err) {
-    console.warn('無法記住已學會的操作（可能是無痕模式）：', err);
-  }
-}
+const saveLearned = () => writeStore(LEARNED_KEY, [...Hints.learned]);
 
 function foeAhead(p) {
   return G.enemies.some((e) => {

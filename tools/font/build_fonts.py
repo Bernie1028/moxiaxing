@@ -22,7 +22,7 @@ import tempfile
 
 from fontTools.ttLib import TTFont
 
-UI_FILES = ['js/ink.js', 'js/hud.js', 'js/screens.js', 'js/hints.js', 'js/main.js', 'js/entities.js', 'js/combat.js', 'js/guard.js', 'js/touch.js', 'js/boss.js', 'js/health.js', 'js/fullscreen.js', 'js/results.js']
+UI_FILES = ['js/ink.js', 'js/hud.js', 'js/screens.js', 'js/hints.js', 'js/main.js', 'js/entities.js', 'js/combat.js', 'js/guard.js', 'js/touch.js', 'js/boss.js', 'js/health.js', 'js/fullscreen.js', 'js/results.js', 'js/chapters.js']
 LEVEL_DIR = 'js/levels'  # 關卡檔裡的章節名、過關文字等也要納入
 EXTRA = '0123456789×/:：　・'
 HEADER = """'use strict';

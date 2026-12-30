@@ -6,7 +6,22 @@ const breathe = () => 0.82 + 0.18 * Math.sin(G.frame * 0.06); // 「下一步」
 function drawTitle() {
   text('墨俠行', VW / 2, 92, 74);
   seal('俠', VW / 2 + 128, 112, 17);
+  drawChapterPick();
   faded(breathe(), () => text('啟 程', VW / 2, 212, 20));
+}
+
+// 解鎖第二章後才出現：目前的章節與最佳評等，左右有章節可換的那一側畫箭頭
+const PICK = { y: 166, edge: 34, arrowY: 135, arrow: 9 };
+function drawChapterPick() {
+  const sides = [-1, 1].filter(chapterBeside);
+  if (!sides.length) return;
+  text(`${level.chapter}　${level.title}`, VW / 2, PICK.y, 17);
+  const best = recordOf(level.id);
+  if (best && best.bestGrade) seal(best.bestGrade, VW / 2 + 92, PICK.y, 16);
+  for (const dir of sides) {
+    const x = dir < 0 ? SAFE.l + PICK.edge : VW - SAFE.r - PICK.edge;
+    faded(breathe(), () => arrow(x, PICK.arrowY, PICK.arrow, dir));
+  }
 }
 
 // 三個絕技都用「斬」觸發，忘了可以在暫停時看
@@ -31,7 +46,7 @@ const SCREENS = {
     wash(Math.min(0.55, G.stateTimer / 60));
     text(level.clearText, VW / 2, 80, 42);
     drawResult();
-    if (screenReady()) drawNext('再 戰');
+    if (screenReady()) drawNext(nextChapter() ? '下 一 章' : '再 戰');
   },
 };
 

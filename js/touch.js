@@ -191,13 +191,23 @@ const TAP_STATES = new Set(['title', 'paused', 'gameover', 'clear']);
 // 標題、暫停、過關、遊戲結束畫面：輕觸（或用滑鼠點）畫面任何地方等同按 Enter
 // （按鈕、「請轉橫向」遮罩、iOS 加入主畫面提示除外，點它們不會順便開始遊戲）
 const NOT_SCREEN_TAP = '.tbtn, #t-rotate, #t-ios-hint';
+// 標題畫面點左右兩側、且那一側有章節可換時：換章而不是開始
+const BROWSE_EDGE = 0.22; // 佔畫面寬度的比例
+function tapCode(e) {
+  const k = e.clientX / window.innerWidth;
+  const dir = k < BROWSE_EDGE ? -1 : k > 1 - BROWSE_EDGE ? 1 : 0;
+  if (G.state !== 'title' || !dir || !chapterBeside(dir)) return 'Enter';
+  return dir < 0 ? 'ArrowLeft' : 'ArrowRight';
+}
+
 function bindScreenTap() {
   document.addEventListener('pointerdown', (e) => {
     if (e.pointerType === 'touch') enableTouch();
     if (e.target.closest && e.target.closest(NOT_SCREEN_TAP)) return;
     if (TAP_STATES.has(G.state)) {
-      pressVirtual('Enter');
-      setTimeout(() => releaseVirtual('Enter'), 50);
+      const code = tapCode(e);
+      pressVirtual(code);
+      setTimeout(() => releaseVirtual(code), 50);
       initAudio();
     }
   });

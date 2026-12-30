@@ -28,7 +28,7 @@ function overlap(a, b) {
 // 全域遊戲狀態
 const G = {
   state: 'title',
-  levelId: 'ch1', // 目前遊玩的關卡（js/levels/）
+  levelId: '', // 目前遊玩的關卡（js/levels/），開啟時由存檔決定（chapters.js）
   stateTimer: 0,
   frame: 0,
   score: 0,
@@ -77,7 +77,7 @@ const Input = {
   down: Object.create(null),
   pressed: Object.create(null),
   pad: { left: false, right: false, jump: false, attack: false, start: false },
-  padPressed: {}, // 這一格剛按下的手把按鈕（欄位同 PAD_BUTTONS）
+  padPressed: {}, // 這一格剛按下的手把按鈕（欄位同 pad）
   holdFrames: 0, // 方向鍵持續按住的格數（點按走、按住疾行）
   touchRun: null, // 觸控方向鍵的走跑狀態；沒在用觸控時為 null
 };
@@ -126,7 +126,7 @@ function pollGamepad() {
     if (pad.jump || pad.start) initAudio();
   }
   const keep = Input.keepPresses ? Input.padPressed : {};
-  Input.padPressed = Object.fromEntries(Object.keys(PAD_BUTTONS).map((k) => [k, (pad[k] && !Input.pad[k]) || !!keep[k]]));
+  Input.padPressed = Object.fromEntries(Object.keys(NO_PAD).map((k) => [k, (pad[k] && !Input.pad[k]) || !!keep[k]]));
   Input.pad = pad;
 }
 

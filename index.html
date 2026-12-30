@@ -6,7 +6,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <title>墨俠行 — 第一章 楓林晚照</title>
+  <title>墨俠行</title>
   <style>
     /* 固定定位＋動態視窗高度：iOS Safari 網址列與工具列伸縮時不會把畫面推歪 */
     html, body { margin: 0; height: 100%; height: 100dvh; background: #07080d; overflow: hidden; overscroll-behavior: none; }
@@ -21,7 +21,8 @@
   <!-- 介面（透明 2D 畫布，疊在上方） -->
   <canvas id="screen"></canvas>
   <!-- 一般 script（非 module），雙擊 file:// 即可執行，免伺服器 -->
-  <script src="js/core.js?v=ec0e14f4"></script>
+  <script src="js/core.js?v=8a975b50"></script>
+  <script src="js/save.js?v=8ffa262b"></script>
   <!-- 介面字型：大字行書、小字楷書（內嵌，由 tools/font/build_fonts.py 產生） -->
   <script src="js/fonts.js?v=6acea87a"></script>
   <script src="js/sampleData.js?v=fe7e71b4"></script>
@@ -43,22 +44,23 @@
   <script src="js/arts.js?v=e86855ee"></script>
   <script src="js/guard.js?v=3b6648db"></script>
   <script src="js/pack.js?v=3daf55bc"></script>
-  <script src="js/results.js?v=36a10ce2"></script>
+  <script src="js/results.js?v=84f35cd6"></script>
   <script src="js/health.js?v=2fa81f0c"></script>
   <script src="js/boss.js?v=2ee99dd7"></script>
   <script src="js/ambush.js?v=69df0c09"></script>
   <!-- 關卡資料：載入順序就是章節順序 -->
   <script src="js/levels/ch1.js?v=64396bd8"></script>
+  <script src="js/chapters.js?v=4508007c"></script>
   <!-- 介面：筆墨工具、遊玩中、其他畫面、情境教學 -->
-  <script src="js/ink.js?v=860858cd"></script>
+  <script src="js/ink.js?v=10fe4911"></script>
   <script src="js/hud.js?v=f5b9d7a8"></script>
-  <script src="js/screens.js?v=2d919c3b"></script>
-  <script src="js/hints.js?v=f0ab6ced"></script>
+  <script src="js/screens.js?v=c6f7f080"></script>
+  <script src="js/hints.js?v=123fa80c"></script>
   <!-- 手機觸控按鈕（觸控裝置才顯示） -->
-  <script src="js/touch.js?v=906809f0"></script>
+  <script src="js/touch.js?v=979afc6b"></script>
   <script src="js/fullscreen.js?v=418d7005"></script>
   <!-- 3D 繪圖：由 src/render3d 以 esbuild 打包（npm run build） -->
   <script src="dist/render3d.js?v=1a2d43b9"></script>
-  <script src="js/main.js?v=d6f1b36d"></script>
+  <script src="js/main.js?v=d47b88bd"></script>
 </body>
 </html>
