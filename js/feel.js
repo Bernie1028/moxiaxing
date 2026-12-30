@@ -21,6 +21,9 @@ const FEEL = {
   rune: { hitstop: 4 }, // 頂出銅錢
   goal: { shake: 6 },
   ambushStart: { shake: 5 },
+  ropeCut: { hitstop: 5, shake: 3, buzz: 14 }, // 斬斷繩索
+  ropeDrop: { shake: 7 }, // 吊橋、懸木落地
+  hookBite: { shake: 3 }, // 鉤索勾住船舷
   ambushClear: { hitstop: 12, slowmo: 34, punch: 1 }, // 圍攻最後一擊
   // 魔王
   bossHit: { hitstop: 6, shake: 5, buzz: 12 },

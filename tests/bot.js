@@ -55,6 +55,9 @@ function botTravel(p) {
   const blocked = solidAt(front, foot) || tileAt(front, foot) === '^';
   const foe = G.enemies.some((e) => e.active && !e.dead && e.x - p.x > -6 && e.x - p.x < 44 && Math.abs(e.y - p.y) < 34);
   const keys = { right: true, attack: foe && Bot.tick % 5 === 0 };
+  const rope = p.onGround && G.ropes.find((r) => (r.type === 'bridge' || r.type === 'boat') && !r.cut && r.box && r.box.x - p.x < 30 && r.box.x > p.x - 6);
+  if (rope) return { attack: Bot.tick % 5 === 0 };
+  if (p.onGround && G.ropes.some((r) => r.type === 'bridge' && r.cut && r.t < 30)) return {}; // 等橋板落下
   if (p.onGround) {
     Bot.target = null;
     if (blocked) return { ...keys, jump: true, jumpPress: true };
@@ -78,6 +81,11 @@ function botFight(p, b) {
 
 // 圍攻戰：走向最近的敵人出刀；碰到高台跳上去，敵人在頭上時跳起來斬
 function botSiege(p) {
+  const hook = G.ropes.find((r) => r.type === 'hook' && !r.cut && r.t > HOOK.fly);
+  if (hook) {
+    const gap = hook.box.x - p.x - p.w / 2;
+    return { right: gap > 12, left: gap < -12, attack: Math.abs(gap) < 30 && Bot.tick % 5 === 0 };
+  }
   const foes = G.enemies.filter((e) => e.active && !e.dead);
   if (!foes.length) return {};
   const gapTo = (e) => Math.abs(e.x + e.w / 2 - p.x - p.w / 2);

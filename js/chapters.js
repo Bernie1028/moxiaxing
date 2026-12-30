@@ -6,7 +6,9 @@ const chapterUnlocked = (i) => i === 0 || (i > 0 && i < LEVELS.length && !!recor
 
 // 往前（-1）或往後（1）一章的代號；沒有或還沒解鎖時為 null
 function chapterBeside(dir) {
-  const i = chapterIndex(G.levelId) + dir;
+  const now = chapterIndex(G.levelId);
+  if (now < 0) return null; // 製作中的關卡不在章節裡
+  const i = now + dir;
   return chapterUnlocked(i) ? LEVELS[i].id : null;
 }
 const nextChapter = () => chapterBeside(1);

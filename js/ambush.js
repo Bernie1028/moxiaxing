@@ -23,7 +23,7 @@ function startAmbush(def) {
 
 function ambushEntered(p) {
   if (!p.onGround) return null;
-  return level.ambushes.find((a) => !G.ambushCleared.has(a.id)
+  return level.ambushes.find((a) => !a.byRope && !G.ambushCleared.has(a.id)
     && p.x > a.arenaL * TILE + AMBUSH.trigger && p.x + p.w < a.arenaR * TILE) || null;
 }
 
@@ -31,6 +31,7 @@ function nextWave(a) {
   a.wave++;
   a.foes = a.waves[a.wave].map((s) => ({ ...makeEnemy({ ...s, pack: true }), rise: RISE.frames, riseWait: RISE.wait }));
   G.enemies = [...G.enemies, ...a.foes];
+  throwHooks(a);
   SFX.foeRise();
 }
 
@@ -38,6 +39,7 @@ function finishAmbush(a) {
   const last = a.foes.reduce((x, e) => (e.dead && e.dead < x.dead ? e : x), { dead: Infinity, x: G.player.x, y: G.player.y });
   spawnPickup(clamp(last.x, arenaLeft() + AMBUSH.margin, arenaRight() - AMBUSH.margin), last.y, true);
   G.ambushCleared.add(a.id);
+  openAfter(a);
   G.ambush = null;
   G.arenaLock = false;
   feel(FEEL.ambushClear);
@@ -53,7 +55,7 @@ function updateAmbush() {
     return;
   }
   a.t++;
-  if (a.foes.some((e) => !e.dead && G.enemies.includes(e))) return;
+  if (hooksHolding() || a.foes.some((e) => !e.dead && G.enemies.includes(e))) return;
   if (a.wave === a.waves.length - 1) { finishAmbush(a); return; }
   if (a.wave >= 0 && a.delay === 0) a.delay = AMBUSH.waveDelay;
   if (--a.delay <= 0) { a.delay = 0; nextWave(a); }

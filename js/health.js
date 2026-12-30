@@ -9,8 +9,8 @@ const PICKUP = { smallChance: 0.3, largeChance: 0.08, small: 4, large: 10, life:
 const HURT_CTRL = { left: false, right: false, jump: false, jumpPressed: false, run: false, attackPressed: false, attack: false };
 const LOW_HP = 8; // 低於此值血條閃爍警示
 
-// 回傳 true 表示主角仍存活（含無敵中未受傷）
-function damagePlayer(amount, sourceX) {
+// 回傳 true 表示主角仍存活（含無敵中未受傷）。knock 為 false 時只扣血，不擊退也不打斷動作
+function damagePlayer(amount, sourceX, knock = true) {
   const p = G.player;
   if (G.state !== 'play' || untouchable(p)) return true;
   p.hp = Math.max(0, p.hp - amount);
@@ -21,18 +21,22 @@ function damagePlayer(amount, sourceX) {
     killPlayer(false);
     return false;
   }
+  p.inv = HEALTH.invFrames;
+  feel(FEEL.hurt);
+  SFX.hurt();
+  if (knock) knockBack(p, sourceX);
+  return true;
+}
+
+function knockBack(p, sourceX) {
   const dir = knockDirection(p, sourceX);
   p.vx = dir * HEALTH.knockVx;
   p.jumpBuf = 0;
   p.coyote = 0;
   p.vy = HEALTH.knockVy;
-  p.inv = HEALTH.invFrames;
   p.hurt = HEALTH.stunFrames;
   p.attack = 0;
   p.riposte = 0;
-  feel(FEEL.hurt);
-  SFX.hurt();
-  return true;
 }
 
 // 擊退方向：遠離傷害來源；若那一側被牆或魔王場地邊界擋住，改往反方向（無敵中穿過敵人脫困）

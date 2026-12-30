@@ -9,6 +9,8 @@ import { createWraith, createBrute, preloadWraith } from './chars/wraith.js';
 import { createGuard, preloadGuard } from './chars/guard.js';
 import { createCrow, preloadCrow } from './chars/crow.js';
 import { createTaotie } from './chars/taotie.js';
+import { createArcher } from './chars/archer.js';
+import { createRopes } from './ropes.js';
 import { createStreaks, createSplats } from './impactFx.js';
 import { createPickups } from './pickups.js';
 
@@ -120,7 +122,7 @@ export function createActors(scene) {
   preloadWraith();
   preloadGuard();
   preloadCrow();
-  const createEnemy = { blob: createWraith, brute: createBrute, guard: createGuard, bat: createCrow };
+  const createEnemy = { blob: createWraith, brute: createBrute, guard: createGuard, bat: createCrow, archer: createArcher };
   const enemies = new Map();
   const glows = createGlows(scene);
   const coins = createCoins(scene);
@@ -131,6 +133,7 @@ export function createActors(scene) {
   const bossFx = createBossFx(scene);
   const clouds = createClouds(scene);
   const slash = createSlash(scene);
+  const ropes = createRopes(scene);
   const heroLight = new THREE.Vector3();
   let bossLight = null;
 
@@ -199,6 +202,7 @@ export function createActors(scene) {
       updateEnemies(t);
       updateBoss(t);
       clouds.update(alpha, t, glows);
+      ropes(t, glows);
       for (const em of G.embers) {
         const y = em.y + 5 + Math.sin(t * 0.08 + em.phase) * 1.5;
         coins.add(em.x + 4, y, t * 0.05 + em.phase);

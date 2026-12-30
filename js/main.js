@@ -65,6 +65,8 @@ function spawnActors() {
   G.player.inv = G.checkpointReached ? 60 : 0;
   resetBoss();
   G.ambush = null;
+  G.arrows = [];
+  resetRopes();
   G.enemies = level.spawns.map(makeEnemy);
   G.pickups = [];
   G.platforms = level.platforms.map(makePlatform);
@@ -88,6 +90,7 @@ function resetGame() {
   G.bossDefeated = false;
   G.bossCheckpoint = false;
   G.ambushCleared = new Set();
+  G.ropesKept = new Set();
   G.embers = level.embers.map(makeEmber);
   G.totalEmbers = G.embers.length + level.grid.flat().filter((c) => c === '?').length;
   G.particles = [];
@@ -127,6 +130,8 @@ function updatePlay() {
   updatePlatforms();
   updatePlayer(G.player, c);
   updateEnemies();
+  updateArrows();
+  updateRopes();
   updateAmbush();
   updatePickups();
   updateBoss();
@@ -191,7 +196,7 @@ const backPressed = () => wasPressed(KEYS.title) || wasPressed(KEYS.pause) || In
 function startNewRun() {
   if (!G.levelFresh) resetGame();
   G.levelFresh = false;
-  updateSave({ chapter: G.levelId });
+  if (!level.draft) updateSave({ chapter: G.levelId });
   resetCamera();
   setState('play');
   G.toast = { text: level.title, sub: level.chapter, life: 150 };
@@ -329,7 +334,7 @@ function frame(now) {
 }
 
 function boot() {
-  G.levelId = resumeChapter();
+  G.levelId = draftFromUrl() || resumeChapter();
   loadLevel(G.levelId); // 3D 場景的佈景依關卡寬度建立
   try {
     Render3D.init(gl);

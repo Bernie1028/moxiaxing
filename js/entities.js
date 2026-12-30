@@ -130,6 +130,7 @@ const ENEMIES = {
   bat: { make: makeBat, update: (e) => updateBat(e), flying: true },
   guard: { make: (s) => makeSoldier(s), update: (e) => updateGuard(e) },
   brute: { make: (s) => makeSoldier(s), update: (e) => updateGuard(e) },
+  archer: { make: (s) => makeArcher(s), update: (e) => updateArcher(e) },
 };
 const makeEnemy = (s) => ({ ...ENEMIES[s.type].make(s), pack: !!s.pack });
 
@@ -493,7 +494,8 @@ function checkEnemies(p) {
 
 function checkInteractions() {
   const p = G.player;
-  if (!checkEnemies(p)) return;
+  if (!checkEnemies(p) || !checkArrows(p)) return;
+  checkRopes(p);
   confineToArena();
   if (!checkBossInteractions(p)) return;
   G.embers = G.embers.filter((em) => {
@@ -507,6 +509,7 @@ function checkInteractions() {
   const cp = level.checkpoint;
   if (!G.checkpointReached && p.x > cp.tx * TILE) {
     G.checkpointReached = true;
+    keepCutRopes();
     SFX.checkpoint();
     sparkle(cp.tx * TILE + 8, (cp.ty + 1) * TILE - 40, 16, '#b8432f', null);
     G.toast = { text: '抵達驛站', life: 120 };

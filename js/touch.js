@@ -40,7 +40,7 @@ const TOUCH_CSS = `
   body:not([data-state=play]):not([data-state=dying]) :is(#t-move, #t-ring, #t-knob, #t-jump, #t-attack, #t-pause) { opacity: 0; pointer-events: none; }
   body:is([data-state=title], [data-state=play], [data-state=dying]) #t-home { display: none; }
   /* 情境教學（hints.js）：需要用到的按鈕發亮 */
-  body[data-hint=jump] #t-jump, body:is([data-hint=slash], [data-hint=burst]) #t-attack { color: #ffcf7a; animation: t-glow 0.9s ease-in-out infinite alternate; }
+  body[data-hint=jump] #t-jump, body:is([data-hint=slash], [data-hint=burst], [data-hint=rope]) #t-attack { color: #ffcf7a; animation: t-glow 0.9s ease-in-out infinite alternate; }
   body[data-hint=move][data-state=play] :is(#t-ring, #t-knob) { opacity: 1; }
   body[data-hint=move] #touch:not(.moving) #t-knob { animation: t-slide 1.4s ease-in-out infinite alternate; }
   @keyframes t-glow { to { text-shadow: 0 0 18px #ff9a4a, 0 0 6px #ff9a4a; } }

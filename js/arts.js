@@ -57,7 +57,7 @@ const gapAhead = (p, o) => (p.facing > 0 ? o.x - p.x - p.w : p.x - o.x - o.w);
 const near = (p, o, range) => gapAhead(p, o) >= 0 && gapAhead(p, o) <= range && o.y < p.y + p.h && o.y + o.h > p.y;
 const foeWithin = (p, range) => (bossTouchable() && near(p, G.boss, range)) || G.enemies.some((e) => e.active && !e.dead && near(p, e, range));
 const thrusting = (e) => !!SOLDIERS[e.type] && !e.dead && (e.state === 'thrust' || (e.state === 'wind' && e.t >= SOLDIERS[e.type].wind - DASH.guardWarn));
-const parryChance = (p) => G.bossShots.some((s) => !s.reflected && near(p, s, DASH.parryRange)) || G.enemies.some((e) => thrusting(e) && near(p, e, DASH.parryRange));
+const parryChance = (p) => [...G.bossShots, ...G.arrows].some((s) => !s.reflected && near(p, s, DASH.parryRange)) || G.enemies.some((e) => thrusting(e) && near(p, e, DASH.parryRange));
 
 // 疾行中、前方不遠有敵人，而且沒有可以彈開的攻擊
 function dashReady(p) {

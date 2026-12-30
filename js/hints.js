@@ -8,8 +8,11 @@ const IDLE_FRAMES = 60; // 開場站著不動多久才提示移動
 
 // 依序檢查，同時只顯示一個
 const ACTION_HINTS = [
+  // 每次都要等很久才出現，所以不記成「學會」
+  { id: 'rope', label: '斬', key: 'X', when: () => G.ropeWait > ROPE_HINT_FRAMES, done: () => false },
   { id: 'slash', label: '斬', key: 'X', when: foeAhead, done: (c) => c.attackPressed },
-  { id: 'jump', label: '躍', key: '空白鍵', when: pitAhead, done: (c) => c.jumpPressed },
+  { id: 'jump', label: '躍', key: '空白鍵', when: (p) => !G.ropeWait && pitAhead(p), // 等著放吊橋的坑跳不過去，不提示
+     done: (c) => c.jumpPressed },
   // touch：觸控時也要寫字說明的提示（其他的讓按鈕發亮就夠）
   { id: 'burst', label: '墨斬', key: '按住 X', touch: '按住 斬', when: (p) => inkFull(p) && (foeAhead(p) || bossTouchable()), done: () => G.player.attack > 0 && G.player.slash === 'burst' },
   { id: 'move', label: '行', key: '← →', when: () => G.runFrames > IDLE_FRAMES, done: (c) => c.left || c.right },

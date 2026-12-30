@@ -69,6 +69,10 @@ const G = {
   arenaLock: false, // 場地封住（魔王戰、圍攻戰）
   ambush: null, // 進行中的圍攻戰（ambush.js）
   ambushCleared: new Set(),
+  arrows: [], // 飛行中的箭（archer.js）
+  ropes: [], // 可以斬斷的繩索（ropes.js）
+  ropesKept: new Set(), // 抵達驛站時已斬斷的繩索，失手重來時不還原
+  ropeWait: 0, // 在繩索旁停留幾格了
   bossTitle: 0,
 };
 

@@ -81,6 +81,7 @@ function finalizeRecords() {
     bestGrade: betterGrade ? r.grade : best.bestGrade,
   };
   r.saved = true;
+  if (level.draft) return; // 製作中的關卡不留紀錄
   saveRecord(level.id, r.best);
   updateSave({ chapter: nextChapter() || level.id }); // 之後開啟遊戲時從下一章開始
 }

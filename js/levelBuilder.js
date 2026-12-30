@@ -96,7 +96,7 @@ function checkSection(s, checks, report) {
 
 // 圍攻戰：場地內要全是地面（坑會讓敵人和主角掉出去），每一波都要有敵人
 function checkAmbush(section, def, grid, checks, report) {
-  const { arena = [], waves = [] } = section.ambush;
+  const { arena = [], waves = [], hooks = [] } = section.ambush;
   const [left, right] = arena;
   if (!(left >= 0 && right <= def.width && right - left >= AMBUSH_WIDTH.min && right - left <= AMBUSH_WIDTH.max)) {
     report(section.name, `圍攻場地 arena 要在關卡內，寬 ${AMBUSH_WIDTH.min}～${AMBUSH_WIDTH.max} 格`);
@@ -106,6 +106,7 @@ function checkAmbush(section, def, grid, checks, report) {
   if (!waves.length || waves.some((w) => !w.length)) report(section.name, '圍攻戰的每一波都要有敵人');
   const foes = waves.flat();
   checkFoes(section.name, foes, checks, report);
+  if (hooks.some((h) => !(h.x >= left && h.x < right) || !waves[h.wave] || !ENEMIES[h.brings] || !(h.every > 0) || !(h.supply > 0))) report(section.name, '鉤索 hooks 要在場地內，並寫對 wave、brings、every、supply');
   if (foes.some((e) => e.x < left || e.x + (e.count || 1) > right)) report(section.name, '圍攻戰的敵人要在場地內');
 }
 
@@ -128,6 +129,7 @@ function checkLevel(def, grid, report) {
   def.sections.forEach((s) => {
     checkSection(s, checks, report);
     if (s.ambush) checkAmbush(s, def, grid, checks, report);
+    for (const r of s.ropes || []) checkRopeData(s.name, r, def, grid, checks, report);
   });
   if (def.boss) checkBoss(def, checks, report);
 }
@@ -142,10 +144,11 @@ const bossOf = (b) => ({
   type: b.type, ...spot(b), arenaL: b.arena[0], arenaR: b.arena[1], respawn: spot(b.respawn), defeatText: b.defeatText,
 });
 
-const spawnsOf = (e) => groupOf(e).map((o) => ({ type: o.type, pack: o.pack, ...spot(o) }));
+const spawnsOf = (e) => groupOf(e).map((o) => ({ type: o.type, pack: o.pack, steady: o.steady, ...spot(o) }));
 
 const ambushOf = (s) => ({
-  id: s.name, arenaL: s.ambush.arena[0], arenaR: s.ambush.arena[1], ty: STAIR_BASE, attackers: s.ambush.attackers, waves: s.ambush.waves.map((w) => w.flatMap(spawnsOf)),
+  id: s.name, arenaL: s.ambush.arena[0], arenaR: s.ambush.arena[1], ty: STAIR_BASE, attackers: s.ambush.attackers,
+  byRope: s.ambush.byRope, hooks: s.ambush.hooks, waves: s.ambush.waves.map((w) => w.flatMap(spawnsOf)),
 });
 
 function buildLevel(def) {
@@ -160,12 +163,13 @@ function buildLevel(def) {
   const collect = (key, convert) => def.sections.flatMap((s) => (s[key] || []).flatMap(convert));
   const { id, scene, chapter, title, clearText, width, timeLimit, rating, ambience = DEFAULT_AMBIENCE, surfaces = [] } = def;
   return {
-    id, scene, chapter, title, clearText, width, timeLimit, rating, ambience, surfaces,
+    id, draft: !!def.draft, scene, chapter, title, clearText, width, timeLimit, rating, ambience, surfaces,
     grid: canvas.grid,
     spawns: collect('enemies', spawnsOf),
     ambushes: def.sections.filter((s) => s.ambush).map(ambushOf),
     embers: collect('coins', coinsOf),
     platforms: collect('platforms', (p) => ({ ...spot(p), range: p.range * TILE, speed: p.speed, phase: p.phase || 0 })),
+    ropes: collect('ropes', (r) => r).map((r, i) => ({ ...r, id: `繩${i}` })),
     props: collect('props', (p) => ({ type: p.type, ...spot(p) })),
     start: spot(def.start),
     checkpoint: spot(def.checkpoint),

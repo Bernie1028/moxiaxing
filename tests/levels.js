@@ -5,6 +5,7 @@ const { loadGame } = require('./game.js');
 const MINI = require('./miniLevel.js');
 
 const MAX_FRAMES = 1500;
+const DRAFT_FRAMES = 12000;
 const game = loadGame();
 
 const define = (def) => game.run(`LEVELS.length = Math.min(LEVELS.length, builtIn); defineLevel(${JSON.stringify(def)});`);
@@ -12,7 +13,7 @@ const load = (def) => { define(def); game.run(`loadLevel('${def.id}')`); };
 
 const TESTS = {
   '內建關卡的資料全部正確': () => {
-    const ids = game.run('LEVELS.map((l) => l.id).join()').split(',');
+    const ids = game.run('[...LEVELS, ...DRAFTS].map((l) => l.id).join()').split(',');
     assert.ok(ids.length > 0);
     ids.forEach((id) => game.run(`loadLevel('${id}')`));
   },
@@ -42,6 +43,15 @@ const TESTS = {
   '關卡代號不能重複': () => {
     define(MINI);
     assert.throws(() => game.run(`defineLevel(${JSON.stringify(MINI)})`), /mini 重複登錄/);
+  },
+
+  '第二章（灰盒）可以從頭走到過關': () => {
+    const { run } = loadGame();
+    run("G.levelId = 'ch2'; resetGame(); startNewRun();");
+    let frames = 0;
+    while (run('botStep(); G.player.inv = 2; G.lives = 9; update(); G.state') !== 'clear' && frames < DRAFT_FRAMES) frames++;
+    assert.equal(run('G.state'), 'clear', `停在第 ${run('Math.round(G.player.x / TILE)')} 格`);
+    assert.equal(run('G.deathCount'), 0);
   },
 
   '沒有魔王的關卡可以直接走到終點過關': () => {
