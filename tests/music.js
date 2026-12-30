@@ -142,8 +142,8 @@ const TESTS = {
     assert.strictEqual(run('Tracks.playing.song.id'), 'boss');
     assert.ok(near(starts()[1][1], run('TRACK_DATA.boss.bars[0]')));
   },
-  '魔王曲的音檔也在小節開頭換成狂怒段，並停下': () => {
-    const { run, listen } = trackGame();
+  '魔王曲的音檔在小節開頭換成狂怒段的音檔，前一首停下': () => {
+    const { run, listen, starts } = trackGame();
     run(START_BOSS);
     listen(20.3);
     run('G.boss.hp = BOSS.hp / 2;');
@@ -151,7 +151,9 @@ const TESTS = {
     const at = played.findIndex((p) => p[0] === 'rage');
     assert.ok(at >= 0 && at <= 8, '一小節內要換段');
     if (at > 0) assert.strictEqual(played[at - 1][1] % 8, 7, '要奏完整個小節');
-    assert.strictEqual(run('Tracks.playing'), null);
+    assert.strictEqual(run('Tracks.playing.song.id'), 'rage');
+    assert.ok(near(starts().pop()[1], run('TRACK_DATA.rage.bars[0]')));
+    assert.strictEqual(run('stops'), starts().length - 1, '前一首要停下');
   },
   '暫停後從同一拍接著演奏': () => {
     const { run, listen } = musicGame();

@@ -17,10 +17,11 @@ EVERY_BARS = 4
 PREFIX = 'const TRACK_DATA = '
 HEADER = "'use strict';\n// ===== 整首配樂的音檔（MP3，base64）：由 tools/audio/build_track.py 產生，請勿手動修改 =====\n"
 
-# seconds  只留到循環點，後面用不到
+# start    從原檔第幾秒開始取，用來剪掉太慢的開場；省略就是從頭
+# seconds  取多長：只留到循環點，後面用不到
 # filters  加強低音；先降音量留餘裕，才不會破音
 # gain     讓平均響度與原本的樂譜相近
-# bars     每 4 小節開頭在第幾秒（音檔的速度會慢慢變）
+# bars     每 4 小節開頭在第幾秒（剪完後的秒數；音檔的速度會慢慢變）
 # loopBar、endBar  播到 endBar 跳回 loopBar；選兩處旋律相同的小節，才聽不出接縫
 SETTINGS = {
     'field': {
@@ -33,14 +34,19 @@ SETTINGS = {
         'bars': [0.3588, 7.154, 13.9979, 20.833, 27.6646, 34.465, 41.2636, 48.0624, 54.8586, 61.6497, 68.4418, 75.2306,
                  82.0136, 88.7964, 95.5715],
     },
+    'rage': {
+        'start': 16.9, 'seconds': 91.5, 'filters': 'volume=-5dB,bass=g=10:f=110', 'gain': 2.8, 'loopBar': 20, 'endBar': 60,
+        'bars': [0.0974, 6.0904, 12.0911, 18.0971, 24.0893, 30.0836, 36.0895, 42.0962, 48.0822, 54.0904, 60.0922, 66.0897,
+                 72.0897, 78.0894, 84.0924, 90.0879],
+    },
 }
 
 
-def encode(source, seconds, filters):
+def encode(source, start, seconds, filters):
     with tempfile.TemporaryDirectory() as tmp:
         out = os.path.join(tmp, 'track.mp3')
-        subprocess.run(['ffmpeg', '-v', 'error', '-i', source, '-t', str(seconds), '-map', '0:a',
-                        '-map_metadata', '-1', '-af', filters, '-b:a', BITRATE, out], check=True)
+        subprocess.run(['ffmpeg', '-v', 'error', '-ss', str(start), '-i', source, '-t', str(seconds),
+                        '-map', '0:a', '-map_metadata', '-1', '-af', filters, '-b:a', BITRATE, out], check=True)
         with open(out, 'rb') as f:
             return base64.b64encode(f.read()).decode()
 
@@ -58,7 +64,7 @@ def main():
     root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     path = os.path.join(root, 'js', 'trackData.js')
     track = {'gain': s['gain'], 'everyBars': EVERY_BARS, 'bars': s['bars'], 'loopBar': s['loopBar'], 'endBar': s['endBar'],
-             'mp3': encode(source, s['seconds'], s['filters'])}
+             'mp3': encode(source, s.get('start', 0), s['seconds'], s['filters'])}
     tracks = {**read_tracks(path), song: track}
     with open(path, 'w', encoding='utf-8') as f:
         f.write(f'{HEADER}{PREFIX}{json.dumps(tracks)};\n')
