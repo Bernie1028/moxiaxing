@@ -78,7 +78,7 @@ const SOUNDS = {
   land: ({ surface, force }) => { record(STEP_CLIPS[surface], 0.13 + force * 0.16, 0.82); tone(95, 0.14, 'sine', 0.11 * force, -45); },
   sheath: () => record('sheath', 0.4),
   jump: () => whoosh(0.2, 0.55, 700, 2600),
-  slash: () => { whoosh(0.15, 0.9, 1500, 5200); metal(2600, 0.09, 0.03, 0.02); },
+  slash: () => { whoosh(0.15, 1, 1500, 5200); metal(2600, 0.09, 0.03, 0.02); },
   // 第二刀更尖更短；第三刀低沉有份量
   slash2: () => { whoosh(0.13, 0.85, 2000, 6600); metal(3100, 0.09, 0.03, 0.02); },
   slash3: () => { whoosh(0.3, 1.15, 600, 4200); tone(170, 0.25, 'sine', 0.22, -80); metal(2100, 0.2, 0.04, 0.08); },

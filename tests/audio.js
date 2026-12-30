@@ -6,6 +6,7 @@ const { withAudioPage } = require('./audioPage.js');
 const ATTACKS = ['slash', 'slash2', 'slash3', 'hit', 'heavyHit', 'bossHit'];
 // 需要參數的音效
 const ARGS = { chain: '5', step: "undefined, { surface: 'grass', run: true }", land: "undefined, { surface: 'stone', force: 1 }" };
+const ATTACK_TAKES = 12; // 音高與雜訊每次隨機，單量一次會差 1 dB 以上，取多次平均才準
 const MAX_CENTS = 25; // 樂器音高與正確音高最多差幾音分（100 = 半音）
 const NOTES = { zheng: [57, 64, 69, 76, 81, 88], dizi: [69, 72, 76, 81, 84, 88], suona: [67, 69, 72, 76, 79, 81, 86] };
 const QUIETEST = -40; // 任何音效都不該比這更小聲
@@ -38,8 +39,14 @@ withAudioPage(async (evaluate) => {
   const quiet = Object.entries(sounds).filter(([, v]) => v.left < QUIETEST).map(([k]) => k);
   check('沒有聽不見的音效', !quiet.length, quiet.join('、') || `都高於 ${QUIETEST} dB`);
   const loudest = Math.max(field.mid, boss.mid, rage.mid);
-  const masked = ATTACKS.filter((k) => sounds[k].mid < loudest + 3);
-  check('手機喇叭上，揮刀與命中都比配樂清楚', !masked.length, masked.join('、') || `一般曲加鼓點 ${field.mid}，饕餮 ${boss.mid}，狂怒 ${rage.mid}，揮刀 ${sounds.slash.mid}，命中 ${sounds.hit.mid}`);
+  const attackMid = {};
+  for (const k of ATTACKS) {
+    let sum = 0;
+    for (let i = 0; i < ATTACK_TAKES; i++) sum += (await measure(1.5, `SFX.${k}();`)).mid;
+    attackMid[k] = Math.round((sum / ATTACK_TAKES) * 10) / 10;
+  }
+  const masked = ATTACKS.filter((k) => attackMid[k] < loudest + 3);
+  check('手機喇叭上，揮刀與命中都比配樂清楚', !masked.length, masked.map((k) => `${k} ${attackMid[k]}，至少要 ${(loudest + 3).toFixed(1)}`).join('、') || `一般曲加鼓點 ${field.mid}，饕餮 ${boss.mid}，狂怒 ${rage.mid}，揮刀 ${attackMid.slash}，命中 ${attackMid.hit}`);
   check('命中比揮空有力、重擊比命中有力', sounds.hit.left > sounds.slash.left + 3 && sounds.heavyHit.left > sounds.hit.left, `揮刀 ${sounds.slash.left}，命中 ${sounds.hit.left}，重擊 ${sounds.heavyHit.left}`);
 
   // 環境聲：聽得到，但不蓋過配樂；腳步比環境聲清楚、比揮刀小聲
