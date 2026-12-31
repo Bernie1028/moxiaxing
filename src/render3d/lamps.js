@@ -1,8 +1,8 @@
-// ===== 斬燈的畫面：鐵鍊吊著的油燈或大火盆、落地的火、墨牆。規則在 js/lamps.js =====
+// ===== 斬燈的畫面：鐵鍊吊著的油燈或大火盆、落地的火；墨牆的巨手在 inkHand.js。規則在 js/lamps.js =====
 import * as THREE from 'three';
 import { SetKit } from './sets/kit.js';
 import { createFire, flicker } from './fire.js';
-import { inkMaterial, inkSurface } from './ink.js';
+import { INK_HAND_GONE, createInkHand } from './inkHand.js';
 import { wx, wy } from './util.js';
 
 const HANG = 5; // 吊燈的繩子往上畫多長（格），上端在畫面外
@@ -15,8 +15,7 @@ const LIGHT = { hanging: { intensity: 17, range: 10 }, burning: { intensity: 52,
 const BIG_LIGHT = 1.9; // 大火盆的光更強
 const IGNITE = 9; // 落地後幾格燒旺
 const DIE_DOWN = 70; // 最後幾格慢慢熄
-const MELT = 0.026; // 墨牆每格燒開多少
-const WALL = { extra: 4, depth: 0.95, foot: 0.75 }; // 往上多長（格，伸進屋頂）、前後厚度、墨腳往外攤多寬
+const MELT = 0.022; // 墨牆每格燒開多少
 
 // 油盆：鐵盆、盆沿、三條鐵鍊匯到上方的鉤環；原點在盆底
 function bowl(r) {
@@ -38,21 +37,6 @@ function chains(r) {
   return kit.build();
 }
 
-// 墨牆：從屋頂垂到地上的一大股墨，緩緩往下淌，腳邊攤成一灘
-function inkWall({ x: [x0, x1], y: [y0, y1] }) {
-  const w = x1 - x0 + 1;
-  const h = y1 - y0 + 1 + WALL.extra;
-  const ink = inkMaterial({ amp: 0.42, freq: [1.1, 0.42, 1.1], flow: [0, 0.75, 0], top: h });
-  const mesh = new THREE.Mesh(inkSurface((a, v) => {
-    const foot = Math.exp(-v * h * 1.6) * WALL.foot;
-    const fold = 1 + Math.sin(a * Math.PI * 10 + v * 3) * 0.05; // 垂幕般的褶
-    const angle = -a * Math.PI * 2;
-    return [Math.cos(angle) * (w / 2 + 0.02 + foot) * fold, v * h, Math.sin(angle) * (WALL.depth + foot * 0.6) * fold - 0.1];
-  }, 48, 90), ink.material);
-  mesh.position.set(x0 + w / 2, LH - y1 - 1, 0);
-  return { mesh, update: ink.update };
-}
-
 // line：綁紅布條的斬索；link：從斬索頂端連到燈
 export function buildLamp(rope, group, { line, link, hanger }) {
   const { bowl: r, wick, blaze } = rope.big ? SIZE.big : SIZE.small;
@@ -66,10 +50,10 @@ export function buildLamp(rope, group, { line, link, hanger }) {
   const hook = new THREE.Vector3(wx(rope.lampX), wy(rope.hang * TILE + LAMP.h) + r * 0.72 + 1.55, 0);
   const hang = hanger(hook.clone().setY(hook.y + HANG), hook);
   const tie = link(rope, hook.clone().setY(hook.y + HANG * 0.4));
-  const wall = rope.burns ? inkWall(rope.burns) : null;
+  const wall = rope.burns ? createInkHand(rope.burns) : null;
   group.add(lamp, hang, tie, line, fire.group);
-  if (wall) group.add(wall.mesh);
-  let burnt = rope.melted ? 1 : 0;
+  if (wall) group.add(wall.group);
+  let burnt = rope.melted ? INK_HAND_GONE : 0;
   const light = { pos: new THREE.Vector3(), color: '#ff8c3a', intensity: 0, range: 9, phase: rope.lampX, active: () => !rope.landed || lampBurning(rope) };
 
   function updateLight(t, x, y, power) {
@@ -101,8 +85,7 @@ export function buildLamp(rope, group, { line, link, hanger }) {
       if (!rope.landed) glows.addWorld(x, y + r + 0.35, 0.2, r * 2.6, '255,100,24', 0.3);
       else if (burning) glows.addWorld(x, y + blaze.h * 0.35, -0.8, blaze.w * 0.5, '255,80,14', 0.2 * power * flicker(t, seed));
       if (!wall) return;
-      if (rope.melted) burnt = Math.min(1, burnt + MELT);
-      wall.mesh.visible = burnt < 1;
+      if (rope.melted) burnt = Math.min(INK_HAND_GONE, burnt + MELT);
       wall.update(t, burnt);
     },
   };

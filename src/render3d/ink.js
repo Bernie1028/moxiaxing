@@ -41,6 +41,7 @@ const FRAG = `
   uniform float uTop;
   uniform vec3 uFlow;
   uniform vec3 uWarm;
+  uniform float uShine;
   varying vec3 vN;
   varying vec3 vView;
   varying vec3 vPos;
@@ -54,7 +55,7 @@ const FRAG = `
     float rim = pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 3.5);
     float wet = pow(clamp(dot(n, normalize(v + normalize(vec3(0.75, 0.6, 0.35)))), 0.0, 1.0), 70.0) * smoothstep(0.35, 0.75, g);
     float cold = pow(clamp(dot(n, normalize(v + normalize(vec3(-0.5, 0.9, 0.2)))), 0.0, 1.0), 20.0);
-    vec3 c = vec3(0.0045, 0.004, 0.0065) + vec3(0.016, 0.018, 0.026) * rim + uWarm * wet + vec3(0.012, 0.016, 0.03) * cold * (0.4 + g);
+    vec3 c = vec3(0.0045, 0.004, 0.0065) + uWarm * wet + uShine * (vec3(0.016, 0.018, 0.026) * rim + vec3(0.012, 0.016, 0.03) * cold * (0.4 + g));
     if (uBurn > 0.0) {
       float line = fbm3(vPos * vec3(1.4, 1.0, 1.4) + 3.0) * 0.55 + clamp(vPos.y / uTop, 0.0, 1.0) * 0.55;
       float left = line - uBurn * 1.15 + 0.06;
@@ -64,11 +65,11 @@ const FRAG = `
     gl_FragColor = vec4(c, 1.0);
   }`;
 
-// amp 起伏多高（格）、freq 起伏多密、flow 流動方向與快慢、top 有多高（燒開時由下往上）
-export function inkMaterial({ amp = 0.3, freq = [0.9, 0.5, 0.9], flow = [0, 0.5, 0], top = 10, warm = [0.42, 0.2, 0.07] } = {}) {
+// amp 起伏多高（格）、freq 起伏多密、flow 流動方向與快慢、top 有多高（燒開時由下往上）、shine 冷光多亮
+export function inkMaterial({ amp = 0.3, freq = [0.9, 0.5, 0.9], flow = [0, 0.5, 0], top = 10, warm = [0.42, 0.2, 0.07], shine = 1 } = {}) {
   const uniforms = {
     uTime: { value: 0 }, uBurn: { value: 0 }, uTop: { value: top }, uAmp: { value: amp },
-    uFreq: { value: new THREE.Vector3(...freq) }, uFlow: { value: new THREE.Vector3(...flow) }, uWarm: { value: new THREE.Vector3(...warm) },
+    uFreq: { value: new THREE.Vector3(...freq) }, uFlow: { value: new THREE.Vector3(...flow) }, uWarm: { value: new THREE.Vector3(...warm) }, uShine: { value: shine },
   };
   const material = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms, side: THREE.DoubleSide });
   return {

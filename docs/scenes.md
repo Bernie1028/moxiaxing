@@ -47,6 +47,7 @@
 
 - **火**：`src/render3d/fire.js` 的 `createFire({ w, h, sparks, smoke, flat })`，`w`、`h` 是火的寬高（格）。把回傳的 `group` 放到火底的位置，每格呼叫 `update(t, power)`（`power` 0～1 是火勢）。形狀由著色器即時算出，不用貼圖；小火苗用 `flat: true` 只畫一層。火旁邊的燈光亮度乘上 `flicker(t, seed)`，會跟著不規則跳動。
 - **墨**：`src/render3d/ink.js` 的 `inkMaterial()` 與 `inkSurface()`，墨牆與墨潮共用；`update(t, burn)` 的 `burn` 0～1 是燒開的程度。
+- **墨的肢體**：擋路的墨牆畫成垂下的巨手（`inkHand.js`），墨潮伸出的手在 `tideHands.js`、霧與碎屑在 `tideMist.js`、共用的臉在 `inkFace.js`。都只是畫面，擋路與傷害的範圍看 `js/lamps.js`、`js/tide.js`。
 
 ## 前後景的銜接
 

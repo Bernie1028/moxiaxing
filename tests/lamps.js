@@ -146,6 +146,15 @@ const TESTS = {
     assert.ok(run('tries') <= 1, `失手 ${run('tries')} 次`);
     assert.ok(run('closest') < 70, `最近只到 ${run('closest')} 像素，沒有壓迫感`);
   },
+  '第三章的追逐：一路疾行不會受傷，但墨潮大半時間緊跟在七格內': () => {
+    const run = chapter();
+    run(`G.checkpointReached = true; G.station = 1; spawnActors(); gaps = []; hits = 0; for (let i = 0; i < ${CHAPTER_FRAMES} && G.state !== 'clear'; i++) {
+      botStep(); const hp = G.player.hp; update(); if (tideRolling()) { gaps.push(G.player.x - G.tide.x); if (G.player.hp < hp) hits++; } } gaps.sort((a, b) => a - b);`);
+    assert.equal(run('G.state'), 'clear');
+    assert.equal(run('hits'), 0);
+    const middle = run('gaps[gaps.length >> 1] / TILE');
+    assert.ok(middle < 7, `一半以上的時間離了 ${middle.toFixed(1)} 格`);
+  },
   '第三章的四座驛站都能重來': () => {
     const run = chapter();
     for (const i of [0, 1, 2, 3]) {
