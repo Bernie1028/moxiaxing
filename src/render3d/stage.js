@@ -17,7 +17,7 @@ export function createStage(scene, level) {
   const group = new THREE.Group();
   // 景色可以自帶背景、植被、建物與終點；沒有寫的就用共用的那一套
   const scenery = (look.backdrop || createScenery)(group, land, level);
-  const terrain = createTerrain(group, land, level, look.soil);
+  const terrain = createTerrain(group, land, level, look);
   const props = createProps(group, level, look);
   const sets = createSets(group, land, look.sets);
   if (!look.water) createChasms(group, land, look.chasms);

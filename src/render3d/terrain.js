@@ -173,11 +173,13 @@ function instanced(geo, mat, count) {
 const m4 = new THREE.Matrix4();
 const HIDDEN = new THREE.Matrix4().makeScale(0, 0, 0);
 
-export function createTerrain(group, land, level, soil = AUTUMN_SOIL) {
+// look.ownBlocks：石磚與木板由景色自己畫（第三章的糧袋與橫樑）
+export function createTerrain(group, land, level, { soil = AUTUMN_SOIL, ownBlocks = false } = {}) {
   buildGround(group, land, soil);
   buildFringe(group, land, soil);
 
-  const tiles = collectBlocks(level);
+  const blocks = collectBlocks(level);
+  const tiles = ownBlocks ? { ...blocks, B: [], plank: [] } : blocks;
   const t = blockTextures();
   const cube = new RoundedBoxGeometry(0.98, 0.98, 0.98, 3, 0.1);
   const brick = instanced(cube, new THREE.MeshLambertMaterial({ map: t.stone, normalMap: normalMapFrom(t.stone, 4) }), tiles.B.length);

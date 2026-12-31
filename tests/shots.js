@@ -39,6 +39,11 @@ const SHOTS = {
   // 斬斷船纜開戰，敵船帶著鉤索靠過來
   'ch2-ferry': `G.levelId = 'ch2'; ${at(130, 13, true)} cutRope(G.ropes.find((r) => r.type === 'boat')); testStep(5);
     G.ambush.wave = 2; G.ambush.delay = 1; for (let i = 0; i < 200; i++) { G.player.inv = 9; testStep(1); }`,
+  // 第三章：吊燈落地的火燒開墨牆、帳房、墨潮追來、大火盆落下
+  'ch3-burn': `G.levelId = 'ch3'; backToTitle(); ${at(24)} cutRope(G.ropes.find((r) => r.x === 26)); testStep(36);`,
+  'ch3-office': `G.levelId = 'ch3'; ${at(110)}`,
+  'ch3-tide': `G.levelId = 'ch3'; ${at(176)} G.tide = { x: G.player.x - 5 * TILE, t: 60, wait: 999, ended: false, fade: 0, held: false }; testStep(30);`,
+  'ch3-brazier': `G.levelId = 'ch3'; ${at(284)} cutRope(G.ropes.find((r) => r.x === 292)); testStep(50);`,
 };
 
 // 頁面裡的輔助函式：等模型與字型就緒、合成場景與介面、計算差異

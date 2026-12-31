@@ -37,7 +37,7 @@
 
 **第二章「寒江夜渡」**：第一章過關後解鎖。新增可以斬斷的繩索（`js/ropes.js`：吊橋、懸木、船纜、敵船鉤索）與會放箭的墨弩手（`js/archer.js`，抓準時機可以把箭斬回去）。月夜江景、渡船與敵船在 `src/render3d/scenes/ch2/`，弩手模型用 `npm run model:archer` 產生。
 
-**第三章「空倉燈火」**（製作中，用網址 `index.html?level=ch3` 進入）：灰盒版。斬斷吊燈燒開墨牆、燒倒敵人（`js/lamps.js`），後半段被墨潮追逐（`js/tide.js`）。
+**第三章「空倉燈火」**（製作中，用網址 `index.html?level=ch3` 進入）：斬斷吊燈燒開墨牆、燒倒敵人（`js/lamps.js`），後半段被墨潮追逐（`js/tide.js`）。官倉的佈景在 `src/render3d/scenes/ch3/`，火與墨是即時運算的著色器（`src/render3d/fire.js`、`ink.js`）。
 
 **劇情演出**（`js/story.js`）：主角把四十個被墨塗掉的名字送回雪嶺。開場與抵達終點會停下來演一小段，按任何鍵可跳過；其他字幕邊走邊看，敵人靠近就收掉。每段只播一次，也不影響計時；內容寫在關卡資料的 `story`。
 

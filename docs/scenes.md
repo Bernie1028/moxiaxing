@@ -30,9 +30,11 @@
 | 欄位 | 說明 |
 |---|---|
 | `tone` | 整體色調：`fog: [近, 遠]`、`rim` 與 `heroRim` 輪廓光顏色、`rimStrength` 與 `heroRimStrength` 輪廓光強度（夜景要調高，深色人物才看得清楚）、`ambient: { color, intensity }` 環境光、`grade` 調色（`low` 暗部、`high` 亮部、`saturation` 飽和度增減） |
-| `water` | `true` 時坑裡是水面，不畫坑壁與深淵；水要自己在 `flora`、`backdrop` 或 `extras` 裡建 |
+| `water` | `true` 時不畫坑壁與深淵：坑裡是水面（自己在 `flora`、`backdrop` 或 `extras` 裡建），或像第三章是自己蓋的地窖 |
 | `decks` | 由景色自己蓋平台的範圍：`from`、`to`（格）。這些地方不畫土坡，**要自己蓋出頂面 y=3 的地面** |
 | `soil` | 土坡染色：`grass`、`dry`、`earth`、`face`（可用大於 1 的 `THREE.Color`），以及崖邊草簾 `fringe: { base, light, dark, edge }` |
+| `ownBlocks` | `true` 時石磚 `B` 與木板 `=` 由景色在 `extras` 裡自己畫（第三章的糧袋與橫樑），位置讀 `level.grid`，頂面高度要和圖塊一致 |
+| `platform` | 取代祥雲的移動平台 `(寬幾格)`，回傳 3D 物件，原點在板面中央上緣 |
 | `drift` | `(tx) => 位移`：那一格的燈與驛站旗目前要左右移多遠（第二章離岸時用） |
 | `backdrop` | 取代天空、遠山、霧的函式 `(group, land, level)`，回傳每格更新用的函式 |
 | `flora` | 取代樹木與草叢的函式 `(group, land, look)` |
@@ -40,6 +42,11 @@
 | `goal` | 取代劍塚的終點 `(p, lights)`，回傳 `{ group, update(t) }`；`G.goalLit` 為真時要亮起來 |
 | `warmLamps` | `true` 時燈籠改成暖黃色，紅色留給危險與能斬的繩索 |
 | `sets[].y` | 建築的地坪高度，不寫就貼著地面 |
+
+## 火與墨
+
+- **火**：`src/render3d/fire.js` 的 `createFire({ w, h, sparks, smoke, flat })`，`w`、`h` 是火的寬高（格）。把回傳的 `group` 放到火底的位置，每格呼叫 `update(t, power)`（`power` 0～1 是火勢）。形狀由著色器即時算出，不用貼圖；小火苗用 `flat: true` 只畫一層。火旁邊的燈光亮度乘上 `flicker(t, seed)`，會跟著不規則跳動。
+- **墨**：`src/render3d/ink.js` 的 `inkMaterial()` 與 `inkSurface()`，墨牆與墨潮共用；`update(t, burn)` 的 `burn` 0～1 是燒開的程度。
 
 ## 擺放規則
 

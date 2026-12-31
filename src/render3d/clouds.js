@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { toonMat, part } from './toon.js';
-import { wx, wy } from './util.js';
+import { disposeTree, wx, wy } from './util.js';
+import { sceneOf } from './scenes/index.js';
 
 const OUTLINE = 0.011;
 const TOP = 0.45; // 模型原點到可站立頂面的距離
@@ -45,27 +46,42 @@ export function createClouds(scene) {
   const curlMat = new THREE.MeshBasicMaterial({ color: '#5a6a94' });
   const groups = new Map();
 
-  function build() {
+  function buildCloud() {
     const g = new THREE.Group();
     g.add(part(body, bodyMat, { outline: OUTLINE }), new THREE.Mesh(curls, curlMat));
-    scene.add(g);
-    return g;
+    return { group: g, cloud: true };
+  }
+  // 景色可以自帶平台造型（look.platform，原點在板面中央）；沒有就是祥雲
+  function build(pl) {
+    const { platform } = sceneOf(level);
+    const item = platform ? { group: platform(pl.w / TILE), cloud: false } : buildCloud();
+    scene.add(item.group);
+    return item;
+  }
+  function remove(item) {
+    scene.remove(item.group);
+    if (!item.cloud) disposeTree(item.group); // 雲共用同一份幾何，不釋放
   }
 
   return {
     update(alpha, t, glows) {
       for (const pl of G.platforms) {
-        let g = groups.get(pl);
-        if (!g) {
-          g = build();
-          groups.set(pl, g);
+        let item = groups.get(pl);
+        if (!item) {
+          item = build(pl);
+          groups.set(pl, item);
         }
+        const g = item.group;
         const x = lerp(pl.prevX, pl.x, alpha);
+        if (!item.cloud) {
+          g.position.set(wx(x + pl.w / 2), wy(pl.y), 0);
+          continue;
+        }
         g.position.set(wx(x), wy(pl.y) - TOP + Math.sin(t * 0.05 + pl.phase) * 0.04, 0);
         glows.add(x + pl.w / 2, pl.y + 4, -0.6, 22, '170,200,255', 0.16);
       }
-      for (const [pl, g] of groups) {
-        if (!G.platforms.includes(pl)) { scene.remove(g); groups.delete(pl); }
+      for (const [pl, item] of groups) {
+        if (!G.platforms.includes(pl)) { remove(item); groups.delete(pl); }
       }
     },
   };
