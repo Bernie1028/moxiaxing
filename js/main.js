@@ -66,6 +66,7 @@ function spawnActors() {
   G.player.inv = G.checkpointReached ? 60 : 0;
   resetBoss();
   G.ambush = null;
+  clearStory();
   G.arrows = [];
   resetRopes();
   G.enemies = level.spawns.filter((s) => !(station && station.calm && s.tx < station.tx)).map(makeEnemy);
@@ -126,6 +127,7 @@ function updatePlay() {
   if (pausePressed()) { SFX.pause(); setState('paused'); return; }
   // 命中停頓：整個世界凍結數幀，打擊才有「咬住」的手感
   if (tickFreeze()) return;
+  if (updateStory()) return; // 停住操作的劇情
   // 魔王登場演出期間鎖住操作
   const c = bossIntroLock() ? EMPTY_CTRL : readControls();
   updateHints(c);
@@ -201,7 +203,7 @@ function startNewRun() {
   if (!level.draft) updateSave({ chapter: G.levelId });
   resetCamera();
   setState('play');
-  G.toast = { text: level.title, sub: level.chapter, life: 150 };
+  holdStory('start', () => { G.toast = { text: level.title, sub: level.chapter, life: 150 }; });
 }
 
 // 接關：命數回滿、從最近的驛站重來；分數減半，評等最高乙

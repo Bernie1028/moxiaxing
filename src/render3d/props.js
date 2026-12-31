@@ -62,7 +62,7 @@ function makeLamp(p, lights, warm) {
   swing.add(cyl(0.13, 0.13, 0.06, 10, MATS.gold, 0, -0.69, 0));
   swing.add(box(0.03, 0.25, 0.03, paperMat, 0, -0.84, 0));
   g.add(swing);
-  const pos = new THREE.Vector3(x + 0.5, y + 1.8, PROP_Z + 0.4);
+  const pos = new THREE.Vector3(x + 0.5, y + 1.8, PROP_Z + (warm ? 1.1 : 0.4)); // 夜裡的燈光往前移，燈紙才不會被自己照成白球
   lights.push({ pos, color: warm ? '#ffb060' : '#ff8050', intensity: 14, range: 8, phase: x });
   return { group: g, update: (t) => { swing.rotation.z = Math.sin(t * 0.03 + x) * 0.08; } };
 }
@@ -154,17 +154,22 @@ function makeGoal(p, lights) {
 export function createProps(group, level, look) {
   const lights = [];
   const items = [];
-  const placed = (tx, item) => items.push({ ...item, tx });
+  // lamps：這件擺設自己的光源與原來的位置，擺設移動時一起移
+  const placed = (tx, make) => {
+    const first = lights.length;
+    const item = make();
+    items.push({ ...item, tx, lamps: lights.slice(first).map((light) => ({ light, x: light.pos.x })) });
+  };
   for (const pr of level.props) {
     if (pr.type === 'stone') {
       const { x, y } = baseOf(pr);
-      placed(pr.tx, makeStoneLantern(x, y, -1.0, lights));
+      placed(pr.tx, () => makeStoneLantern(x, y, -1.0, lights));
     } else {
-      placed(pr.tx, makeLamp(pr, lights, look.warmLamps));
+      placed(pr.tx, () => makeLamp(pr, lights, look.warmLamps));
     }
   }
-  level.checkpoints.forEach((p, i) => placed(p.tx, makeCheckpoint(p, i, lights, look.warmLamps)));
-  placed(level.goal.tx, (look.goal || makeGoal)(level.goal, lights));
+  level.checkpoints.forEach((p, i) => placed(p.tx, () => makeCheckpoint(p, i, lights, look.warmLamps)));
+  placed(level.goal.tx, () => (look.goal || makeGoal)(level.goal, lights));
   items.forEach((it) => group.add(it.group));
   // look.drift(tx)：這一格的擺設目前要往旁邊移多遠（渡船離岸時，岸上的燈跟著退）
   const { drift } = look;
@@ -172,7 +177,10 @@ export function createProps(group, level, look) {
     lights,
     update: (t) => items.forEach((it) => {
       it.update(t);
-      if (drift) it.group.position.x = drift(it.tx);
+      if (!drift) return;
+      const dx = drift(it.tx);
+      it.group.position.x = dx;
+      it.lamps.forEach(({ light, x }) => { light.pos.x = x + dx; });
     }),
   };
 }

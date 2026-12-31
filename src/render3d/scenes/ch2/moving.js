@@ -2,10 +2,8 @@
 import * as THREE from 'three';
 import { SetKit } from '../../sets/kit.js';
 import { FLOOR_Y } from '../../land.js';
-import { islet, raider, sampan } from './pieces.js';
+import { haze, islet, raider, sampan } from './pieces.js';
 import { sail, shoreShift } from './river.js';
-
-const HAZE = (mix) => ({ color: '#a9bcc8', mix });
 
 // 小洲：在這個範圍內循環，範圍比渡船戰看得到的寬，繞回另一頭時不會被看見
 const LANE = { from: 92, to: 176 };
@@ -21,7 +19,7 @@ const DRIFTERS = [
 export function createDrifters(group) {
   const span = LANE.to - LANE.from;
   const items = DRIFTERS.map(({ x, z, mix, build }, i) => {
-    const kit = new SetKit(HAZE(mix));
+    const kit = new SetKit(haze(mix));
     build(kit);
     const g = kit.build();
     g.position.set(x, FLOOR_Y, z);

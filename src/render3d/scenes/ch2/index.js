@@ -1,4 +1,4 @@
-// ===== 第二章「寒江夜渡」的景色：銀白月霧、墨色人影。背景亮、人物深；紅色只留給危險與能斬的繩索 =====
+// ===== 第二章「寒江夜渡」的景色：深藍月夜、江上一道月光。人物身後留一層中灰的霧，靠冷色輪廓光從夜裡浮出來；紅色只留給危險與能斬的繩索 =====
 // 欄位說明見 docs/scenes.md。這一章的背景、植被、可走的平台都自己做，不用共用的秋景。
 import { createNight } from './backdrop.js';
 import * as THREE from 'three';
@@ -10,28 +10,30 @@ import { makeShore } from './goal.js';
 import { createDrifters, createRaiders } from './moving.js';
 import * as P from './pieces.js';
 
-const haze = (mix) => ({ color: '#a9bcc8', mix });
+const { haze } = P;
 const QUAY = 2.65; // 渡口後方埠頭的頂面
 
+// 夜色：天空比地面暗，月亮最亮。霧不能再更暗，否則深色的主角會沉進背景
 const night = (x, over = {}) => ({
-  x, sky: ['#34495f', '#5b768c', '#8ba4b4', '#bccdd5', '#dbe6ea'], fog: '#bccdd6', hemi: '#a9bfd8', bounce: '#4c5c66', hemiI: 1.25, sun: '#cfe0f4', sunI: 2.1, rim: '#dcecfa', disc: '#f6fafc', backdrop: '#ffffff', lantern: 0.5, ...over,
+  x, sky: ['#070d1a', '#0e1b2f', '#1a2f47', '#2b465d', '#3c5a70'], fog: '#2c465c', hemi: '#6d8fc4', bounce: '#1c2836', hemiI: 0.6, sun: '#a8c6f0', sunI: 1.15, rim: '#b4d4fa', disc: '#f6fafc', backdrop: '#5d7590', lantern: 0.75, ...over,
 });
 
 export default {
   water: true, // 坑裡是江水，不是深淵
   warmLamps: true,
-  tone: { fog: [24, 120], rim: '#d4e6f6', heroRim: '#eaf4ff', grade: { low: [0.9, 0.98, 1.1], high: [1.0, 1.01, 1.02], saturation: 0.05 } },
+  tone: { fog: [24, 120], rim: '#d4e6f6', heroRim: '#eaf4ff', rimStrength: 0.7, heroRimStrength: 0.9, ambient: { color: '#8fa8d0', intensity: 0.12 }, grade: { low: [0.9, 0.98, 1.1], high: [1.0, 1.01, 1.02], saturation: 0.05 } },
   // face 大於 1：把褐色的土壁貼圖染成青灰，夜裡也看得到土層
   soil: { grass: '#d5dcdc', dry: '#e6e6da', earth: '#8f9aa4', face: new THREE.Color(0.62, 1.2, 2.5), fringe: { base: '#7f8d92', light: '#b9c6c8', dark: '#66757c', edge: '#e3ebea' } },
   drift: driftOf, // 渡口的燈與驛站旗跟著石岸一起退
   zones: [{ name: '江岸', from: 0, to: Infinity, maple: 0, pine: 0, bare: 0, leaves: [1], ground: '#b9c3cc', hills: ['#5d7489'] }],
   moods: [
     night(10),
-    night(50, { sky: ['#31465d', '#577288', '#88a0b0', '#bccbd1', '#dfe5e4'], fog: '#bdcbd1' }), // 漁村：燈火把霧染得略暖
-    night(76, { sky: ['#30465e', '#587690', '#8dabbd', '#c3d7df', '#e4eff2'], fog: '#c4d6de' }), // 斷橋：霧最濃最亮
-    night(104),
-    night(130, { sky: ['#1f3147', '#3f5a72', '#7590a3', '#aabfca', '#d2dfe5'], fog: '#a9bdc8', hemiI: 1.15, sunI: 2.4 }), // 江心：天色最沉，月光最強
-    night(160, { sky: ['#3b5168', '#67849a', '#9ab2c0', '#ccd9de', '#ebf0ef'], fog: '#cbd8dd', hemiI: 1.35 }), // 對岸：天將亮
+    night(50, { fog: '#34495a', lantern: 0.95 }), // 漁村：燈火把霧染得略暖
+    night(68, { fog: '#30506a', hemiI: 0.5, sunI: 1.0 }), // 斷橋：最冷最暗，只有月光；霧略亮，看得清飛來的箭
+    night(83, { fog: '#30506a', hemiI: 0.5, sunI: 1.0 }),
+    night(98, { lantern: 0.85 }),
+    night(130, { sky: ['#050a15', '#0b1728', '#15283e', '#243d53', '#345066'], fog: '#263f54', sunI: 1.25, lantern: 1 }), // 江心：天色最沉，靠船上的燈
+    night(160), // 對岸：月已西斜
   ],
   decks: [{ from: 30, to: 66 }, { from: 85, to: 139 }, { from: 152, to: 157 }],
   sets: [

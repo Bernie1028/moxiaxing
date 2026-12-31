@@ -132,6 +132,27 @@ function checkStations(def, { ground }, report) {
   if (list.some((s, i) => i > 0 && !(s.x > list[i - 1].x))) report('整關', '驛站 checkpoint 要由左到右');
 }
 
+// 劇情：段落代號不可重複、觸發方式要寫對、每行字數與時間要讀得完（播放見 story.js）
+const CAPTION_LIMIT = { chars: 16, lines: 2 };
+const HOLD_ON = new Set(['start', 'goal']);
+function checkStory(def, report) {
+  const list = def.story || [];
+  const ambushes = def.sections.filter((s) => s.ambush).map((s) => s.name);
+  if (new Set(list.map((s) => s.id)).size < list.length) report('劇情', '段落代號 id 重複');
+  for (const s of list) {
+    const where = `劇情「${s.id}」`;
+    if (!(s.hold ? HOLD_ON.has(s.on) : STORY_TRIGGERS[s.on])) report(where, `不認得的觸發方式「${s.on}」`);
+    if (s.on === 'cleared' && !ambushes.includes(s.after)) report(where, `找不到圍攻戰「${s.after}」`);
+    if (s.on === 'reach' && !(s.x >= 0 && s.x < def.width)) report(where, '觸發位置 x 不在關卡內');
+    for (const c of s.cards) {
+      if (!c.text.length || c.text.length > CAPTION_LIMIT.lines || c.text.some((t) => t.length > CAPTION_LIMIT.chars)) report(where, `一次最多 ${CAPTION_LIMIT.lines} 行、每行 ${CAPTION_LIMIT.chars} 字`);
+      if (!(c.at < c.until && c.until <= s.frames)) report(where, '字幕的 at、until 要由早到晚，並在 frames 之內');
+    }
+  }
+}
+const LINE_GAP = 80; // 第二行比第一行晚幾格出現
+const storyOf = (s) => ({ ...s, hold: !!s.hold, cues: s.cues || [], cards: s.cards.map((c) => ({ gap: LINE_GAP, ...c })) });
+
 function checkLevel(def, grid, report) {
   checkBasics(def, report);
   checkSounds(def, report);
@@ -145,6 +166,7 @@ function checkLevel(def, grid, report) {
     for (const r of s.ropes || []) checkRopeData(s.name, r, def, grid, checks, report);
   });
   if (def.boss) checkBoss(def, checks, report);
+  checkStory(def, report);
 }
 
 // ---------- 組合 ----------
@@ -154,7 +176,7 @@ const coinsOf = ({ x, y }) => {
 };
 
 const bossOf = (b) => ({
-  type: b.type, ...spot(b), arenaL: b.arena[0], arenaR: b.arena[1], respawn: spot(b.respawn), defeatText: b.defeatText,
+  type: b.type, ...spot(b), arenaL: b.arena[0], arenaR: b.arena[1], respawn: spot(b.respawn), defeatText: b.defeatText, epithet: b.epithet,
 });
 
 const spawnsOf = (e) => groupOf(e).map((o) => ({ type: o.type, pack: o.pack, steady: o.steady, ...spot(o) }));
@@ -188,5 +210,6 @@ function buildLevel(def) {
     checkpoints: stationsOf(def).map((s) => ({ ...spot(s), calm: !!s.calm })),
     goal: spot(def.goal),
     boss: def.boss ? bossOf(def.boss) : null,
+    story: (def.story || []).map(storyOf),
   };
 }

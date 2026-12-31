@@ -29,7 +29,7 @@
 
 | 欄位 | 說明 |
 |---|---|
-| `tone` | 整體色調：`fog: [近, 遠]`、`rim` 與 `heroRim` 輪廓光、`grade` 調色（`low` 暗部、`high` 亮部、`saturation` 飽和度增減） |
+| `tone` | 整體色調：`fog: [近, 遠]`、`rim` 與 `heroRim` 輪廓光顏色、`rimStrength` 與 `heroRimStrength` 輪廓光強度（夜景要調高，深色人物才看得清楚）、`ambient: { color, intensity }` 環境光、`grade` 調色（`low` 暗部、`high` 亮部、`saturation` 飽和度增減） |
 | `water` | `true` 時坑裡是水面，不畫坑壁與深淵；水要自己在 `flora`、`backdrop` 或 `extras` 裡建 |
 | `decks` | 由景色自己蓋平台的範圍：`from`、`to`（格）。這些地方不畫土坡，**要自己蓋出頂面 y=3 的地面** |
 | `soil` | 土坡染色：`grass`、`dry`、`earth`、`face`（可用大於 1 的 `THREE.Color`），以及崖邊草簾 `fringe: { base, light, dark, edge }` |

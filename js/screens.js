@@ -39,7 +39,7 @@ const SCREENS = {
   },
   gameover() {
     wash(Math.min(0.7, G.stateTimer / 60));
-    text('勝敗乃兵家常事', VW / 2, 118, 34);
+    text('四十人還在等', VW / 2, 118, 34);
     if (screenReady()) drawNext('再 戰');
   },
   clear() {

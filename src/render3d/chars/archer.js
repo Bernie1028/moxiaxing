@@ -7,7 +7,7 @@ import { buildRigid, loadRigid } from './rigid.js';
 import { collectMaterials, setFlash, setDissolve } from '../toon.js';
 import { disposeTree } from '../util.js';
 
-const SCALE = 1.14;
+const SCALE = 1.3;
 const OUTLINE = 0.013;
 const YAW = Math.PI / 2 - 0.5; // 略朝鏡頭，看得到臉
 const AIM_YAW = Math.PI / 2 - 0.16; // 瞄準時轉成側面，弩口才會指向箭飛出去的方向
@@ -16,7 +16,7 @@ const FADE = 0.08;
 const DEAD_FRAMES = 22;
 const DISSOLVE = { start: 10, frames: 26 };
 const SPIN = 0.12; // 被擊飛時翻轉的速度
-const TIP = [0, 0.82, 0.85]; // 舉平時箭頭的位置
+const TIP = [0, 0.82, 0.96]; // 舉平時箭頭的位置
 
 let source = null;
 export function preloadArcher() { source = loadRigid(archerGlb, '墨弩手'); }

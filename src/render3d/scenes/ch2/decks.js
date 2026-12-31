@@ -9,7 +9,7 @@ export const D = {
   sand: '#8b989b', wharf: '#303b45',
   board: ['#a3978a', '#95897d', '#aea294', '#8c8177'], beam: '#54483f', post: '#463c36', rope: '#b9a57c',
   slab: ['#8b979e', '#7f8b93', '#96a1a6'], stone: '#65737c', stoneDark: '#4b5861', moss: '#61756f',
-  hull: '#5b463a', hullDark: '#3b302b', trim: '#9a8468', sail: '#c9cdc6', batten: '#6e6558', mat: '#a09a84',
+  hull: '#5b463a', hullDark: '#3b302b', trim: '#9a8468', sail: '#7d8994', sailDark: '#737f8a', batten: '#6e6558', mat: '#a09a84',
 };
 const FRONT = 0.62;
 const BACK = -1.55;
@@ -127,7 +127,7 @@ function canopy(kit, x0, x1) {
   kit.box(x1 - x0, 0.7, 0.08, D.hullDark, [(x0 + x1) / 2, DECK_Y + 0.35, z + R - 0.05]);
 }
 
-// 硬帆：一片片帆布夾著竹條，下緣高過人頭，淡色襯托甲板上的人影
+// 硬帆：一片片帆布夾著竹條，下緣高過人頭，比夜空亮一階，襯托甲板上的人影
 function sailRig(kit, mastX) {
   const z = -2.1;
   kit.beam([mastX, DECK_Y - 0.5, z], [mastX, 14.5, z], 0.17, D.hullDark, 9);
@@ -136,7 +136,7 @@ function sailRig(kit, mastX) {
     const y = 7.1 + i * 1.12;
     const w = W - i * 0.32;
     const x = mastX - 1.1 + i * 0.1;
-    kit.box(w, 1.02, 0.06, i % 2 ? D.sail : '#bcc2bd', [x, y + 0.56, z + 0.22], [0.05, 0, 0.035]);
+    kit.box(w, 1.02, 0.06, i % 2 ? D.sail : D.sailDark, [x, y + 0.56, z + 0.22], [0.05, 0, 0.035]);
     kit.box(w + 0.35, 0.09, 0.12, D.batten, [x, y, z + 0.28], [0, 0, 0.035]);
     kit.beam([x + w / 2, y, z + 0.28], [mastX + 5.6, DECK_Y + 0.8, z - 0.2], 0.018, D.rope, 4);
   }

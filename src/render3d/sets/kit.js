@@ -22,6 +22,8 @@ const tmpQ = new THREE.Quaternion();
 const tmpE = new THREE.Euler();
 const V = (a) => new THREE.Vector3(...a);
 
+const STRAW = ['#a8823e', '#8c6a34', '#b89450']; // 茅草梗的顏色
+
 export class SetKit {
   // haze：空氣感 { color, mix }，顏色往霧色混一點，佈景退到角色後面
   constructor(haze = null) {
@@ -117,13 +119,13 @@ export class SetKit {
   }
 
   // 雙坡屋頂：坡面內凹、屋角起翹，鋪瓦壟並收脊；thatch 為茅草頂（外凸、無瓦壟）
-  roof(w, d, h, color, pos, { curl = 0.35, thatch = false, ridge = color, ribs = !thatch } = {}) {
+  roof(w, d, h, color, pos, { curl = 0.35, thatch = false, ridge = color, ribs = !thatch, straw = STRAW } = {}) {
     const height = (v) => (thatch ? h * (1 - v ** 1.6) : h * (1 - v) ** 1.45);
     const at = (u, v, side) => [u * (w / 2) * (1 + 0.05 * v), height(v) + curl * Math.abs(u) ** 5 * v * v, side * v * (d / 2)];
     const [px, py, pz] = pos;
     for (const side of [1, -1]) {
       this.add(slab((u, v) => at(u, v, side), thatch ? 0.32 : 0.12, side), color, pos);
-      if (thatch) this.thatchStrands(at, side, w, pos);
+      if (thatch) this.thatchStrands(at, side, w, pos, straw);
       if (!ribs) continue;
       const n = Math.round(w / TILE_GAP);
       for (let i = 0; i <= n; i++) {
@@ -141,12 +143,12 @@ export class SetKit {
   }
 
   // 茅草：一束束草梗順著坡面垂下，屋簷長短不齊
-  thatchStrands(at, side, w, [px, py, pz]) {
+  thatchStrands(at, side, w, [px, py, pz], straw) {
     const n = Math.round(w / 0.24);
     for (let i = 0; i <= n; i++) {
       const u = (i / n) * 2 - 1;
       const line = [0.05, 0.4, 0.75, 1.02 + hash2(i, 12) * 0.05].map((v) => { const [x, y, z] = at(u, v, side); return [x + px + (hash2(i, v * 9) - 0.5) * 0.08, y + py + 0.015, z + pz]; });
-      this.tube(line, 0.05, 0.075, ['#a8823e', '#8c6a34', '#b89450'][Math.floor(hash2(i, 13) * 3)], 4, 5);
+      this.tube(line, 0.05, 0.075, straw[Math.floor(hash2(i, 13) * 3)], 4, 5);
     }
   }
 

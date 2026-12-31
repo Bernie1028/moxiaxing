@@ -44,7 +44,8 @@ function memoryStorage(initial = {}) {
 }
 
 // 開一局新的遊戲環境；run(程式碼) 可在遊戲的全域範圍執行並取回結果
-function loadGame({ seed = 1, records = {} } = {}) {
+// 預設不播劇情，操作與格數才和過去的基準相同；story: true 時照常播放
+function loadGame({ seed = 1, records = {}, story = false } = {}) {
   const storage = memoryStorage(records);
   const context = vm.createContext(fakeBrowser(storage));
   context.seededRandom = seededRandom(seed);
@@ -53,6 +54,7 @@ function loadGame({ seed = 1, records = {} } = {}) {
   const files = [...html.matchAll(/<script src="([^"?]+)/g)].map((m) => m[1]).filter((f) => !SKIP.test(f));
   for (const f of files) vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), context, { filename: f });
   vm.runInContext(fs.readFileSync(path.join(__dirname, 'bot.js'), 'utf8'), context, { filename: 'tests/bot.js' });
+  vm.runInContext(`Story.on = ${story};`, context);
   return { run: (code) => vm.runInContext(code, context), storage: storage.data };
 }
 

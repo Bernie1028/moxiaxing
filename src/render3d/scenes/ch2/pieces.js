@@ -2,10 +2,12 @@
 import * as THREE from 'three';
 import { C, window3 } from '../../sets/pieces.js';
 
+// 佈景往夜霧的顏色混多少：越遠混越多
+export const haze = (mix) => ({ color: '#2f4a62', mix });
 const WATER = 0.6; // 佈景原點（地坪）到水面的高度
 export const N = {
   wall: '#7f8a90', wallDark: '#667278', wood: '#4c443f', woodDark: '#38322f', roof: '#434f5c', thatch: '#77786c', thatchDark: '#5c5f58',
-  window: '#ffb648', boat: '#4b4039', boatDark: '#312b29', net: '#93a0a2', enemy: '#262329', enemyTrim: '#4a4148', ink: '#1c1a20',
+  window: '#ffb648', glow: new THREE.Color('#ffb648').multiplyScalar(1.6), straw: ['#59626a', '#4b545c', '#69727a'], boat: '#4b4039', boatDark: '#312b29', net: '#93a0a2', enemy: '#262329', enemyTrim: '#4a4148', ink: '#1c1a20',
 };
 
 // 吊腳樓：樁柱架在水上，板牆亮窗，茅頂或瓦頂，前面一道曬台
@@ -20,9 +22,9 @@ export function stiltHouse(kit, { w = 5, h = 2.4, tile = false, lift = 2.4 } = {
   kit.box(w, h, 2.6, N.wall, [0, floor + h / 2, -0.2]);
   for (let i = 0; i <= 8; i++) kit.box(0.05, h, 0.06, N.wallDark, [-w / 2 + (w * i) / 8, floor + h / 2, 1.12]);
   for (const x of [-w / 2, w / 2]) kit.box(0.18, h, 0.18, N.woodDark, [x, floor + h / 2, 1.14]);
-  window3(kit, 1.1, 0.85, [-w / 4, floor + 1.35, 1.14], N.window);
+  window3(kit, 1.1, 0.85, [-w / 4, floor + 1.35, 1.14], N.glow);
   kit.box(0.9, 1.75, 0.08, N.woodDark, [w / 5, floor + 0.95, 1.13]);
-  kit.roof(w + 1.5, 4.8, 1.8, tile ? N.roof : N.thatch, [0, floor + h, 0], { thatch: !tile, curl: tile ? 0.35 : 0.05, ridge: tile ? N.roof : N.thatchDark });
+  kit.roof(w + 1.5, 4.8, 1.8, tile ? N.roof : N.thatch, [0, floor + h, 0], { thatch: !tile, curl: tile ? 0.35 : 0.05, ridge: tile ? N.roof : N.thatchDark, straw: N.straw });
   for (let x = -w / 2; x <= w / 2 + 0.01; x += w / 5) kit.box(0.08, 0.7, 0.08, N.wood, [x, floor + 0.45, 2.4]);
   kit.box(w + 0.6, 0.08, 0.1, N.wood, [0, floor + 0.8, 2.4]);
 }
@@ -54,7 +56,7 @@ export function sampan(kit, { l = 5, lamp = true, awning = true } = {}) {
   if (!lamp) return;
   kit.beam([l * 0.36, WATER + 0.6, 0], [l * 0.36, WATER + 1.7, 0], 0.04, N.woodDark);
   kit.lathe([[0, 0], [0.13, 0.05], [0.15, 0.18], [0.1, 0.32], [0, 0.34]], N.window, [l * 0.36, WATER + 1.4, 0.12], 8);
-  kit.box(0.2, 0.24, 0.2, N.window, [l * 0.36, WATER + 1.56, 0.12], [0, 0, 0], { glow: true });
+  kit.box(0.2, 0.24, 0.2, N.glow, [l * 0.36, WATER + 1.56, 0.12], [0, 0, 0], { glow: true });
 }
 
 // 曬網架：竹架上披著漁網（一格格的細線）
@@ -74,7 +76,7 @@ export function ferryGate(kit) {
   for (const x of [-2.4, 2.4]) {
     kit.box(0.8, 0.5, 0.9, C.stone, [x, 0.25, 0]);
     kit.cyl(0.19, 0.21, 4.6, N.wood, [x, 2.6, 0]);
-    kit.box(0.34, 0.5, 0.34, N.window, [x * 0.68, 3.35, 0.2], [0, 0, 0], { glow: true });
+    kit.box(0.34, 0.5, 0.34, N.glow, [x * 0.68, 3.35, 0.2], [0, 0, 0], { glow: true });
     kit.box(0.42, 0.08, 0.42, N.woodDark, [x * 0.68, 3.63, 0.2]);
     kit.box(0.42, 0.08, 0.42, N.woodDark, [x * 0.68, 3.07, 0.2]);
     kit.beam([x * 0.68, 3.6, 0.2], [x * 0.68, 4.1, 0], 0.025, N.woodDark, 4);
@@ -90,8 +92,8 @@ export function ferryGate(kit) {
 export function warehouse(kit, w = 6.5) {
   kit.box(w, 2.6, 3, N.wall, [0, 1.3, 0]);
   for (let i = 0; i <= 4; i++) kit.box(0.18, 2.6, 0.18, N.woodDark, [-w / 2 + (w * i) / 4, 1.3, 1.52]);
-  window3(kit, 1.2, 0.95, [-w / 4 - 0.4, 1.5, 1.54], N.window);
-  window3(kit, 1.2, 0.95, [w / 4 + 0.4, 1.5, 1.54], N.window);
+  window3(kit, 1.2, 0.95, [-w / 4 - 0.4, 1.5, 1.54], N.glow);
+  window3(kit, 1.2, 0.95, [w / 4 + 0.4, 1.5, 1.54], N.glow);
   kit.box(1.3, 1.9, 0.08, N.woodDark, [0, 0.95, 1.54]);
   kit.roof(w + 1.4, 4.6, 1.6, N.roof, [0, 2.6, 0], { curl: 0.42 });
 }

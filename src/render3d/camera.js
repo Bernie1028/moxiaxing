@@ -23,6 +23,9 @@ const FOLLOW_Y = 6;
 const PLAYER_AHEAD = 0.05; // 取景中心略偏角色前方（與 2D 鏡頭一致）
 const PLAYER_AHEAD_TOUCH = 0.12; // 觸控時多看前方：主角偏左，避免右下的「躍」「斬」擋住來敵
 const aheadRatio = () => (typeof TOUCH !== 'undefined' && TOUCH.active ? PLAYER_AHEAD_TOUCH : PLAYER_AHEAD);
+const STORY_EASE = 1.1; // 看風景時鏡頭拉遠、收回的速度（每秒），刻意很慢
+const CLOSEUP_EASE = 0.05; // 推近鏡頭每次繪製靠近的比例；劇情運鏡慢一半
+const STORY_CLOSEUP_EASE = 0.025;
 const PLAYER_BELOW_CENTER = 0.15; // 角色略低於畫面中央，頭上留多一點空間
 
 export function createCamera() {
@@ -61,6 +64,7 @@ export function createCamera() {
 
   // 拉近後的取景中心：跟著角色移動，並限制在關卡範圍內（不露出關卡外）
   let lastPlayer = null;
+  let scenic = 1; // 看風景時的拉遠倍率（story.js）
   let last = performance.now();
   const ease = (rate, dt) => 1 - Math.exp(-rate * dt);
   function framing(cam2D, alpha) {
@@ -69,7 +73,8 @@ export function createCamera() {
     last = now;
     const p = G.player;
     const fresh = p !== lastPlayer && G.state !== 'title';
-    const pull = trackArena(fresh ? 1 : ease(ARENA_EASE, dt));
+    scenic = fresh ? 1 : lerp(scenic, storyPull(), ease(STORY_EASE, dt));
+    const pull = trackArena(fresh ? 1 : ease(ARENA_EASE, dt)) * scenic;
     const halfH = (VH * pull) / (2 * zoom());
     const halfW = halfH * camera.aspect;
     // 開場或重生（角色換新）時直接對準，不從舊位置慢慢滑過來
@@ -93,11 +98,19 @@ export function createCamera() {
     return null;
   }
 
+  // 劇情運鏡（story.js）：位置由 2D 像素換成格，左右不露出關卡外
+  function storyCloseup() {
+    const shot = storyShot();
+    if (!shot) return null;
+    const halfW = shot.dist * Math.tan(THREE.MathUtils.degToRad(FOV / 2)) * camera.aspect;
+    return { x: clamp(wx(shot.x), halfW, level.width - halfW), y: wy(shot.y), dist: shot.dist };
+  }
+
   function update(alpha) {
     const cam2D = lerp(G.prevCamX, G.camX, alpha);
     const { x: baseX, y: baseY, pull } = framing(cam2D, alpha);
-    const target = debug || bossCloseup();
-    closeup.mix = lerp(closeup.mix, target ? 1 : 0, 0.05);
+    const target = debug || storyCloseup() || bossCloseup();
+    closeup.mix = lerp(closeup.mix, target ? 1 : 0, storyHolding() ? STORY_CLOSEUP_EASE : CLOSEUP_EASE);
     if (target) Object.assign(closeup, { x: target.x, y: target.y, dist: target.dist });
     const m = closeup.mix;
     const x = lerp(baseX, closeup.x, m);

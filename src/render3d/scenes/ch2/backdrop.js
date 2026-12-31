@@ -47,7 +47,7 @@ function createMist(group) {
     group.add(m);
     return { m, row, base: (i + hash2(i, r + 9) * 0.5) * row.w * 0.8, speed: 0.004 + hash2(r + 4, i) * 0.004 };
   }));
-  const tint = (fog) => bands.forEach(({ m }) => m.material.color.copy(fog).lerp(WHITE, 0.45));
+  const tint = (fog) => bands.forEach(({ m }) => m.material.color.copy(fog).lerp(WHITE, 0.08));
   const update = (t, camX) => {
     for (const { m, row, base, speed } of bands) {
       const span = row.n * row.w * 0.8;
@@ -64,7 +64,7 @@ function createFluff(group) {
   const pos = new Float32Array(FLUFF.count * 3);
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  const mat = new THREE.PointsMaterial({ color: '#f2f7fa', size: 0.13, map: radialGlowTexture(), transparent: true, depthWrite: false, opacity: 0.75 });
+  const mat = new THREE.PointsMaterial({ color: '#f2f7fa', size: 0.13, map: radialGlowTexture(), transparent: true, depthWrite: false, opacity: 0.4 });
   const points = new THREE.Points(geo, mat);
   points.frustumCulled = false;
   group.add(points);
@@ -82,13 +82,13 @@ function createFluff(group) {
 
 function createMoon(group) {
   const moon = new THREE.Group();
-  const disc = new THREE.Mesh(new THREE.CircleGeometry(MOON.r, 64), new THREE.MeshBasicMaterial({ color: '#f6fafc', fog: false }));
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(MOON.r, 64), new THREE.MeshBasicMaterial({ color: new THREE.Color('#f6fafc').multiplyScalar(3), fog: false }));
   const halo = (size, opacity) => {
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: radialGlowTexture(), color: '#cfe2f0', transparent: true, opacity, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }));
     s.scale.set(size, size, 1);
     return s;
   };
-  moon.add(halo(110, 0.42), halo(34, 0.6), disc);
+  moon.add(halo(110, 0.42), halo(34, 0.45), disc);
   group.add(moon);
   // 橫過月亮下緣的薄雲
   const veil = backdrop(mistBandTexture(320), 60, 5, 0, 0, 0, { opacity: 0.7, color: '#8ea6b6' });

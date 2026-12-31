@@ -7,6 +7,8 @@ import bpy
 
 from hero_actions import new_action, pose_key
 
+LEG = 1.36  # 腿比原本長多少；身體上下起伏跟著放大，腳底才踩得到地
+
 GUARD_POSE = {
     'thigh.L': (18, 0, -4), 'shin.L': (-22, 0, 0), 'thigh.R': (-14, 0, 6), 'shin.R': (-14, 0, 0),
     'upperarm.L': (48, 0, 6), 'forearm.L': (-50, 0, 0),
@@ -16,7 +18,7 @@ GUARD_POSE = {
 
 
 def key(arm, frame, pose, root_z=0.0, root_rx=0.0, shield=((0, 0, 0), (0, 0, 0))):
-    pose_key(arm, frame, pose, root_z, root_rx)
+    pose_key(arm, frame, pose, root_z * LEG, root_rx)
     loc, rot = shield
     pb = arm.pose.bones['shield']
     pb.location = loc

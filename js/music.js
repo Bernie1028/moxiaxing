@@ -126,7 +126,7 @@ function scheduleMusic() {
   if (!actx || !Samples.ready || !Tracks.ready) return;
   const now = actx.currentTime;
   const want = pickSong();
-  const playing = G.musicOn && want !== null && (G.state === 'play' || G.state === 'title');
+  const playing = G.musicOn && want !== null && !storyHolding() && (G.state === 'play' || G.state === 'title');
   updateMusicVolume(playing ? MUSIC_VOLUME : 0);
   updateBattleLayer(now);
   if (want === null) Music.song = Music.score = null;

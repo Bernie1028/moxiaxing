@@ -22,8 +22,8 @@ const TAKE_CONTROL = `(() => {
   addEventListener('error', (e) => pageErrors.push(e.message));
   const warn = console.warn;
   console.warn = (...args) => { pageErrors.push(args.join(' ')); warn(...args); };
-  // 每張截圖前呼叫：時鐘、格數與亂數都回到固定值，不受載入快慢影響（時鐘只往後，動畫才不會倒轉）
-  window.testReset = (k) => { now = (k + 1) * 1e6; a = 7 + k; G.frame = (k + 1) * 1000; };
+  // 每張截圖前呼叫：時鐘、格數與亂數都回到固定值、預設不播劇情，不受載入快慢影響（時鐘只往後，動畫才不會倒轉）
+  window.testReset = (k, story = false) => { Story.on = story; now = (k + 1) * 1e6; a = 7 + k; G.frame = (k + 1) * 1000; };
   window.testStep = (n = 1) => { for (let i = 0; i < n; i++) { now += 1000 / 60; update(); render(1); } };
 })()`;
 

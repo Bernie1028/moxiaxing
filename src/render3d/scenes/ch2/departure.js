@@ -2,13 +2,12 @@
 import * as THREE from 'three';
 import { SetKit } from '../../sets/kit.js';
 import { D, DECK_Y, quay, wharf } from './decks.js';
-import { cargo, ferryGate, warehouse } from './pieces.js';
+import { cargo, ferryGate, haze, warehouse } from './pieces.js';
 import { shoreShift } from './river.js';
 
 const TERRACE = DECK_Y + 2; // 牌樓高台的頂面
 const PLANK = { from: 116, to: 120, drop: 26, angle: -1.15 }; // 跳板：幾格落下、垂多斜
 const OUT_OF_SIGHT = -45;
-const HAZE = (mix) => ({ color: '#a9bcc8', mix });
 const LAMP = { color: '#ffb050', intensity: 16, range: 11 };
 
 function shore() {
@@ -25,8 +24,8 @@ function shore() {
     wharf(k, 103, 107.5, 2.65, -13);
     wharf(k, 107.5, 114.5, TERRACE - 0.35, -8.5);
   });
-  add(new SetKit(HAZE(0.2)), (k) => warehouse(k, 5.5), [101.5, 2.65, -9.5], -0.08);
-  add(new SetKit(HAZE(0.08)), (k) => ferryGate(k), [110.2, TERRACE - 0.35, -4.6]);
+  add(new SetKit(haze(0.2)), (k) => warehouse(k, 5.5), [101.5, 2.65, -9.5], -0.08);
+  add(new SetKit(haze(0.08)), (k) => ferryGate(k), [110.2, TERRACE - 0.35, -4.6]);
   return g;
 }
 
@@ -45,7 +44,7 @@ export function createDeparture(group) {
   const plank = gangplank();
   g.add(plank);
   group.add(g);
-  const lights = [[110.2, TERRACE + 3.2, -3.4], [101.5, 4.3, -7.3]].map(([x, y, z]) => ({ ...LAMP, pos: new THREE.Vector3(x, y, z), phase: x, active: () => g.visible, homeX: x }));
+  const lights = [[110.2, TERRACE + 3.2, -3.4]].map(([x, y, z]) => ({ ...LAMP, pos: new THREE.Vector3(x, y, z), phase: x, active: () => g.visible, homeX: x }));
   return {
     lights,
     update() {

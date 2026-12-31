@@ -2,7 +2,7 @@
 
 用法（專案根目錄）：npm run model:archer
 
-造型（原創）：江上的水寇弩手，約 5 頭身、高瘦——壓低的寬簷斗笠、蒙面黑巾、只露兩點冷光；
+造型（原創）：江上的水寇弩手，約 3.8 頭身（和主角同一套比例，略瘦）——壓低的寬簷斗笠、蒙面黑巾、只露兩點冷光；
 肩披蓑衣、長袍分衩、綁腿，雙手平舉一把長弩，腰後一筒箭。剪影和矮壯持盾的墨俑、長髮撲爪的墨魘都不同。
 部件是剛性的，直接掛在骨頭上。雙臂和弩同屬 bow 骨頭（支點在兩肩之間），舉弩、放下時手不會離開弩。
 Blender 座標：Z 朝上、角色面向 -Y。
@@ -16,9 +16,9 @@ import bpy
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import hero_common  # noqa: E402
-from hero_common import add_mesh, segment  # noqa: E402
+from hero_common import add_mesh, fit_proportions, segment  # noqa: E402
 from hero_rig import build_armature  # noqa: E402
-from archer_actions import build_archer_actions  # noqa: E402
+from archer_actions import LEG, build_archer_actions  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 OUT = os.path.join(ROOT, 'assets', 'models', 'archer.glb')
@@ -45,6 +45,25 @@ BONES = {
     'shin.R': ((-0.095, -0.01, 0.39), (-0.095, 0, 0.06), 'thigh.R'),
 }
 SIDES = ((1, 'L'), (-1, 'R'))
+HIP_Z = 0.7
+NECK_Z = 1.14
+
+
+def proportion(bone, part):
+    """上面的座標是原本 5 頭身的瘦高身形；這裡把頭放大、腿縮短、肩膀與腿加粗"""
+    drop = (0, 0, HIP_Z * (LEG - 1))
+    if bone == 'root':
+        return (1, 1, 1), (0, 0, 0), (0, 0, 0)
+    if bone.split('.')[0] in ('thigh', 'shin'):
+        return (1.2, 1.2, LEG), (0, 0, 0), (0, 0, 0)
+    if bone == 'head':
+        wide = 0.98 if part and part.startswith('Hat') else 1.38  # 斗笠本來就寬，寬度不跟著放大
+        return (wide, wide, 1.38), (0, 0, NECK_Z), drop
+    if bone == 'tail':
+        return (1.12, 1.12, LEG), (0, 0, 0.78), drop
+    if bone in ('spine', 'cape', 'hips'):
+        return (1.12, 1.12, 1), (0, 0, 0), drop
+    return (1, 1, 1), (0, 0, 0), drop
 
 
 def cube(name, mat, loc, size, rot=(0, 0, 0), bevel=0.0):
@@ -187,8 +206,10 @@ def join_by_bone_and_material(parts):
 def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.context.scene.render.fps = 30
-    parts = join_by_bone_and_material(head() + torso() + legs() + crossbow())
-    arm = build_armature(BONES)
+    pieces = head() + torso() + legs() + crossbow()
+    bones = fit_proportions(pieces, BONES, proportion)
+    parts = join_by_bone_and_material(pieces)
+    arm = build_armature(bones)
     bpy.context.view_layer.update()
     for obj, bone in parts:
         mw = obj.matrix_world.copy()

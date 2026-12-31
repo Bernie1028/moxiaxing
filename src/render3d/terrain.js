@@ -71,6 +71,16 @@ function colorizeSides(geo, land, soil) {
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
 }
 
+// 平坦地面上每格一個的共線點，擠出倒角時會產生面積為 0 的面，朝向是 (0,0,0)。
+// 這種點一入鏡，光照就算出無效值，再被泛光擴散成整個畫面全黑；一律補成朝上
+const MIN_NORMAL = 0.01;
+function repairNormals(geo) {
+  const n = geo.attributes.normal;
+  for (let i = 0; i < n.count; i++) {
+    if (!(Math.hypot(n.getX(i), n.getY(i), n.getZ(i)) > MIN_NORMAL)) n.setXYZ(i, 0, 1, 0);
+  }
+}
+
 function buildGround(group, land, soil) {
   const { tops } = land;
   const earth = earthTexture();
@@ -85,6 +95,7 @@ function buildGround(group, land, soil) {
       depth: DEPTH, bevelEnabled: true, bevelThickness: BEVEL, bevelSize: 0.1, bevelOffset: -0.1, bevelSegments: 3, curveSegments: 3,
     });
     colorizeSides(geo, land, soil);
+    repairNormals(geo);
     const mesh = new THREE.Mesh(geo, [capMat, sideMat]);
     mesh.position.z = FRONT_Z - DEPTH - BEVEL;
     mesh.castShadow = true;

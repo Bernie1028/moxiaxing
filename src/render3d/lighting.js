@@ -6,7 +6,8 @@ const POOL_SIZE = 6;          // 固定數量：避免光源數變動造成 shad
 export function createLighting(scene) {
   const hemi = new THREE.HemisphereLight('#9a90c8', '#8a6a42', 1.1); // 暗部偏藍紫，和夕陽的暖色對比
   scene.add(hemi);
-  scene.add(new THREE.AmbientLight('#ffe8d0', 0.25));
+  const ambient = new THREE.AmbientLight();
+  scene.add(ambient);
 
   // 主光：右前上方的暖金色陽光，負責明暗與影子
   const sun = new THREE.DirectionalLight('#ffb070', 2.5);
@@ -31,6 +32,11 @@ export function createLighting(scene) {
   const hero = new THREE.PointLight('#ffc890', 2, 5, 1.6);
   const boss = new THREE.PointLight('#ff3020', 0, 9, 1.6);
   scene.add(hero, boss);
+
+  function setAmbient({ color, intensity }) {
+    ambient.color.set(color);
+    ambient.intensity = intensity;
+  }
 
   function setShadowSize(size) {
     sun.shadow.mapSize.set(size, size);
@@ -77,5 +83,5 @@ export function createLighting(scene) {
     }
   }
 
-  return { update, setShadowSize };
+  return { update, setAmbient, setShadowSize };
 }

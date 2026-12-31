@@ -36,8 +36,28 @@ defineLevel({
     x: 177, y: 13,
     arena: [163, 183], // 進場後鎖住鏡頭與兩側；擊敗後解除
     respawn: { x: 158, y: 9 }, // 魔王戰失手後從這裡重來
+    epithet: '食糧，食餉，食人。', // 登場時名號下的小字
     defeatText: '凶獸伏誅　劍塚封印已解',
   },
+
+  // 劇情：主角要把四十個被墨塗掉的名字送回雪嶺；劍塚的劍就是名冊
+  story: [
+    {
+      id: 'ch1-開場', on: 'start', hold: true, frames: 600, dark: 400,
+      shot: { at: 'hero', up: 5, dist: 22, until: 420 }, // 從遠山緩降到主角
+      cards: [
+        { at: 20, until: 310, gap: 110, text: ['雪嶺名冊，四十人被墨塗去。', '墨乾之後，爬出了獸。'] },
+        { at: 400, until: 590, text: ['他去劍塚，取回那些名字。'] },
+      ],
+    },
+    { id: 'ch1-荒村', on: 'cleared', after: '荒村', frames: 240, cards: [{ at: 50, until: 235, text: ['四十人的家，在這裡。'] }] },
+    {
+      id: 'ch1-劍塚', on: 'goal', hold: true, frames: 400,
+      shot: { at: 'goal', up: 0, dist: 13, until: 400 },
+      cues: [{ at: 170, name: 'light' }],
+      cards: [{ at: 40, until: 390, gap: 130, y: 234, text: ['他用刀。這柄劍，是名冊。', '四十個名字，都刻在上面。'] }],
+    },
+  ],
 
   sections: [
     {

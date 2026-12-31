@@ -49,6 +49,28 @@ def add_mesh(op, name, mat, loc, scale=(1, 1, 1), rot=(0, 0, 0), smooth=True, **
     return obj
 
 
+def fit_point(p, rule):
+    """依 (縮放, 支點, 位移) 換算一個座標"""
+    scale, pivot, shift = rule
+    return Vector(pivot[i] + (p[i] - pivot[i]) * scale[i] + shift[i] for i in range(3))
+
+
+def fit_proportions(parts, bones, rule_of):
+    """調整頭身比例：部件與骨頭用同一組規則縮放、移動，造型細節與動作都能沿用。
+    rule_of(骨頭名, 部件名) 回傳 (縮放, 支點, 位移)；部件名為 None 時是骨頭本身。回傳新的骨頭表"""
+    for obj, bone in parts:
+        rule = rule_of(bone, obj.name)
+        obj.location = fit_point(obj.location, rule)
+        for v in obj.data.vertices:
+            v.co = Vector(v.co[i] * rule[0][i] for i in range(3))
+    bpy.context.view_layer.update()
+    fitted = {}
+    for name, (head, tail, parent) in bones.items():
+        rule = rule_of(name, None)
+        fitted[name] = (fit_point(head, rule), fit_point(tail, rule), parent)
+    return fitted
+
+
 def segment(name, mat, a, b, radius, vertices=10):
     """兩點之間的圓柱（刀鞘、繩子、護腕等）"""
     a, b = Vector(a), Vector(b)

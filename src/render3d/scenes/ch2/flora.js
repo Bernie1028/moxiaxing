@@ -7,7 +7,7 @@ import { crossQuad } from '../../vegetation.js';
 import { SetKit } from '../../sets/kit.js';
 import { WATER_Y } from './river.js';
 
-const REED_COLORS = ['#dfe3de', '#cbd3d2', '#eceee8', '#b9c5c8'];
+const REED_COLORS = ['#7d8b96', '#6c7b88', '#8f9ba3', '#5f6f7d'];
 const GRASS_COLORS = ['#7f97a0', '#6e8790', '#93a8ac'];
 
 // 蘆葦一叢：深色細莖、長葉，頂端是往一側垂的銀白蘆花
@@ -150,7 +150,7 @@ function willows(group, spots) {
       const h = (1.5 + r * 0.75 + hash2(i, g + 463) * 1.4) * s;
       strands.push({
         x: x + (0.8 * lean + Math.cos(a) * r) * s, y: y + (6.7 - r * r * 0.13 + hash2(i, 464) * 0.3) * s, z: z + Math.sin(a) * r * 0.35 * s,
-        sx: 0.9 * s, sy: h, sz: 0.9 * s, s, rz: Math.PI, ry: (hash2(464, i) - 0.5) * 0.8, color: ['#9fb3aa', '#7f978f', '#b7c6bb'][i % 3],
+        sx: 0.9 * s, sy: h, sz: 0.9 * s, s, rz: Math.PI, ry: (hash2(464, i) - 0.5) * 0.8, color: ['#5f7378', '#4d6168', '#6f8286'][i % 3],
       });
     }
   });

@@ -36,6 +36,7 @@ function drawHUD() {
 }
 
 function drawPlay() {
+  if (storyHolding()) { drawStory(); return; }
   const left = SAFE.l + HP_BAR.x;
   drawBurst();
   drawDanger();
@@ -44,8 +45,28 @@ function drawPlay() {
   drawTime();
   drawChain();
   drawBoss();
-  drawActionHint();
+  if (!Story.scene) drawActionHint(); // 看字幕時不出操作提示
   drawToast();
+  drawStory();
+}
+
+// ---------- 劇情字幕：一次最多兩行，第二行稍後浮現；dark 期間整個畫面是黑的 ----------
+const CAPTION = { size: 13.5, y: 206, darkY: 128, line: 21, fadeIn: 26, fadeOut: 34, darkFade: 80 };
+function drawStory() {
+  const { scene, t, cut } = Story;
+  if (!scene) return;
+  const dark = scene.dark ? clamp((scene.dark - t) / CAPTION.darkFade, 0, 1) : 0;
+  if (dark > 0) wash(dark);
+  const kept = 1 - cut / STORY.cut;
+  for (const card of scene.cards) {
+    const middle = card.y || (card.until <= scene.dark ? CAPTION.darkY : CAPTION.y);
+    const top = middle - ((card.text.length - 1) * CAPTION.line) / 2;
+    card.text.forEach((str, i) => {
+      const since = t - card.at - i * card.gap;
+      const alpha = Math.min(since / CAPTION.fadeIn, (card.until - t) / CAPTION.fadeOut) * kept;
+      faded(alpha, () => text(str, VW / 2, top + i * CAPTION.line, CAPTION.size));
+    });
+  }
 }
 
 // ---------- 血量與危險 ----------
@@ -178,7 +199,10 @@ const BOSS_TITLE = { total: 230, delay: 60 };
 function drawBossName() {
   if (G.bossTitle <= 0) return;
   const shown = BOSS_TITLE.total - G.bossTitle - BOSS_TITLE.delay;
-  faded(Math.min(shown / 25, G.bossTitle / 40), () => text('饕 餮', VW / 2, 50, 56));
+  faded(Math.min(shown / 25, G.bossTitle / 40), () => {
+    text('饕 餮', VW / 2, 50, 56);
+    if (level.boss.epithet) text(level.boss.epithet, VW / 2, 92, CAPTION.size);
+  });
 }
 
 // 效能顯示（` 鍵切換）：每秒格數、CPU 端每格繪製時間、實際渲染解析度、畫質等級

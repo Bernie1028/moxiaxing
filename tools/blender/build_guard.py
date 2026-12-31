@@ -2,7 +2,7 @@
 
 用法（專案根目錄）：npm run model:guard
 
-造型（原創）：浸過墨的陶俑兵卒，約 3 頭身——斜髻、陶面裂紋、片片相疊的札甲、短裙甲、
+造型（原創）：浸過墨的陶俑兵卒，約 4 頭身（接近主角的比例，略矮、更厚實）——斜髻、陶面裂紋、片片相疊的札甲、短裙甲、
 一人高的木胎皮盾（盾面朱紅十字縛帶與青銅圓釘），右手持短矛。
 陶俑不會變形，所有部件都直接掛在骨頭上；骨架沿用 hero_rig.py 的建立方式與軸向慣例。
 Blender 座標：Z 朝上、角色面向 -Y。
@@ -15,9 +15,9 @@ import bpy
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import hero_common  # noqa: E402
-from hero_common import add_mesh, segment  # noqa: E402
+from hero_common import add_mesh, fit_proportions, segment  # noqa: E402
 from hero_rig import build_armature  # noqa: E402
-from guard_actions import build_guard_actions  # noqa: E402
+from guard_actions import LEG, build_guard_actions  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 OUT = os.path.join(ROOT, 'assets', 'models', 'guard.glb')
@@ -49,6 +49,23 @@ BONES = {
     'shield': ((0.12, -0.3, 0.55), (0.12, -0.3, 0.75), 'root'),
 }
 SIDES = ((1, 'L'), (-1, 'R'))
+TORSO = 1.12  # 軀幹拉長多少
+HIP_Z = 0.42
+NECK_Z = 0.84
+
+
+def proportion(bone, _part):
+    """上面的座標是原本 3 頭身的陶俑；這裡把腿與軀幹拉長、肩膀加寬、頭縮小，盾跟著加高"""
+    rise = HIP_Z * (LEG - 1)
+    if bone == 'root':
+        return (1, 1, 1), (0, 0, 0), (0, 0, 0)
+    if bone.split('.')[0] in ('thigh', 'shin', 'foot'):
+        return (1.1, 1.1, LEG), (0, 0, 0), (0, 0, 0)
+    if bone == 'head':
+        return (0.86, 0.86, 0.88), (0, 0, NECK_Z), (0, 0, rise + (NECK_Z - HIP_Z) * (TORSO - 1))
+    if bone == 'shield':
+        return (1.1, 1, 1.2), (0.12, -0.3, 0.15), (0, 0, 0)
+    return (1.12, 1.08, TORSO), (0, 0, HIP_Z), (0, 0, rise)
 
 
 def cube(name, mat, loc, size, rot=(0, 0, 0), bevel=0.0):
@@ -177,8 +194,10 @@ def join_by_bone_and_material(parts):
 def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.context.scene.render.fps = 30
-    parts = join_by_bone_and_material(head() + torso() + limbs() + shield() + spear())
-    arm = build_armature(BONES)
+    pieces = head() + torso() + limbs() + shield() + spear()
+    bones = fit_proportions(pieces, BONES, proportion)
+    parts = join_by_bone_and_material(pieces)
+    arm = build_armature(bones)
     bpy.context.view_layer.update()
     for obj, bone in parts:
         mw = obj.matrix_world.copy()

@@ -38,6 +38,7 @@ const TOUCH_CSS = `
   /* 依目前畫面切換：遊玩中只有移動、躍、斬、暫停；其他畫面只有「回標題」。
      用透明而不是移除，按著的手指才不會在切換畫面時失去追蹤 */
   body:not([data-state=play]):not([data-state=dying]) :is(#t-move, #t-ring, #t-knob, #t-jump, #t-attack, #t-pause) { opacity: 0; pointer-events: none; }
+  body[data-story=hold] :is(#t-move, #t-ring, #t-knob, #t-jump, #t-attack) { opacity: 0; pointer-events: none; }
   body:is([data-state=title], [data-state=play], [data-state=dying]) #t-home { display: none; }
   /* 情境教學（hints.js）：需要用到的按鈕發亮 */
   body[data-hint=jump] #t-jump, body:is([data-hint=slash], [data-hint=burst], [data-hint=rope]) #t-attack { color: #ffcf7a; animation: t-glow 0.9s ease-in-out infinite alternate; }
@@ -204,7 +205,7 @@ function bindScreenTap() {
   document.addEventListener('pointerdown', (e) => {
     if (e.pointerType === 'touch') enableTouch();
     if (e.target.closest && e.target.closest(NOT_SCREEN_TAP)) return;
-    if (TAP_STATES.has(G.state)) {
+    if (TAP_STATES.has(G.state) || storyHolding()) {
       const code = tapCode(e);
       pressVirtual(code);
       setTimeout(() => releaseVirtual(code), 50);

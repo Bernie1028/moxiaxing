@@ -520,7 +520,7 @@ function checkInteractions() {
   if (!p.ghost && touchingSpikes(p) && !hitSpikes(p)) return;
   if (p.y > LH * TILE + 8) { killPlayer(true); return; }
   reachStations(p);
-  if (goalOpen() && p.x + p.w >= level.goal.tx * TILE - 6) reachGoal();
+  if (goalOpen() && p.x + p.w >= level.goal.tx * TILE - 6) holdStory('goal', reachGoal);
 }
 
 function killPlayer(fell) {
@@ -547,7 +547,7 @@ function reachGoal() {
   G.player.attack = 0;
   feel(FEEL.goal);
   SFX.clear();
-  if (level.omen) SFX.omen();
+  if (level.omen && !storyCued('omen')) SFX.omen();
   sparkle(g.tx * TILE + 21, (g.ty + 1) * TILE - 40, 40, '#f7dc9a', '255,220,160');
   setState('clear');
 }

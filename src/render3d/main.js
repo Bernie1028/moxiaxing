@@ -62,13 +62,16 @@ function ensureStage() {
   cam.snap();
 }
 
-// 整個畫面的氣氛：霧的遠近、角色輪廓光、調色。景色沒有指定時用黃昏的設定
-const DUSK = { fog: [38, 300], rim: '#ffcf9a', heroRim: '#ffd9a0', grade: null };
+// 整個畫面的氣氛：霧的遠近、角色輪廓光、環境光、調色。景色沒有指定時用黃昏的設定
+const DUSK = { fog: [38, 300], rim: '#ffcf9a', heroRim: '#ffd9a0', rimStrength: 0.45, heroRimStrength: 0.5, ambient: { color: '#ffe8d0', intensity: 0.25 }, grade: null };
 function applyLook(look) {
-  const { fog, rim, heroRim, grade } = { ...DUSK, ...look.tone };
+  const { fog, rim, heroRim, rimStrength, heroRimStrength, ambient, grade } = { ...DUSK, ...look.tone };
   [scene.fog.near, scene.fog.far] = fog;
   rimUniforms.uRimColor.value.set(rim);
   heroRimUniforms.uRimColor.value.set(heroRim);
+  rimUniforms.uRimStrength.value = rimStrength;
+  heroRimUniforms.uRimStrength.value = heroRimStrength;
+  lighting.setAmbient(ambient);
   post.setGrade(grade);
 }
 

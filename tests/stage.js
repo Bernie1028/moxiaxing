@@ -86,6 +86,17 @@ const TESTS = {
     assert.deepEqual(await evaluate(`${round}; ${round}`), before);
   },
 
+  '土坡的每個頂點都有朝向（少了會讓整個畫面全黑）': async (evaluate) => {
+    for (const id of ['ch1', 'ch2']) {
+      const missing = await evaluate(`goTo('${id}', 12); var missing = 0; Render3D.debugScene().traverse((o) => {
+        if (!o.isMesh || !Array.isArray(o.material)) return;
+        const n = o.geometry.attributes.normal;
+        for (let i = 0; i < n.count; i++) if (!(Math.hypot(n.getX(i), n.getY(i), n.getZ(i)) > 0.01)) missing++;
+      }); missing`);
+      assert.equal(missing, 0, `${id} 有 ${missing} 個頂點沒有朝向`);
+    }
+  },
+
   '指定不存在的景色會說明原因': async (evaluate) => {
     await evaluate(`defineLevel({ ...${JSON.stringify(MINI)}, id: 'lost', scene: 'nowhere' }); 0`);
     await assert.rejects(evaluate("goTo('lost', 12)"), /景色「nowhere」不存在/);

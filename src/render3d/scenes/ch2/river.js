@@ -35,14 +35,14 @@ const NOISE = `
   }`;
 
 export function createRiver(group, land, level) {
-  const lamps = level.props.map((p) => p.tx + 0.5).slice(0, MAX_LAMPS);
+  const lamps = level.props.slice(0, MAX_LAMPS).map((p) => ({ tx: p.tx, x: p.tx + 0.5 }));
   const mat = new THREE.ShaderMaterial({
     uniforms: {
       uTime: windUniforms.uTime,
       uSail: { value: 0 },
       uFog: { value: new THREE.Color() },
       uMoon: { value: 0 }, // 月亮在畫面上的左右方向（相對鏡頭的斜率）
-      uLamps: { value: Array.from({ length: MAX_LAMPS }, (_, i) => lamps[i] ?? -999) },
+      uLamps: { value: Array.from({ length: MAX_LAMPS }, (_, i) => (lamps[i] ? lamps[i].x : -999)) },
     },
     vertexShader: `
       varying vec3 vW; varying float vDepth;
@@ -58,17 +58,17 @@ export function createRiver(group, land, level) {
       ${NOISE}
       void main() {
         float far = smoothstep(16.0, 95.0, vDepth);
-        vec3 c = mix(vec3(0.030, 0.062, 0.088), vec3(0.16, 0.25, 0.31), smoothstep(14.0, 40.0, vDepth));
+        vec3 c = mix(vec3(0.010, 0.024, 0.042), vec3(0.035, 0.068, 0.105), smoothstep(14.0, 40.0, vDepth));
         // 橫向的長水紋：近粗遠細，像乾筆掃過
         vec2 p = vec2(vW.x + uSail + uTime * 0.25, vW.z);
         float w = n2(vec2(p.x * 0.42, p.y * 2.1 - uTime * 0.35)) * 0.6 + n2(vec2(p.x * 1.3 + 7.0, p.y * 5.0 + uTime * 0.5)) * 0.4;
-        c = mix(c, vec3(0.42, 0.55, 0.62), smoothstep(0.60, 0.74, w) * mix(0.55, 0.3, far));
+        c = mix(c, vec3(0.085, 0.14, 0.19), smoothstep(0.60, 0.74, w) * mix(0.55, 0.3, far));
         c *= 1.0 - 0.45 * smoothstep(0.42, 0.28, w);
         // 月光碎影：從月亮正下方一路鋪到眼前
         float side = (vW.x - cameraPosition.x) / max(1.0, cameraPosition.z - vW.z) - uMoon;
         float path = exp(-side * side * 90.0);
         float glint = smoothstep(0.56, 0.7, n2(vec2(p.x * 1.8, p.y * 4.5 + uTime * 0.9)));
-        c += vec3(0.80, 0.88, 0.92) * path * (glint * 0.9 + 0.10);
+        c += vec3(0.80, 0.88, 0.92) * path * (glint * 0.75 + 0.06);
         c = mix(c, uFog, far);
         // 岸上燈火的倒影：只在水邊，隨水紋斷開
         if (vW.z > 0.4) {
@@ -86,6 +86,7 @@ export function createRiver(group, land, level) {
   group.add(mesh);
   return (fog, moonSlope) => {
     mat.uniforms.uSail.value = sail.x;
+    lamps.forEach(({ tx, x }, i) => { mat.uniforms.uLamps.value[i] = x + driftOf(tx); }); // 倒影跟著退走的石岸
     mat.uniforms.uFog.value.copy(fog);
     mat.uniforms.uMoon.value = moonSlope;
   };

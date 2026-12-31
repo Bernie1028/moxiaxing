@@ -3,7 +3,15 @@ bow 骨頭帶著雙臂與弩：x 正值＝弩口朝下。平時壓低，瞄準�
 """
 import bpy
 
-from hero_actions import new_action, pose_key
+from hero_actions import new_action
+from hero_actions import pose_key as hero_pose_key
+
+LEG = 0.83  # 腿比原本短多少；身體上下起伏跟著縮小，腳底才踩得到地
+
+
+def pose_key(arm, frame, pose, root_z=0.0, root_rx=0.0):
+    hero_pose_key(arm, frame, pose, root_z * LEG, root_rx)
+
 
 STAND = {
     'thigh.L': (16, 0, -5), 'shin.L': (-18, 0, 0), 'thigh.R': (-14, 0, 6), 'shin.R': (-10, 0, 0),

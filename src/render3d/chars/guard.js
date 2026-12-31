@@ -6,7 +6,7 @@ import { buildRigid, loadRigid } from './rigid.js';
 import { collectMaterials, setFlash, setDissolve } from '../toon.js';
 import { disposeTree } from '../util.js';
 
-const SCALE = 1.28;
+const SCALE = 1.3;
 const YAW = Math.PI / 2 - 0.6;
 const ATTACK_YAW = Math.PI / 2 - 0.12; // 出招時轉成正側面，矛才會沿著攻擊方向刺出去
 const LUNGE = 0.3; // 突刺時整個身體往前送
@@ -48,7 +48,7 @@ export function createGuard(scene) {
   let last = performance.now();
   let lastAnim = 0;
   const eyeSpot = new THREE.Object3D();
-  eyeSpot.position.set(0, 1.03 * SCALE, 0.2);
+  eyeSpot.position.set(0, 1.2 * SCALE, 0.2);
   root.add(eyeSpot);
   const marker = { obj: eyeSpot, r: 0.3, rgb: '255,80,40', a: 0.55 };
   let markers = [marker];

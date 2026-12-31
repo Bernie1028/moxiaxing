@@ -142,6 +142,8 @@ const SOUNDS = {
   bump: () => tone(420, 0.07, 'triangle', 0.2, -120),
   checkpoint: () => gliss(actx.currentTime, 5, 15, 220, voice.out, 0.1, 0.05),
   clear: () => { gong(actx.currentTime, 0.25, voice.out); gliss(actx.currentTime + 0.3, 5, 20, 220, voice.out, 0.1, 0.06); },
+  // 劍身的刻痕亮起：一聲拉長的清響
+  swordRing: () => { metal(1180, 1.9, 0.1); tone(590, 1.6, 'sine', 0.07, 0, 0.02); },
   pause: () => woodblock(actx.currentTime, 0.15, voice.out),
   // ---- 饕餮 ----
   // 過關餘韻：等過關聲收尾後，遠山傳來一聲低沉的吼
