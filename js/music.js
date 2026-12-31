@@ -121,18 +121,28 @@ function updateBattleLayer(now) {
   battleGain.gain.setTargetAtTime(on ? 1 : 0, now, on ? BATTLE.fadeIn : BATTLE.fadeOut);
 }
 
+// 從標題啟程：一記輕鑼，餘音裡接關卡曲的引子。第一次按鍵才解鎖聲音時，標題曲還沒響過（song 是 null）
+const DEPART_GONG = { volume: 0.2, lead: 0.4 };
+const departing = (want) => want === 'field' && (Music.song === 'title' || (Music.song === null && !G.bossDefeated));
+
 // 每 30 毫秒呼叫一次（initAudio）：把接下來一小段時間的音符排進去
 function scheduleMusic() {
   if (!actx || !Samples.ready || !Tracks.ready) return;
   const now = actx.currentTime;
   const want = pickSong();
-  const playing = G.musicOn && want !== null && !storyHolding() && (G.state === 'play' || G.state === 'title');
+  const hushed = storyHolding() && Story.scene.on !== 'start'; // 終點的演出留白；開場的演出由關卡曲的引子墊底
+  const playing = G.musicOn && want !== null && !hushed && (G.state === 'play' || G.state === 'title');
   updateMusicVolume(playing ? MUSIC_VOLUME : 0);
   updateBattleLayer(now);
   if (want === null) Music.song = Music.score = null;
   // 暫停、倒地時停在原處，回來從同一拍接著演奏
   if (!playing || Music.nextTime < now - 1) Music.nextTime = now + RESTART_DELAY;
   if (!playing) { stopTrack(); return; }
+  if (departing(want)) {
+    gong(now, DEPART_GONG.volume, sfxBus);
+    changeSong(want);
+    Music.nextTime = now + DEPART_GONG.lead;
+  }
   while (Music.nextTime < now + LOOK_AHEAD_SECONDS) {
     changeSong(want);
     const song = Music.score;

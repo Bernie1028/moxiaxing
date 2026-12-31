@@ -31,7 +31,7 @@ export function createStage(scene, level) {
     levelId: level.id,
     look,
     lights: [...props.lights, ...sets.lights, ...extras.flatMap((x) => x.lights || [])],
-    moodAt: createMood(look.moods),
+    moodAt: createMood(look.moods, look.dawn),
     // grid：目前這一局的圖塊
     update(t, camera, mood, grid) {
       terrain.update(t, grid);

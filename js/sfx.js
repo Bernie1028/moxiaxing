@@ -7,9 +7,9 @@ const PITCH_SPREAD = 0.07; // 音高上下浮動的比例，避免連斬聽起�
 const PAN_WIDTH = 0.65; // 畫面最左／最右對應的左右聲道偏移（1 為完全單邊）
 const REPEAT_GAP = 0.035; // 同名音效在這段時間內只播一次（秒），一刀斬到多個敵人時不會爆音
 // 有旋律的音效要保持音準
-const MELODIC = new Set(['ember', 'chain', 'heal', 'rune', 'die', 'checkpoint', 'clear', 'oneUp', 'pause', 'inkFull', 'ambushStart', 'ambushClear']);
+const MELODIC = new Set(['ember', 'chain', 'heal', 'rune', 'die', 'checkpoint', 'clear', 'oneUp', 'pause', 'inkFull', 'ambushStart', 'ambushClear', 'bell', 'bellClear']);
 // 播放時把配樂壓低多久（秒）
-const DUCKING = { heavyHit: 0.16, guardBreak: 0.2, perfectParry: 0.4, bossRoar: 0.8, bossSlam: 0.25, riposte: 0.25, burstCharge: 0.5, burst: 1, bossDie: 1.5, die: 0.8, ambushStart: 0.5, tideRise: 0.8, lampFall: 0.16, ambushClear: 0.6 };
+const DUCKING = { heavyHit: 0.16, guardBreak: 0.2, perfectParry: 0.4, bossRoar: 0.8, bossSlam: 0.25, riposte: 0.25, burstCharge: 0.5, burst: 1, bossDie: 1.5, die: 0.8, ambushStart: 0.5, tideRise: 0.8, lampFall: 0.16, bell: 0.4, bellClear: 3, bellBreak: 0.8, ambushClear: 0.6 };
 
 const OMEN_DELAY = 1.6; // 過關聲收尾後才響（秒）
 
@@ -134,6 +134,15 @@ const SOUNDS = {
   inkBurn: () => { whoosh(0.8, 0.9, 4200, 900); tone(150, 0.4, 'triangle', 0.1, -80); },
   tideRise: () => { tone(48, 1.4, 'sawtooth', 0.18, 16); whoosh(1.4, 1.1, 120, 620); gong(actx.currentTime, 0.18, voice.out); },
   tideDie: () => { whoosh(1.4, 1.3, 2400, 200); tone(120, 1.3, 'sawtooth', 0.14, -80); },
+  // 斬鐘：戰鬥中的鐘聲發悶（低頻、短），最後一鐘才清亮悠長
+  bell: () => { crack(0.3, 900, 0.05); [1, 2.4, 3].forEach((r, i) => tone(98 * r, 1.5 / (i + 1), 'sine', 0.42 / (i + 1), -3)); whoosh(0.3, 0.6, 700, 160); },
+  bellClear: () => { crack(0.3, 2400, 0.04); [[196, 5, 0.3], [470, 4, 0.16], [588, 3.4, 0.12], [1060, 2.4, 0.07], [1570, 1.6, 0.04]].forEach(([f, dur, vol]) => tone(f, dur, 'sine', vol)); },
+  bellBreak: () => { crack(0.7, 800, 0.16); metal(310, 1, 0.16); tone(70, 0.6, 'sine', 0.5, -30); whoosh(0.4, 1.6, 2400, 200); },
+  iceBreak: () => { crack(0.4, 3200, 0.07); [2300, 3100, 2700].forEach((f, i) => tone(f, 0.12, 'triangle', 0.08, -500, i * 0.04)); },
+  // 雪嶺的風與雪
+  gust: () => whoosh(0.9, 0.7, 260, 1300),
+  snowBreak: () => { whoosh(0.2, 1.3, 1800, 300); tone(120, 0.16, 'sine', 0.3, -50); },
+  crumble: () => { crack(0.2, 1600, 0.05); whoosh(0.3, 0.7, 900, 200); },
   // 圍攻戰：封場兩記大鼓加鑼；清場鑼聲後琴音上行
   ambushStart: () => { [0, 0.16].forEach((d) => bigDrum(actx.currentTime + d, 0.32, voice.out)); gong(actx.currentTime + 0.16, 0.2, voice.out); },
   ambushClear: () => { gong(actx.currentTime, 0.2, voice.out); gliss(actx.currentTime + 0.12, 5, 14, 220, voice.out, 0.1, 0.045); },
@@ -162,6 +171,8 @@ const SOUNDS = {
   bossInhale: () => whoosh(1.5, 0.8, 2600, 250),
   bossBite: () => { crack(0.45, 1600, 0.05); tone(180, 0.16, 'square', 0.28, -110); whoosh(0.12, 1.4, 2500, 600); },
   bossSpit: () => { whoosh(0.24, 0.9, 500, 1900); tone(300, 0.2, 'triangle', 0.12, 300); },
+  wingBeat: () => { whoosh(0.34, 1.2, 240, 900); tone(70, 0.24, 'sine', 0.24, -24); },
+  gale: () => { whoosh(0.3, 1.1, 900, 4200); metal(1500, 0.12, 0.03); },
   bossHit: () => { SOUNDS.hit(); tone(140, 0.22, 'square', 0.12, -70); tone(60, 0.3, 'sine', 0.35, -20); },
   bossDie: () => { gong(actx.currentTime, 0.4, voice.out); tone(130, 2.2, 'sawtooth', 0.2, -95); whoosh(2, 1, 1400, 120); },
 };

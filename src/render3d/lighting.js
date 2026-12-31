@@ -3,6 +3,8 @@ import * as THREE from 'three';
 
 const POOL_SIZE = 6;          // 固定數量：避免光源數變動造成 shader 重新編譯
 
+const GROUND_FOCUS = 6; // 一般關卡鏡頭看的高度
+
 export function createLighting(scene) {
   const hemi = new THREE.HemisphereLight('#9a90c8', '#8a6a42', 1.1); // 暗部偏藍紫，和夕陽的暖色對比
   scene.add(hemi);
@@ -48,20 +50,24 @@ export function createLighting(scene) {
 
   // sources：props 登記的光源；選離鏡頭最近的幾盞實際點亮
   // mood：這一段的天色（見 mood.js）；燈籠在天色越暗的段落越亮
-  function update(t, focusX, sources, heroPos, bossInfo, mood) {
+  function update(t, focus, sources, heroPos, bossInfo, mood) {
+    const focusX = focus.x;
+    // 往上爬的關卡：日光跟著升高，光源也依上下距離挑選
+    const tall = level.top < 0;
+    const lift = tall ? Math.max(0, focus.y - GROUND_FOCUS) : 0;
     hemi.color.copy(mood.hemi);
     hemi.groundColor.copy(mood.bounce);
     hemi.intensity = mood.hemiI;
     sun.color.copy(mood.sun);
     sun.intensity = mood.sunI;
     rim.color.copy(mood.rim);
-    sun.position.set(focusX + 24, 13, 12); // 太陽壓低：影子拉長
-    sun.target.position.set(focusX, 4, -2);
-    rim.position.set(focusX + 20, 14, -24);
-    rim.target.position.set(focusX, 4, 0);
+    sun.position.set(focusX + 24, 13 + lift, 12); // 太陽壓低：影子拉長
+    sun.target.position.set(focusX, 4 + lift, -2);
+    rim.position.set(focusX + 20, 14 + lift, -24);
+    rim.target.position.set(focusX, 4 + lift, 0);
     const active = sources
       .filter((s) => !s.active || s.active())
-      .map((s) => ({ s, d: Math.abs(s.pos.x - focusX) }))
+      .map((s) => ({ s, d: Math.abs(s.pos.x - focusX) + (tall ? Math.abs(s.pos.y - focus.y) : 0) }))
       .filter((o) => o.d < 26)
       .sort((a, b) => a.d - b.d);
     pool.forEach((l, i) => {

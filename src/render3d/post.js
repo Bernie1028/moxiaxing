@@ -19,6 +19,7 @@ export const POST_LEVELS = [
   { ao: true, tilt: true, bloom: 0.32 }, // 高
   { ao: true, tilt: true, bloom: 0.34 }, // 極致
 ];
+const SKY_FOCUS = { center: 0.55, half: 0.42 }; // 對付會飛的凶獸時的清楚範圍（0 畫面底、1 頂）
 const AO_RADIUS = 0.6;
 const AO_INTENSITY = 0.85;
 const BLOOM_RES = new THREE.Vector2(512, 288);
@@ -74,6 +75,12 @@ export function createPost(renderer, scene, camera) {
   // 移軸景深：上下兩條帶漸漸模糊、中間一條清楚，像拍攝精緻的微縮模型；水平、垂直各模糊一次
   const tiltH = new ShaderPass(TiltShiftShader);
   const tiltV = new ShaderPass(TiltShiftShader);
+  // 對付會飛的凶獸時，清楚的範圍往上擴到整個天空
+  const focusRange = { center: tiltH.uniforms.uFocus.value, half: tiltH.uniforms.uBand.value };
+  const setSkyward = (k) => [tiltH, tiltV].forEach(({ uniforms }) => {
+    uniforms.uFocus.value = lerp(focusRange.center, SKY_FOCUS.center, k);
+    uniforms.uBand.value = lerp(focusRange.half, SKY_FOCUS.half, k);
+  });
   composer.addPass(tiltH);
   composer.addPass(tiltV);
   const bloom = new UnrealBloomPass(BLOOM_RES, 0.32, 0.5, 0.78);
@@ -110,6 +117,7 @@ export function createPost(renderer, scene, camera) {
       grade.uniforms.uHigh.value.set(...high);
       grade.uniforms.uSaturation.value = saturation;
     },
+    setSkyward,
     render(t) {
       grade.uniforms.uTime.value = t * 0.01;
       composer.render();

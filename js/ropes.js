@@ -37,7 +37,7 @@ function resetRopes() {
   G.ropeWait = 0;
 }
 
-const keepCutRopes = () => { G.ropesKept = new Set(G.ropes.filter((r) => r.cut).map((r) => r.id)); };
+const keepCutRopes = () => { G.ropesKept = new Set([...G.ropes.filter((r) => r.cut).map((r) => r.id), ...openedBells()]); };
 
 function layBridge(r, down) {
   for (let x = r.span[0]; x <= r.span[1]; x++) level.grid[GROUND_TOP][x] = down ? '=' : '.';
@@ -87,7 +87,7 @@ function updateRopes() {
   }
   const pending = (r) => (r.type === 'lamp' ? inkPending(r) : !r.cut || (r.type === 'bridge' && r.t < ROPE.bridgeFall));
   const waiting = G.ropes.some((r) => WAITED.has(r.type) && r.box && pending(r) && Math.abs(r.box.x - G.player.x) < ROPE_NEAR);
-  G.ropeWait = waiting ? G.ropeWait + 1 : 0;
+  G.ropeWait = waiting || bellWaiting(G.player) ? G.ropeWait + 1 : 0;
 }
 
 function updateBridge(r) {

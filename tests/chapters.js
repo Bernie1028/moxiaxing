@@ -53,12 +53,24 @@ const TESTS = {
   },
 
   '最後一章過關後按繼續是重玩同一章': () => {
-    const g = open(withSave({ chapter: 'ch3', records: { ch1: CH1_DONE, ch2: CH1_DONE } }));
+    const g = open(withSave({ chapter: 'ch4', records: { ch1: CH1_DONE, ch2: CH1_DONE, ch3: CH1_DONE } }));
     g.press('Enter', 1);
     g.finish();
     g.press('Enter', 1);
-    assert.equal(g.at(), 'play,ch3,ch3');
-    assert.equal(g.saved().chapter, 'ch3');
+    assert.equal(g.at(), 'play,ch4,ch4');
+    assert.equal(g.saved().chapter, 'ch4');
+  },
+
+  '第三章過關後直接進第四章；早就過了第三章的存檔也能選到第四章': () => {
+    const g = open(withSave({ chapter: 'ch3', records: { ch1: CH1_DONE, ch2: CH1_DONE } }));
+    assert.equal(g.run('nextChapter()'), null);
+    g.press('Enter', 1);
+    g.finish();
+    g.press('Enter');
+    assert.equal(g.at(), 'play,ch4,ch4');
+    const old = open(withSave({ chapter: 'ch3', records: { ch1: CH1_DONE, ch2: CH1_DONE, ch3: CH1_DONE } }));
+    old.press('ArrowRight');
+    assert.equal(old.at(), 'title,ch4,ch4');
   },
 
   '第二章過關後直接進第三章；早就過了第二章的存檔也能選到第三章': () => {

@@ -66,7 +66,7 @@ function groundFlora(group, land) {
   const grass = [];
   const flowers = [];
   land.tops.forEach((top, x) => {
-    if (top < 0) return;
+    if (top === null) return;
     const y = LH - top;
     const zone = land.zoneAt(x);
     for (let k = 0; k < 5; k++) {
@@ -206,7 +206,7 @@ const LITTER_PER_COLUMN = 4;
 function leafLitter(group, land) {
   const list = [];
   land.tops.forEach((top, x) => {
-    if (top < 0) return;
+    if (top === null) return;
     const zone = land.zoneAt(x);
     for (let k = 0; k < LITTER_PER_COLUMN; k++) {
       list.push({

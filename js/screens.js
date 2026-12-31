@@ -3,24 +3,28 @@
 // 共同規則：一個大字主題、一個下一步（按鍵或點畫面都能繼續），「回標題」放在角落。
 const breathe = () => 0.82 + 0.18 * Math.sin(G.frame * 0.06); // 「下一步」文字緩慢明滅
 
-function drawTitle() {
-  text('墨俠行', VW / 2, 92, 74);
-  seal('俠', VW / 2 + 128, 112, 17);
-  drawChapterPick();
-  faded(breathe(), () => text('啟 程', VW / 2, 212, 20));
+const drawTitle = () => drawTitleText(1);
+
+// alpha：啟程時整組淡去（depart.js）
+function drawTitleText(alpha) {
+  faded(alpha, () => { text('墨俠行', VW / 2, 92, 74); seal('俠', VW / 2 + 128, 112, 17); });
+  drawChapterPick(alpha);
+  faded(alpha * breathe(), () => text('啟 程', VW / 2, 212, 20));
 }
 
 // 解鎖第二章後才出現：目前的章節與最佳評等，左右有章節可換的那一側畫箭頭
 const PICK = { y: 166, edge: 34, arrowY: 135, arrow: 9 };
-function drawChapterPick() {
+function drawChapterPick(alpha) {
   const sides = [-1, 1].filter(chapterBeside);
   if (!sides.length) return;
-  text(`${level.chapter}　${level.title}`, VW / 2, PICK.y, 17);
   const best = recordOf(level.id);
-  if (best && best.bestGrade) seal(best.bestGrade, VW / 2 + 92, PICK.y, 16);
+  faded(alpha, () => {
+    text(`${level.chapter}　${level.title}`, VW / 2, PICK.y, 17);
+    if (best && best.bestGrade) seal(best.bestGrade, VW / 2 + 92, PICK.y, 16);
+  });
   for (const dir of sides) {
     const x = dir < 0 ? SAFE.l + PICK.edge : VW - SAFE.r - PICK.edge;
-    faded(breathe(), () => arrow(x, PICK.arrowY, PICK.arrow, dir));
+    faded(alpha * breathe(), () => arrow(x, PICK.arrowY, PICK.arrow, dir));
   }
 }
 

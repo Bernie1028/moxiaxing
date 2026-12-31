@@ -33,6 +33,7 @@ export function createCamera() {
   const camera = new THREE.PerspectiveCamera(FOV, 16 / 9, 0.5, 900);
   const closeup = { mix: 0, x: 0, y: 0, dist: DIST };
   const focus = new THREE.Vector3();
+  const titlePose = { x: 0, y: 0, dist: DIST }; // 標題畫面最後的鏡位，啟程時從這裡滑到主角（js/depart.js）
   let debug = null; // 除錯：臨時把鏡頭推近到指定位置
   const follow = { x: null, y: null }; // 平滑後的取景中心（2D 像素座標）
   const smooth = (prev, target, k) => (prev === null ? target : lerp(prev, target, k));
@@ -63,6 +64,10 @@ export function createCamera() {
     return Math.max(ARENA_PULLBACK, needHalfW / halfWAtOne);
   }
 
+  // 對付會飛的凶獸時鏡頭往上抬，頭頂上方也要看得清楚（0～1）
+  let skyward = 0;
+  const viewUp = () => (bossActive() && bossKind(G.boss).viewUp) || 0;
+
   // 拉近後的取景中心：跟著角色移動，並限制在關卡範圍內（不露出關卡外）
   let lastPlayer = null;
   let scenic = 1; // 看風景時的拉遠倍率（story.js）
@@ -84,9 +89,11 @@ export function createCamera() {
       follow.y = null;
       lastPlayer = p;
     }
-    const wantY = p && G.state !== 'title' ? lerp(p.prevY, p.y, alpha) + p.h / 2 - halfH * PLAYER_BELOW_CENTER : G.camY + VH / 2;
+    skyward = fresh ? 0 : lerp(skyward, viewUp() ? 1 : 0, ease(ARENA_EASE, dt));
+    const lift = viewUp() * skyward * TILE; // 和場地拉遠一起慢慢抬上去
+    const wantY = p && G.state !== 'title' ? lerp(p.prevY, p.y, alpha) + p.h / 2 - halfH * PLAYER_BELOW_CENTER - lift : G.camY + VH / 2;
     follow.x = smooth(follow.x, clamp(targetX(cam2D, alpha), halfW, level.width * TILE - halfW), ease(FOLLOW_X, dt));
-    follow.y = smooth(follow.y, clamp(wantY, halfH, LH * TILE - halfH), ease(FOLLOW_Y, dt));
+    follow.y = smooth(follow.y, clamp(wantY, level.top * TILE + halfH, LH * TILE - halfH), ease(FOLLOW_Y, dt));
     return { x: follow.x / TILE, y: wy(follow.y), pull };
   }
 
@@ -114,10 +121,12 @@ export function createCamera() {
     closeup.mix = lerp(closeup.mix, target ? 1 : 0, storyHolding() ? STORY_CLOSEUP_EASE : CLOSEUP_EASE);
     if (target) Object.assign(closeup, { x: target.x, y: target.y, dist: target.dist });
     const m = closeup.mix;
-    const x = lerp(baseX, closeup.x, m);
-    const y = lerp(baseY, closeup.y, m);
+    const glide = G.state === 'title' ? 1 : departGlide(alpha);
+    const x = lerp(titlePose.x, lerp(baseX, closeup.x, m), glide);
+    const y = lerp(titlePose.y, lerp(baseY, closeup.y, m), glide);
     const baseDist = (DIST * pull) / zoom();
-    const dist = lerp(baseDist, closeup.dist, m) * (1 - PUNCH_ZOOM * G.punch * G.punch);
+    const dist = lerp(titlePose.dist, lerp(baseDist, closeup.dist, m), glide) * (1 - PUNCH_ZOOM * G.punch * G.punch);
+    if (G.state === 'title') Object.assign(titlePose, { x, y, dist });
     const shake = G.shake > 0 ? G.shake * 0.045 : 0;
     const sx = (G.frame % 2 ? 1 : -1) * shake;
     const sy = (Math.floor(G.frame / 2) % 2 ? 1 : -1) * shake * 0.5;
@@ -145,5 +154,5 @@ export function createCamera() {
     debug = px === undefined ? null : { x: wx(px), y: wy(py), dist };
   }
 
-  return { camera, update, project, snap, setDebug };
+  return { camera, update, project, snap, setDebug, skyward: () => skyward };
 }

@@ -1,37 +1,27 @@
 'use strict';
-// ===== 魔王戰：劍塚前的凶獸「饕餮」 =====
-// 《山海經》：羊身人面，其目在腋下，虎齒人爪。造型取青銅器饕餮紋。
-// 招式：蠻牛衝撞、鯨吞（吸入＋咬合）、躍擊（落地衝擊波）；半血後狂暴，追加吐焰。
-const BOSS = { hp: 26, hitInv: 8, w: 52, h: 44, grav: 0.35, introFrames: 170, points: 5000 };
-// [一般, 狂暴]
-const BOSS_TIMING = {
-  idle: [50, 28],
-  windCharge: [44, 30],
-  chargeSpeed: [5.2, 6.4],
-  stunned: [56, 38],
-  inhale: [96, 112],
-  pull: [1.0, 1.3],
-  bite: [14, 14],
-  biteRecover: [56, 40],
-  windLeap: [28, 20],
-  land: [42, 26],
-  windSpit: [28, 26],
-};
-const BOSS_PATTERNS = [['charge', 'inhale', 'leap'], ['charge', 'spit', 'inhale', 'leap', 'spit']];
+// ===== 魔王戰的共用規則：登場、血量、狂暴、場地、飛行物、碰撞與擊破 =====
+// 每隻凶獸的數值與招式各自一檔（js/bosses/），登記在 BOSSES；關卡資料的 boss.type 就是這裡的名稱。
+//   hp、w、h　血量與碰撞範圍　　timing　各招式的格數或速度 [一般, 狂暴]　　states　狀態 → 每格做什麼（必須有 idle）
+//   patterns　出招順序 [一般, 狂暴]，內容是狀態名稱
+//   shots　飛行物：move 每格怎麼飛、reflects 彈刀後會不會飛回去、dmg 傷害　　shotHint　第一次放出時的提示
+// 以下可省略：strike(b) 招式的攻擊範圍與傷害　body(b) 身體的碰撞範圍　flying(b) 目前是否不受重力　onBell(b) 聽到鐘聲　viewUp 會飛的凶獸：鏡頭往上抬幾格　ash 倒下時的碎屑顏色
+const BOSSES = {};
+const BOSS = { hitInv: 8, grav: 0.35, introFrames: 170, points: 5000 };
 const EMPTY_CTRL = { left: false, right: false, jump: false, jumpPressed: false, run: false, attackPressed: false, attack: false };
 
-const bossEnraged = (b) => b.hp <= BOSS.hp / 2;
-const timing = (b, key) => BOSS_TIMING[key][bossEnraged(b) ? 1 : 0];
-const INHALE_STREAKS = 2; // 吸氣時每格產生的氣流線數
+const bossKind = (b) => BOSSES[b.type];
+const bossEnraged = (b) => b.hp <= b.maxHp / 2;
+const timing = (b, key) => bossKind(b).timing[key][bossEnraged(b) ? 1 : 0];
 // 關卡可以沒有魔王（level.boss 為 null）：這時 G.boss 也是 null，終點一開始就開放
 const bossActive = () => G.bossStarted && !G.bossDefeated;
 const goalOpen = () => !level.boss || G.bossDefeated;
 const bossIntroLock = () => !!G.boss && G.boss.state === 'intro';
 
 function makeBoss(def) {
+  const { w, h, hp } = BOSSES[def.type];
   return {
-    x: def.tx * TILE, y: (def.ty + 1) * TILE - BOSS.h, w: BOSS.w, h: BOSS.h,
-    vx: 0, vy: 0, hp: BOSS.hp, hpTrail: BOSS.hp, trailDelay: 0,
+    type: def.type, x: def.tx * TILE, y: (def.ty + 1) * TILE - h, w, h,
+    vx: 0, vy: 0, hp, maxHp: hp, hpTrail: hp, trailDelay: 0,
     state: 'dormant', t: 0, anim: 0, facing: -1, flash: 0, inv: 0, step: 0,
     onGround: true, targetX: 0, shots: 0, afterimages: [], enraged: false,
   };
@@ -46,8 +36,10 @@ function faceToward(b, x) {
   b.facing = x > b.x + b.w / 2 ? 1 : -1;
 }
 
-function mouthPoint(b) {
-  return { x: b.facing > 0 ? b.x + b.w + 6 : b.x - 6, y: b.y + 18 };
+// 輪到的下一招
+function nextMove(b) {
+  const pattern = bossKind(b).patterns[bossEnraged(b) ? 1 : 0];
+  return pattern[b.step++ % pattern.length];
 }
 
 // ---------- 登場 ----------
@@ -68,132 +60,32 @@ function startBossFight() {
   SFX.bossRumble();
 }
 
-// 第一次放出震波或火球時提示可以斬破
+// 第一次放出飛行物時提示可以斬破
 function hintParry() {
   if (G.parryHinted) return;
   G.parryHinted = true;
-  G.toast = { text: '揮刀可斬飛火', life: 170 };
+  G.toast = { text: bossKind(G.boss).shotHint, life: 170 };
 }
 
-// ---------- 各狀態行為 ----------
+function addBossShot(shot) {
+  hintParry();
+  G.bossShots.push(shot);
+}
+
+// ---------- 每隻凶獸都有的狀態 ----------
 const BOSS_STATES = {
   intro(b) {
     if (b.t === 70) { SFX.bossRoar(b.x + b.w / 2); feel(FEEL.bossRoar); }
     if (b.t >= BOSS.introFrames) setBossState(b, 'idle');
   },
-  idle(b, p) {
-    faceToward(b, p.x + p.w / 2);
-    const dist = Math.abs(p.x + p.w / 2 - (b.x + b.w / 2));
-    b.vx = dist > 60 ? b.facing * (bossEnraged(b) ? 0.8 : 0.5) : 0;
-    if (b.vx !== 0 && b.anim % 28 === 0) {
-      feel(FEEL.bossStep);
-      puff(b.x + b.w / 2 + b.facing * 14, b.y + b.h, 4);
-      SFX.bossStep(b.x + b.w / 2);
-    }
-    if (b.t < timing(b, 'idle')) return;
-    const pattern = BOSS_PATTERNS[bossEnraged(b) ? 1 : 0];
-    const next = pattern[b.step % pattern.length];
-    b.step++;
-    setBossState(b, { charge: 'windCharge', inhale: 'inhale', leap: 'windLeap', spit: 'windSpit' }[next]);
-  },
-  windCharge(b, p) {
-    b.vx = 0;
-    if (b.t === 1) { faceToward(b, p.x + p.w / 2); SFX.bossCharge(b.x + b.w / 2); }
-    if (b.t % 8 === 0) puff(b.facing > 0 ? b.x + 4 : b.x + b.w - 4, b.y + b.h, 3);
-    if (b.t >= timing(b, 'windCharge')) { setBossState(b, 'charge'); SFX.bossDash(b.x + b.w / 2); }
-  },
-  charge(b) {
-    b.vx = b.facing * timing(b, 'chargeSpeed');
-    if (b.t % 2 === 0) b.afterimages.push({ x: b.x, y: b.y, life: 10 });
-    const hitWall = (b.facing > 0 && b.x + b.w >= arenaRight() - 1) || (b.facing < 0 && b.x <= arenaLeft() + 1);
-    if (hitWall || b.t > 90) {
-      feel(FEEL.bossCrash);
-      SFX.bossSlam(b.x + b.w / 2);
-      for (let i = 0; i < 14; i++) sparkle(b.facing > 0 ? b.x + b.w : b.x, b.y + Math.random() * b.h, 1, '#8a7e6c', null);
-      setBossState(b, 'stunned');
-    }
-  },
-  stunned(b) {
-    b.vx *= 0.8;
-    if (b.t >= timing(b, 'stunned')) setBossState(b, 'idle');
-  },
-  inhale(b, p) {
-    b.vx = 0;
-    if (b.t === 1) { faceToward(b, p.x + p.w / 2); SFX.bossInhale(b.x + b.w / 2); }
-    const m = mouthPoint(b);
-    // 吸入：把前方的主角往嘴裡拉（走路能勉強抵抗，跑步或跳開較安全）
-    const dx = m.x - (p.x + p.w / 2);
-    if (Math.sign(dx) === -b.facing && Math.abs(dx) < 260 && b.t > 12) {
-      pullPlayer(p, Math.sign(dx) * timing(b, 'pull'));
-    }
-    // 吸氣氣流：米白的長條速度線往嘴部收束，在秋色背景上清楚可見，玩家看得出「正在被吸」
-    const side = b.facing;
-    for (let i = 0; i < INHALE_STREAKS; i++) {
-      const sx = m.x + side * (50 + Math.random() * 140);
-      const sy = m.y + (Math.random() - 0.5) * 80;
-      const life = 20;
-      spawnParticle({
-        kind: 'streak', x: sx, y: sy, vx: (m.x - sx) / life, vy: (m.y - sy) / life, life,
-        color: '#f1e8d2', glow: '241,232,210', size: 3,
-      });
-    }
-    if (b.t >= timing(b, 'inhale')) { setBossState(b, 'bite'); SFX.bossBite(b.x + b.w / 2); feel(FEEL.bossBite); }
-  },
-  bite(b) {
-    if (b.t >= timing(b, 'bite')) setBossState(b, 'biteRecover');
-  },
-  biteRecover(b) {
-    if (b.t >= timing(b, 'biteRecover')) setBossState(b, 'idle');
-  },
-  windLeap(b, p) {
-    b.vx = 0;
-    if (b.t === 1) SFX.bossCharge(b.x + b.w / 2);
-    b.targetX = p.x + p.w / 2;
-    if (b.t >= timing(b, 'windLeap')) {
-      faceToward(b, b.targetX);
-      b.vy = -7.4;
-      b.vx = clamp((b.targetX - (b.x + b.w / 2)) / 42, -4.5, 4.5);
-      b.onGround = false;
-      setBossState(b, 'leap');
-    }
-  },
-  leap(b) {
-    if (b.t > 4 && b.onGround) {
-      b.vx = 0;
-      feel(FEEL.bossLand);
-      SFX.bossSlam(b.x + b.w / 2);
-      spawnShock(b, -1);
-      spawnShock(b, 1);
-      puff(b.x + b.w / 2, b.y + b.h, 10);
-      setBossState(b, 'land');
-    }
-  },
-  land(b) {
-    if (b.t >= timing(b, 'land')) setBossState(b, 'idle');
-  },
-  windSpit(b, p) {
-    b.vx = 0;
-    if (b.t === 1) faceToward(b, p.x + p.w / 2);
-    if (b.t >= timing(b, 'windSpit')) { b.shots = 0; setBossState(b, 'spit'); }
-  },
-  spit(b) {
-    if (b.t % 14 === 1 && b.shots < 3) {
-      const m = mouthPoint(b);
-      hintParry();
-      G.bossShots.push({ kind: 'flame', x: m.x - 5, y: m.y - 5, w: 10, h: 10, vx: b.facing * (1.6 + b.shots * 0.7), vy: -3.2, bounces: 0, life: 260 });
-      b.shots++;
-      SFX.bossSpit(b.x + b.w / 2);
-    }
-    if (b.t > 50) setBossState(b, 'idle');
-  },
   dying(b) {
     b.vx = 0;
-    // 墨散：身體化為大小不一的墨點，向上飄散成灰燼（夾雜少量青銅碎屑）
+    // 墨散：身體化為大小不一的墨點，向上飄散成灰燼（夾雜少量碎屑）
     if (b.t % 2 === 0) {
       for (let i = 0; i < 4; i++) {
         spawnParticle({
           x: b.x + Math.random() * b.w, y: b.y + Math.random() * b.h, vx: (Math.random() - 0.5) * 1.4, vy: -0.5 - Math.random() * 1.8,
-          drag: 0.975, life: 60 + Math.random() * 40, color: Math.random() < 0.2 ? '#9aa86a' : '#141218', size: 2 + Math.floor(Math.random() * 3),
+          drag: 0.975, life: 60 + Math.random() * 40, color: Math.random() < 0.2 ? bossKind(b).ash : '#141218', size: 2 + Math.floor(Math.random() * 3),
         });
       }
     }
@@ -203,16 +95,11 @@ const BOSS_STATES = {
   dead() {},
 };
 
-function spawnShock(b, dir) {
-  const x = dir > 0 ? b.x + b.w : b.x - 12;
-  hintParry();
-  G.bossShots.push({ kind: 'shock', x, y: arenaGround() - 10, w: 12, h: 10, vx: dir * (bossEnraged(b) ? 3.4 : 2.8), vy: 0, life: 200 });
-}
-
 // ---------- 每幀更新 ----------
 function bossPhysics(b) {
   if (b.state === 'intro' || b.state === 'dying' || b.state === 'dead') return;
-  b.vy = Math.min(b.vy + BOSS.grav, 8);
+  const { flying } = bossKind(b);
+  if (!flying || !flying(b)) b.vy = Math.min(b.vy + BOSS.grav, 8);
   moveBody(b);
   const left = arenaLeft();
   const right = arenaRight();
@@ -239,7 +126,9 @@ function updateBoss() {
   b.t++;
   b.anim++;
   updateBossHp(b);
-  BOSS_STATES[b.state](b, p);
+  const { states, fx } = bossKind(b);
+  (states[b.state] || BOSS_STATES[b.state])(b, p);
+  if (fx && fx[b.state] && b.t > 0) fx[b.state](b); // 招式的粒子與震動
   bossPhysics(b);
   if (!b.enraged && bossEnraged(b) && b.state !== 'dying') {
     b.enraged = true;
@@ -252,15 +141,8 @@ function updateBossShots() {
   if (!G.boss) return;
   const ground = arenaGround();
   for (const s of G.bossShots) {
-    if (s.kind === 'flame' && !s.reflected) {
-      s.vy += 0.16;
-      if (s.y + s.h >= ground && s.vy > 0) {
-        s.y = ground - s.h;
-        s.vy = s.bounces < 2 ? -s.vy * 0.62 : 0;
-        s.bounces++;
-      }
-      if (G.frame % 3 === 0) spawnParticle({ x: s.x + 5, y: s.y + 5, vy: -0.4, life: 16, color: '#7ee0a0', size: 1, glow: '120,230,160' });
-    }
+    const { move } = bossKind(G.boss).shots[s.kind];
+    if (move && !s.reflected) move(s, ground);
     s.x += s.vx;
     s.y += s.vy;
     s.life--;
@@ -268,7 +150,7 @@ function updateBossShots() {
   G.bossShots = G.bossShots.filter((s) => !s.dead && s.life > 0 && s.x > arenaLeft() - 20 && s.x < arenaRight() + 20);
 }
 
-// 吸力推移主角：不穿過地形，也不離開魔王場地
+// 吸力、風力推移主角：不穿過地形，也不離開魔王場地
 function pullPlayer(p, dx) {
   const nx = clamp(p.x + dx, arenaLeft(), arenaRight() - p.w);
   const edge = dx > 0 ? nx + p.w - 0.01 : nx;
@@ -306,12 +188,7 @@ function finishBoss(b) {
   SFX.checkpoint();
 }
 
-function biteBox(b) {
-  if (b.state !== 'bite' || b.t > 8) return null;
-  return { x: b.facing > 0 ? b.x + b.w - 8 : b.x - 40, y: b.y - 6, w: 48, h: b.h + 6 };
-}
-
-// 彈開的火球直線飛回魔王身上
+// 彈開的飛行物直線飛回魔王身上
 function reflectShot(s) {
   const b = G.boss;
   const dx = b.x + b.w / 2 - (s.x + s.w / 2);
@@ -323,6 +200,7 @@ function reflectShot(s) {
 }
 
 function checkBossShots(p, box) {
+  const { shots } = bossKind(G.boss);
   for (const s of G.bossShots) {
     if (s.reflected) {
       if (!overlap(s, G.boss)) continue;
@@ -332,7 +210,7 @@ function checkBossShots(p, box) {
     }
     if (box && overlap(box, s) && inParryWindow(p)) {
       parryEffect(s.x + s.w / 2, s.y + s.h / 2, p.facing);
-      if (s.kind === 'flame') reflectShot(s);
+      if (shots[s.kind].reflects) reflectShot(s);
       else s.dead = true;
       continue;
     }
@@ -345,23 +223,18 @@ function checkBossShots(p, box) {
     }
     if (!overlap(p, s) || untouchable(p)) continue;
     s.dead = true;
-    if (!damagePlayer(DAMAGE[s.kind] || DAMAGE.shock, s.x + s.w / 2)) return false;
+    if (!damagePlayer(shots[s.kind].dmg, s.x + s.w / 2)) return false;
   }
   return true;
 }
 
-// 衝撞時低頭前壓：身體判定的上緣壓低，長按跳躍就能越過
-const CHARGE_DUCK = 12;
-function bossBodyBox(b) {
-  return b.state === 'charge' ? { x: b.x, y: b.y + CHARGE_DUCK, w: b.w, h: b.h - CHARGE_DUCK } : b;
-}
-
 function checkBossBody(p, box) {
   const b = G.boss;
-  const body = bossBodyBox(b);
+  const kind = bossKind(b);
+  const body = kind.body ? kind.body(b) : b;
   if (b.state === 'intro' || b.state === 'dying' || b.state === 'dead') return true;
-  const bite = biteBox(b);
-  if (bite && overlap(p, bite) && !damagePlayer(DAMAGE.bite, b.x + b.w / 2)) return false;
+  const strike = kind.strike && kind.strike(b);
+  if (strike && overlap(p, strike.box) && !damagePlayer(strike.dmg, b.x + b.w / 2)) return false;
   if (box && !p.hitIds.has('boss') && overlap(box, b)) {
     p.hitIds.add('boss');
     p.landed = true;

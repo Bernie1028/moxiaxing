@@ -74,7 +74,8 @@ export function createClouds(scene) {
         const g = item.group;
         const x = lerp(pl.prevX, pl.x, alpha);
         if (!item.cloud) {
-          g.position.set(wx(x + pl.w / 2), wy(pl.y), 0);
+          const shake = pl.worn > 0 && !pl.gone ? Math.sin(t * 1.9) * 0.04 : 0; // 快垮的雪簷會抖
+          g.position.set(wx(x + pl.w / 2) + shake, wy(pl.y) + shake * 0.5, 0);
           continue;
         }
         g.position.set(wx(x), wy(pl.y) - TOP + Math.sin(t * 0.05 + pl.phase) * 0.04, 0);

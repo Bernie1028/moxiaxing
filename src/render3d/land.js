@@ -16,19 +16,20 @@ const EDGE_DEPTH = 2; // 坑緣崩落起伏只影響後方約兩格
 const PIT_BACKDROP_Z = -12; // 坑洞上方是平台與銅錢的路線，後面的樹往後推，背景才素淨
 const SET_CLEARANCE = 5; // 樹退到佈景後方多遠
 
-// 每一欄的地面頂端列（沒有地面為 -1）
+// 每一欄的地面頂端列（沒有地面為 null；往上爬的關卡會有負數列）
 // decks：這些範圍由景色自己蓋（棧橋、石岸、船），不畫成土坡
-function columnTops({ width, grid }, decks) {
+function columnTops({ width, top, grid }, decks) {
+  const rows = rowNumbers(top);
   const built = (tx) => decks.some((d) => tx >= d.from && tx <= d.to);
-  return Array.from({ length: width }, (_, tx) => (built(tx) ? -1 : grid.findIndex((row) => row[tx] === '#')));
+  return Array.from({ length: width }, (_, tx) => (built(tx) ? null : rows.find((ty) => grid[ty][tx] === '#') ?? null));
 }
 
 // 所有坑洞 { x0, x1, rim }：x0～x1 是坑口左右緣、rim 是坑後緣平均高度
 function findPits(tops) {
   const pits = [];
   for (let x = 1; x < tops.length; x++) {
-    if (tops[x] >= 0 || tops[x - 1] < 0) continue;
-    const end = tops.findIndex((top, i) => i > x && top >= 0);
+    if (tops[x] !== null || tops[x - 1] === null) continue;
+    const end = tops.findIndex((top, i) => i > x && top !== null);
     if (end > 0) pits.push({ x0: x, x1: end, rim: Math.min(LH - tops[x - 1], LH - tops[end]) - RIM_DROP });
   }
   return pits;

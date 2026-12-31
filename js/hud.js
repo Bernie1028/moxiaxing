@@ -36,6 +36,7 @@ function drawHUD() {
 }
 
 function drawPlay() {
+  drawDepart();
   if (storyHolding()) { drawStory(); return; }
   const left = SAFE.l + HP_BAR.x;
   drawBurst();
@@ -46,20 +47,18 @@ function drawPlay() {
   drawChain();
   drawBoss();
   if (!Story.scene) drawActionHint(); // 看字幕時不出操作提示
-  drawToast();
+  if (!titleFading()) drawToast(); // 等標題字退完才出章名
   drawStory();
 }
 
-// ---------- 劇情字幕：一次最多兩行，第二行稍後浮現；dark 期間整個畫面是黑的 ----------
-const CAPTION = { size: 13.5, y: 206, darkY: 128, line: 21, fadeIn: 26, fadeOut: 34, darkFade: 80 };
+// ---------- 劇情字幕：一次最多兩行，第二行稍後浮現 ----------
+const CAPTION = { size: 13.5, y: 206, line: 21, fadeIn: 26, fadeOut: 34 };
 function drawStory() {
   const { scene, t, cut } = Story;
   if (!scene) return;
-  const dark = scene.dark ? clamp((scene.dark - t) / CAPTION.darkFade, 0, 1) : 0;
-  if (dark > 0) wash(dark);
   const kept = 1 - cut / STORY.cut;
   for (const card of scene.cards) {
-    const middle = card.y || (card.until <= scene.dark ? CAPTION.darkY : CAPTION.y);
+    const middle = card.y || CAPTION.y;
     const top = middle - ((card.text.length - 1) * CAPTION.line) / 2;
     card.text.forEach((str, i) => {
       const since = t - card.at - i * card.gap;
@@ -190,8 +189,8 @@ function drawBoss() {
   const x = (VW - BOSS_BAR.w) / 2;
   const enraged = bossEnraged(b) && b.state !== 'dying';
   const color = enraged && Math.sin(G.frame * 0.25) > 0 ? '#ee6a44' : VERMILION;
-  text('饕餮', VW / 2, BOSS_BAR.y - 16, 17);
-  inkGauge(x, BOSS_BAR.y, BOSS_BAR.w, BOSS_BAR.h, { ratio: b.hp / BOSS.hp, trail: b.hpTrail / BOSS.hp, color });
+  text(bossKind(b).name, VW / 2, BOSS_BAR.y - 16, 17);
+  inkGauge(x, BOSS_BAR.y, BOSS_BAR.w, BOSS_BAR.h, { ratio: b.hp / b.maxHp, trail: b.hpTrail / b.maxHp, color });
 }
 
 // 登場時的大字名號（重試時 G.bossTitle 為 0，不再出現）
@@ -200,7 +199,7 @@ function drawBossName() {
   if (G.bossTitle <= 0) return;
   const shown = BOSS_TITLE.total - G.bossTitle - BOSS_TITLE.delay;
   faded(Math.min(shown / 25, G.bossTitle / 40), () => {
-    text('饕 餮', VW / 2, 50, 56);
+    text([...bossKind(G.boss).name].join(' '), VW / 2, 50, 56);
     if (level.boss.epithet) text(level.boss.epithet, VW / 2, 92, CAPTION.size);
   });
 }

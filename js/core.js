@@ -75,7 +75,9 @@ const G = {
   ropesKept: new Set(), // 抵達驛站時已斬斷的繩索，失手重來時不還原
   tide: null, // 追來的墨潮（tide.js）
   tideDone: false,
-  ropeWait: 0, // 在繩索旁停留幾格了
+  bells: [], // 可以敲響的鐘（bells.js）
+  snow: { balls: [], waits: [] }, // 滾下來的雪球與各個源頭的倒數（snow.js）
+  ropeWait: 0, // 在繩索或鐘旁停留幾格了
   bossTitle: 0,
 };
 

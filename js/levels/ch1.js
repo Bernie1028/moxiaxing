@@ -43,11 +43,10 @@ defineLevel({
   // 劇情：主角要把四十個被墨塗掉的名字送回雪嶺；劍塚的劍就是名冊
   story: [
     {
-      id: 'ch1-開場', on: 'start', hold: true, frames: 600, dark: 400,
-      shot: { at: 'hero', up: 5, dist: 22, until: 420 }, // 從遠山緩降到主角
+      id: 'ch1-開場', on: 'start', hold: true, frames: 440, ink: 235, // 鏡頭從標題畫面一路滑到主角（depart.js）
       cards: [
-        { at: 20, until: 310, gap: 110, text: ['雪嶺名冊，四十人被墨塗去。', '墨乾之後，爬出了獸。'] },
-        { at: 400, until: 590, text: ['他去劍塚，取回那些名字。'] },
+        { at: 46, until: 276, gap: 74, text: ['雪嶺名冊，四十人被墨塗去。', '墨乾之後，爬出了獸。'] },
+        { at: 292, until: 432, text: ['他去劍塚，取回那些名字。'] },
       ],
     },
     { id: 'ch1-荒村', on: 'cleared', after: '荒村', frames: 240, cards: [{ at: 50, until: 235, text: ['四十人的家，在這裡。'] }] },

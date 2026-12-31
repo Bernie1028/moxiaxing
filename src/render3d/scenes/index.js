@@ -2,9 +2,10 @@
 import ch1 from './ch1/index.js';
 import ch2 from './ch2/index.js';
 import ch3 from './ch3/index.js';
+import ch4 from './ch4/index.js';
 import plain from './plain.js';
 
-const SCENES = { ch1, ch2, ch3, plain };
+const SCENES = { ch1, ch2, ch3, ch4, plain };
 const DEFAULT_SCENE = 'plain';
 
 export function sceneOf(level) {

@@ -7,7 +7,7 @@ const { loadGame, ROOT } = require('./game.js');
 
 const FIELDS = ['hitstop', 'slowmo', 'shake', 'punch'];
 const CLEAR = 'Object.assign(G, { hitstop: 0, slowmo: 0, shake: 0, punch: 0 });';
-const SOURCES = fs.readdirSync(path.join(ROOT, 'js')).filter((f) => f.endsWith('.js'))
+const SOURCES = fs.readdirSync(path.join(ROOT, 'js'), { recursive: true }).filter((f) => f.endsWith('.js'))
   .map((name) => ({ name, code: fs.readFileSync(path.join(ROOT, 'js', name), 'utf8') }));
 const game = loadGame();
 const json = (code) => JSON.parse(game.run(`JSON.stringify(${code})`));

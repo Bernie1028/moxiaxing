@@ -97,7 +97,7 @@ const TESTS = {
   },
 
   '土坡的每個頂點都有朝向（少了會讓整個畫面全黑）': async (evaluate) => {
-    for (const id of ['ch1', 'ch2', 'ch3']) {
+    for (const id of ['ch1', 'ch2', 'ch3', 'ch4']) {
       const missing = await evaluate(`goTo('${id}', 12); var missing = 0; Render3D.debugScene().traverse((o) => {
         if (!o.isMesh || !Array.isArray(o.material)) return;
         const n = o.geometry.attributes.normal;

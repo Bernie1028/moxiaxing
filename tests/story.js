@@ -18,9 +18,26 @@ const TESTS = {
     g.run("startNewRun(); before = JSON.stringify(G.enemies); Input.down.ArrowRight = true; step(300);");
     assert.ok(g.run("storyHolding() && G.runFrames === 0 && G.time === level.timeLimit && G.toast === null && JSON.stringify(G.enemies) === before"));
     assert.equal(g.run('G.player.x'), g.run('level.start.tx * TILE + 3'));
-    g.run('step(310);');
+    g.run('step(150);');
     assert.ok(g.run("!storyHolding() && G.toast.text === '楓林晚照' && G.runFrames > 0"));
     assert.deepEqual(g.seen(), ['ch1-開場']);
+  },
+
+  '從標題啟程：鏡頭一路滑到主角才結束演出；看過或跳過時很快就位': () => {
+    const start = "setState('title'); step(5); Input.pressed.Enter = true; step(1);";
+    const g = open('ch1');
+    g.run(start);
+    assert.ok(g.run('storyHolding() && departGlide(1) < 0.01 && titleFading()'));
+    g.run('step(150);');
+    assert.ok(g.run('departGlide(1) > 0.3 && departGlide(1) < 0.8 && !titleFading() && Depart.ink === 1'));
+    g.run('while (storyHolding()) { glideAt = departGlide(1); inkAt = Depart.ink; step(1); }');
+    assert.ok(g.run('glideAt === 1 && inkAt === 0'));
+    const skip = open('ch1');
+    skip.run(`${start} step(60); Input.pressed.Enter = true; step(50);`);
+    assert.ok(skip.run('!storyHolding() && departGlide(1) === 1 && Depart.ink === 0 && G.runFrames > 40'));
+    const again = open('ch1', ['ch1-開場']);
+    again.run(`${start} step(50);`);
+    assert.ok(again.run('departGlide(1) === 1 && Depart.ink === 0 && G.runFrames > 45'));
   },
 
   '按鍵可以跳過，但剛開始的連按不算，也不會順便起跳': () => {
@@ -66,8 +83,8 @@ const TESTS = {
     }
   },
 
-  '三章從頭玩到尾都過得了關，每一段都播得到，重玩不再播': () => {
-    for (const id of ['ch1', 'ch2', 'ch3']) {
+  '四章從頭玩到尾都過得了關，每一段都播得到，重玩不再播': () => {
+    for (const id of ['ch1', 'ch2', 'ch3', 'ch4']) {
       const g = open(id);
       const play = () => {
         g.run(`startNewRun(); for (let n = 0; n < ${MAX_FRAMES} && G.state !== 'clear'; n++) { if (!storyHolding()) botStep(); else Input.pressed = Object.create(null); G.player.inv = 2; G.lives = 9; update(); }`);

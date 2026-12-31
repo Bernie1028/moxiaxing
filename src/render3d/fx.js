@@ -177,6 +177,9 @@ export function createBossFx(scene) {
   const flameCoreMat = new THREE.MeshBasicMaterial({ color: '#ffe8a0' });
   const coneGeo = new THREE.ConeGeometry(0.14, 0.6, 5);
   const coneMat = new THREE.MeshLambertMaterial({ color: '#3a5a48', emissive: '#1a2a20' }); // 震波碎岩：青銅色
+  // 風刃：迎著飛行方向的一彎白月牙
+  const galeGeo = new THREE.TorusGeometry(0.42, 0.09, 6, 18, Math.PI);
+  const galeMat = new THREE.MeshBasicMaterial({ color: '#e8f4ff', transparent: true, opacity: 0.95 });
   const shotMeshes = [];
   scene.add(line, ring, pool, pillar, wall);
 
@@ -184,7 +187,9 @@ export function createBossFx(scene) {
     let m = shotMeshes[i];
     if (m && m.userData.kind !== kind) { scene.remove(m); m = null; }
     if (!m) {
-      if (kind === 'flame') {
+      if (kind === 'gale') {
+        m = new THREE.Mesh(galeGeo, galeMat);
+      } else if (kind === 'flame') {
         m = new THREE.Group();
         const outer = new THREE.Mesh(flameGeo, flameOuterMat);
         outer.scale.setScalar(1.35);
@@ -253,7 +258,7 @@ export function createBossFx(scene) {
     const b = G.boss;
     const groundY = b ? wy((level.boss.ty + 1) * TILE) : 0; // 沒有魔王的關卡用不到
     const pulse = 0.5 + 0.5 * Math.sin(t * 0.5);
-    line.visible = !!b && b.state === 'windCharge';
+    line.visible = !!b && (b.state === 'windCharge' || b.state === 'windSwoop');
     wall.visible = line.visible;
     if (line.visible) {
       const x0 = wx(b.facing > 0 ? b.x + b.w : b.x);
@@ -273,7 +278,7 @@ export function createBossFx(scene) {
       red.opacity = 0.4 + pulse * 0.5;
       warnMat.opacity = 0.45 + pulse * 0.5;
     }
-    pool.visible = !!b && b.state === 'intro';
+    pool.visible = !!b && b.type === 'taotie' && b.state === 'intro';
     if (pool.visible) {
       const s = Math.min(1, b.t / 40) * 2.6 + 0.4;
       pool.scale.set(s, s * 0.6, 1);
@@ -282,7 +287,14 @@ export function createBossFx(scene) {
     updateBarriers(t, glows);
     G.bossShots.forEach((s, i) => {
       const m = shotMesh(i, s.kind);
-      if (s.kind === 'flame') {
+      if (s.kind === 'gale') {
+        const x = s.x + s.w / 2;
+        const y = s.y + s.h / 2;
+        m.position.set(wx(x), wy(y), Z.fx);
+        m.rotation.z = Math.atan2(-s.vy, s.vx) - Math.PI / 2;
+        glows.add(x, y, Z.fx, 13, '170,215,255', 0.7);
+        for (let k = 1; k <= 4; k++) glows.add(x - s.vx * k * 2.4, y - s.vy * k * 2.4, Z.fx, 10 - k * 1.6, '190,225,255', 0.5 - k * 0.1);
+      } else if (s.kind === 'flame') {
         m.position.set(wx(s.x + s.w / 2), wy(s.y + s.h / 2), Z.fx);
         glows.add(s.x + s.w / 2, s.y + s.h / 2, Z.fx, 14, '90,230,170', 0.8);
         glows.add(s.x + s.w / 2, s.y + s.h / 2, Z.fx, 6, '255,230,160', 0.9);

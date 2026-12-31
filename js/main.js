@@ -69,6 +69,8 @@ function spawnActors() {
   clearStory();
   G.arrows = [];
   resetRopes();
+  resetBells();
+  resetSnow();
   resetTide();
   G.enemies = level.spawns.filter((s) => !(station && station.calm && s.tx < station.tx)).map(makeEnemy);
   G.pickups = [];
@@ -96,7 +98,7 @@ function resetGame() {
   G.ambushCleared = new Set();
   G.ropesKept = new Set();
   G.embers = level.embers.map(makeEmber);
-  G.totalEmbers = G.embers.length + level.grid.flat().filter((c) => c === '?').length;
+  G.totalEmbers = G.embers.length + rowNumbers(level.top).flatMap((ty) => level.grid[ty]).filter((c) => c === '?').length;
   G.particles = [];
   G.popups = [];
   G.toast = null;
@@ -128,14 +130,19 @@ function updatePlay() {
   if (pausePressed()) { SFX.pause(); setState('paused'); return; }
   // 命中停頓：整個世界凍結數幀，打擊才有「咬住」的手感
   if (tickFreeze()) return;
+  updateDepart();
   if (updateStory()) return; // 停住操作的劇情
   // 魔王登場演出期間鎖住操作
   const c = bossIntroLock() ? EMPTY_CTRL : readControls();
   updateHints(c);
   updatePlatforms();
+  updateCrumbles();
   updatePlayer(G.player, c);
+  updateWinds(G.player);
   updateEnemies();
+  updateSnowballs();
   updateArrows();
+  updateBells();
   updateRopes();
   updateTide();
   updateAmbush();
@@ -234,7 +241,7 @@ const TITLE_IGNORES = new Set([...KEYS.music, ...KEYS.pause, 'KeyQ', 'Backquote'
 const anyKeyPressed = () => Object.keys(Input.pressed)
   .some((k) => !TITLE_IGNORES.has(k) && !/^(Meta|Control|Alt|Shift)/.test(k));
 
-const TITLE_PAN = { from: 40, range: 520 }; // 標題背景左右平移的範圍（像素）
+const TITLE_PAN = { from: 40, range: 220 }; // 標題背景左右平移的範圍（像素）；不離主角太遠，啟程時鏡頭才滑得過去
 // 有其他章節可選時，左右鍵換章；否則和其他鍵一樣直接開始
 function browsePressed() {
   const dir = (wasPressed(KEYS.right) || Input.padPressed.right ? 1 : 0) - (wasPressed(KEYS.left) || Input.padPressed.left ? 1 : 0);
@@ -246,11 +253,12 @@ function updateTitle() {
   G.camX = TITLE_PAN.from + (Math.sin(G.frame * 0.003) * 0.5 + 0.5) * range;
   const dir = browsePressed();
   if (dir) browseChapter(dir);
-  else if (startPressed() || anyKeyPressed()) startNewRun();
+  else if (startPressed() || anyKeyPressed()) departFromTitle();
 }
 
 // 回標題時就重設關卡：標題背景不殘留上一局（已頂的方塊、倒地的主角），開始時也不必再建一次
 function backToTitle() {
+  clearDepart();
   resetGame();
   setState('title');
 }

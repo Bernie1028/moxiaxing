@@ -17,6 +17,7 @@
 |---|---|
 | `zones` | 由左到右的分段：`from`、`to` 範圍；`maple`、`pine`、`bare` 楓樹、松樹、枯樹的密度（0～1）；`leaves` 樹葉顏色編號（`vegetation.js` 的 `AUTUMN`）；`ground` 地面與草的染色；`hills` 遠處山坡樹叢的顏色 |
 | `moods` | 天色關鍵點：鏡頭走到 `x` 時的天空（`sky` 由天頂到地平線五色）、霧、光色與強度、燈籠亮度，兩點之間漸變。只寫一個就是整關同一種天色 |
+| `dawn` | 日出後的天色，寫法和 `moods` 的一個點相同；敲響最後一鐘（`G.goalLit`）後約 4 秒漸變過去（可省略） |
 | `sets` | 建築與殘骸：位置 `x`、`z`、轉向 `ry`、大小 `s`、佔地半寬 `half`（樹會避開）、`light` 燈光、`haze` 染淡；`build` 用 `sets/pieces.js` 的部件組裝 |
 | `chasms` | 由左到右各個坑的岩壁：`rim`、`rock` 顏色、`strata` 岩層、`build` 專屬細節。數量不足時沿用最後一個，空陣列則用一般土石 |
 | `fields` | 遠處成片長草：`x`、`w` 寬、`z`、`color` |
@@ -32,7 +33,7 @@
 | `tone` | 整體色調：`fog: [近, 遠]`、`rim` 與 `heroRim` 輪廓光顏色、`rimStrength` 與 `heroRimStrength` 輪廓光強度（夜景要調高，深色人物才看得清楚）、`ambient: { color, intensity }` 環境光、`grade` 調色（`low` 暗部、`high` 亮部、`saturation` 飽和度增減） |
 | `water` | `true` 時不畫坑壁與深淵：坑裡是水面（自己在 `flora`、`backdrop` 或 `extras` 裡建），或像第三章是自己蓋的地窖 |
 | `decks` | 由景色自己蓋平台的範圍：`from`、`to`（格）。這些地方不畫土坡，**要自己蓋出頂面 y=3 的地面** |
-| `soil` | 土坡染色：`grass`、`dry`、`earth`、`face`（可用大於 1 的 `THREE.Color`），以及崖邊草簾 `fringe: { base, light, dark, edge }` |
+| `soil` | 土坡染色：`grass`、`dry`、`earth`、`face`（可用大於 1 的 `THREE.Color`）、`wall`（回傳正面貼圖的函式，可省略）、`mist: true`（崖底淡進雲海，數值由景色寫進 `seaMist.js` 的 `mistUniforms`），以及崖邊草簾 `fringe: { base, light, dark, edge }` |
 | `ownBlocks` | `true` 時石磚 `B` 與木板 `=` 由景色在 `extras` 裡自己畫（第三章的糧袋與橫樑），位置讀 `level.grid`，頂面高度要和圖塊一致 |
 | `platform` | 取代祥雲的移動平台 `(寬幾格)`，回傳 3D 物件，原點在板面中央上緣 |
 | `drift` | `(tx) => 位移`：那一格的燈與驛站旗目前要左右移多遠（第二章離岸時用） |

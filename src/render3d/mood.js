@@ -11,9 +11,23 @@ const parse = (m) => ({
 });
 
 // 回傳 (x) => 天色；每格重複使用同一份物件，避免一直產生垃圾
-export function createMood(moods) {
+// dawn：終點亮起後慢慢轉成的天色（第四章的日出），可省略
+const DAWN_STEP = 1 / 240; // 約 4 秒天亮
+export function createMood(moods, dawn = null) {
+  const morning = dawn && parse(dawn);
+  let risen = 0;
   const points = moods.map(parse);
   const mood = parse(moods[0]);
+  let lastFrame = 0;
+  function brighten() {
+    const steps = clamp(G.frame - lastFrame, 0, 10);
+    lastFrame = G.frame;
+    risen = G.goalLit ? Math.min(1, risen + steps * DAWN_STEP) : 0;
+    if (!risen) return;
+    COLOR_KEYS.forEach((key) => mood[key].lerp(morning[key], risen));
+    NUMBER_KEYS.forEach((key) => { mood[key] = THREE.MathUtils.lerp(mood[key], morning[key], risen); });
+    mood.sky.forEach((c, n) => c.lerp(morning.sky[n], risen));
+  }
   return (x) => {
     let i = 0;
     while (i < points.length - 2 && x > points[i + 1].x) i++;
@@ -23,6 +37,7 @@ export function createMood(moods) {
     COLOR_KEYS.forEach((key) => mood[key].lerpColors(a[key], b[key], k));
     NUMBER_KEYS.forEach((key) => { mood[key] = THREE.MathUtils.lerp(a[key], b[key], k); });
     mood.sky.forEach((c, n) => c.lerpColors(a.sky[n], b.sky[n], k));
+    if (morning) brighten();
     return mood;
   };
 }

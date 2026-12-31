@@ -1,5 +1,6 @@
 // ===== 地形：連續地面擠出成圓角土坡（草頂＋土壁＋草簾）；方塊、木棧板、竹樁 =====
 import * as THREE from 'three';
+import { sinkIntoMist } from './seaMist.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { earthTexture, detailTexture, blockTextures, grassFringeTexture, normalMapFrom } from './textures.js';
 
@@ -17,7 +18,7 @@ function runs(tops) {
   const out = [];
   let start = -1;
   for (let x = 0; x <= tops.length; x++) {
-    const has = x < tops.length && tops[x] >= 0;
+    const has = x < tops.length && tops[x] !== null;
     if (has && start < 0) start = x;
     if (!has && start >= 0) { out.push([start, x - 1]); start = -1; }
   }
@@ -83,13 +84,14 @@ function repairNormals(geo) {
 
 function buildGround(group, land, soil) {
   const { tops } = land;
-  const earth = earthTexture();
-  earth.repeat.set(0.25, 0.25);
+  const earth = soil.wall ? soil.wall() : earthTexture(); // 景色可以自帶正面的岩壁貼圖
+  if (!soil.wall) earth.repeat.set(0.25, 0.25);
   const detail = detailTexture();
   detail.repeat.set(0.5, 0.5);
   // 法線貼圖由同一張手繪貼圖推算：地層、小石、草地筆觸在夕陽斜照下有起伏
   const capMat = darkenBelow(new THREE.MeshLambertMaterial({ color: soil.face, map: earth, normalMap: normalMapFrom(earth, 3), normalScale: new THREE.Vector2(1, 1) }), FACE_DARKEN);
   const sideMat = darkenBelow(new THREE.MeshLambertMaterial({ map: detail, vertexColors: true, normalMap: normalMapFrom(detail, 2.5) }), SIDE_DARKEN);
+  if (soil.mist) [capMat, sideMat].forEach(sinkIntoMist);
   for (const [x0, x1] of runs(tops)) {
     const geo = new THREE.ExtrudeGeometry(runShape(tops, x0, x1), {
       depth: DEPTH, bevelEnabled: true, bevelThickness: BEVEL, bevelSize: 0.1, bevelOffset: -0.1, bevelSegments: 3, curveSegments: 3,
@@ -127,7 +129,7 @@ const SIDE_FRINGE_Z = [0.05, -0.95];
 function buildFringe(group, land, soil) {
   const { tops, pits } = land;
   const cols = [];
-  tops.forEach((top, x) => { if (top >= 0) cols.push(x); });
+  tops.forEach((top, x) => { if (top !== null) cols.push(x); });
   const mat = new THREE.MeshLambertMaterial({ map: grassFringeTexture(soil.fringe), alphaTest: 0.45, side: THREE.DoubleSide });
   // 坑洞左右側壁的上緣也垂一排草（沿前後方向），落腳邊緣有一道亮邊
   const sides = pits.flatMap((p) => [[p.x0, 1], [p.x1, -1]].flatMap(([x, dir]) => SIDE_FRINGE_Z.map((z) => ({ x, dir, z }))));
@@ -150,7 +152,7 @@ function buildFringe(group, land, soil) {
 
 function collectBlocks(level) {
   const out = { B: [], rune: [], plank: [], spike: [] };
-  for (let ty = 0; ty < LH; ty++) {
+  for (const ty of rowNumbers(level.top)) {
     for (let tx = 0; tx < level.width; tx++) {
       const c = level.grid[ty][tx];
       if (c === 'B') out.B.push({ tx, ty });

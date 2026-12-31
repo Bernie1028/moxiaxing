@@ -3,11 +3,12 @@
 import * as THREE from 'three';
 import { NOISE_GLSL } from '../../noise.js';
 
-const SIZE = { halfW: 190, near: -122, far: -300 }; // 範圍（世界座標，near 在霧牆後面）
-const GRID = { x: 300, z: 110 };
-const RANGES = 3; // 前後幾重山
-const HEIGHT = { near: 17, far: 39 }; // 最前與最後一重的高度
+// 範圍（世界座標，near 在霧牆後面）、網格、前後幾重山、最前與最後一重的高度、往下沉多少、越後面越淡（air）、谷霧高度、稜線疏密
+const DISTANT = {
+  halfW: 190, near: -122, far: -300, grid: { x: 300, z: 110 }, ranges: 3, height: [17, 39], sink: 1.5, air: [0.12, 0.5], valley: [7, 20], freq: 0.021, shift: 3.4,
+};
 const OCTAVES = 4;
+const SHADE = 0.34; // 背光雪面的亮度比例
 const MOON_DIR = new THREE.Vector3(0.78, 0.42, 0.3).normalize();
 
 function valueNoise(x, y, seed) {
@@ -34,20 +35,20 @@ function ridged(x, y) {
   return sum;
 }
 
-function heightAt(x, z) {
-  const k = (SIZE.near - z) / (SIZE.near - SIZE.far);
-  const range = 0.5 - 0.5 * Math.cos(k * RANGES * Math.PI * 2); // 一重山、一道谷
+function heightAt(o, x, z) {
+  const k = (o.near - z) / (o.near - o.far);
+  const range = 0.5 - 0.5 * Math.cos(k * o.ranges * Math.PI * 2); // 一重山、一道谷
   const warp = (valueNoise(x * 0.02, z * 0.02, 560) - 0.5) * 26; // 山脈不是一排直線
-  const body = ridged((x + warp) * 0.021 + 3.4, z * 0.026);
-  return lerp(HEIGHT.near, HEIGHT.far, k) * (0.12 + 0.88 * range) * body * 1.25 - 1.5;
+  const body = ridged((x + warp) * o.freq + o.shift, z * o.freq * 1.24);
+  return lerp(o.height[0], o.height[1], k) * (0.12 + 0.88 * range) * body * 1.25 - o.sink;
 }
 
-function mountainGeometry() {
-  const geo = new THREE.PlaneGeometry(SIZE.halfW * 2, SIZE.near - SIZE.far, GRID.x, GRID.z);
+function mountainGeometry(o) {
+  const geo = new THREE.PlaneGeometry(o.halfW * 2, o.near - o.far, o.grid.x, o.grid.z);
   geo.rotateX(-Math.PI / 2);
-  geo.translate(0, 0, (SIZE.near + SIZE.far) / 2);
+  geo.translate(0, 0, (o.near + o.far) / 2);
   const pos = geo.attributes.position;
-  for (let i = 0; i < pos.count; i++) pos.setY(i, heightAt(pos.getX(i), pos.getZ(i)));
+  for (let i = 0; i < pos.count; i++) pos.setY(i, heightAt(o, pos.getX(i), pos.getZ(i)));
   geo.computeVertexNormals();
   return geo;
 }
@@ -62,7 +63,8 @@ void main() {
 }`;
 
 // 雪積在平緩處與高處，陡坡露出岩石；法線加上細碎起伏，近看有岩脈
-const FRAG = `
+const f1 = (n) => n.toFixed(2);
+const fragment = (o) => `
 uniform vec3 uFog;
 uniform vec3 uSnow;
 uniform vec3 uShade;
@@ -79,16 +81,18 @@ void main() {
   float light = smoothstep(0.05, 0.85, dot(n, uMoon));
   float snow = smoothstep(0.36, 0.66, n.y + (n2 - 0.5) * 0.42 + vPos.y * 0.006);
   vec3 col = mix(uRock * (0.45 + 0.9 * light), mix(uShade, uSnow, light), snow);
-  float depth = clamp((${SIZE.near.toFixed(1)} - vPos.z) / ${(SIZE.near - SIZE.far).toFixed(1)}, 0.0, 1.0);
-  float air = mix(0.12, 0.5, depth);                       // 越後面越淡
-  float valley = 1.0 - smoothstep(0.0, mix(7.0, 20.0, depth), vPos.y + (n1 - 0.5) * 2.0); // 谷裡的霧
+  float depth = clamp((${f1(o.near)} - vPos.z) / ${f1(o.near - o.far)}, 0.0, 1.0);
+  float air = mix(${f1(o.air[0])}, ${f1(o.air[1])}, depth);                       // 越後面越淡
+  float valley = 1.0 - smoothstep(0.0, mix(${f1(o.valley[0])}, ${f1(o.valley[1])}, depth), vPos.y + (n1 - 0.5) * 2.0); // 谷裡的霧
   gl_FragColor = vec4(mix(col, uFog, max(air, valley)), 1.0);
 }`;
 
-export function createPeaks() {
+// over：改寫 DISTANT 的欄位。tint 的 lit 是受光雪面的顏色，可省略
+export function createPeaks(over = {}) {
+  const o = { ...DISTANT, ...over };
   const material = new THREE.ShaderMaterial({
     vertexShader: VERT,
-    fragmentShader: FRAG,
+    fragmentShader: fragment(o),
     uniforms: {
       uFog: { value: new THREE.Color() },
       uSnow: { value: new THREE.Color('#7083ae') },
@@ -97,7 +101,16 @@ export function createPeaks() {
       uMoon: { value: MOON_DIR },
     },
   });
-  const mesh = new THREE.Mesh(mountainGeometry(), material);
+  const mesh = new THREE.Mesh(mountainGeometry(o), material);
   mesh.frustumCulled = false;
-  return { mesh, tint: (fog) => material.uniforms.uFog.value.copy(fog) };
+  const { uFog, uSnow, uShade } = material.uniforms;
+  return {
+    mesh,
+    tint(fog, lit = null) {
+      uFog.value.copy(fog);
+      if (!lit) return;
+      uSnow.value.copy(lit);
+      uShade.value.copy(lit).lerp(fog, 0.35).multiplyScalar(SHADE);
+    },
+  };
 }

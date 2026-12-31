@@ -6,7 +6,7 @@ import { createPeaks } from './peaks.js';
 import { makeCanvas, radialGlowTexture, smoothTexture } from '../../util.js';
 
 const STARS = 260;
-function createStars() {
+export function createStars() {
   const pos = Float32Array.from({ length: STARS * 3 }, (_, i) => {
     const k = Math.floor(i / 3);
     return [(hash2(k, 301) - 0.5) * 420, 40 + hash2(301, k) * 76, -300][i % 3];
@@ -23,7 +23,7 @@ const VEILS = [
   { z: -320, y: 12, h: 100, opacity: 0.9 }, // 山後的微光：山稜被天色襯出來
   { z: -118, y: -4, h: 24, opacity: 1 }, // 地面到這裡已經完全是霧色
 ];
-function veilTexture() {
+export function veilTexture() {
   const { c, ctx } = makeCanvas(4, 256);
   const g = ctx.createLinearGradient(0, 0, 0, 256);
   for (let i = 0; i <= 8; i++) g.addColorStop(i / 16, `rgba(255,255,255,${THREE.MathUtils.smoothstep(i / 8, 0, 1).toFixed(3)})`);

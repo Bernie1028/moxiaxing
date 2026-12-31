@@ -8,6 +8,9 @@ import { createHeroWithModel } from './chars/heroModel.js';
 import { createWraith, createBrute, preloadWraith } from './chars/wraith.js';
 import { createGuard, preloadGuard } from './chars/guard.js';
 import { createCrow, preloadCrow } from './chars/crow.js';
+import { createQiongqi } from './chars/qiongqi.js';
+import { createBells } from './bells.js';
+import { createSnowballs } from './snow.js';
 import { createTaotie } from './chars/taotie.js';
 import { createArcher, preloadArcher } from './chars/archer.js';
 import { createRopes } from './ropes.js';
@@ -119,7 +122,8 @@ function emitMarkers(glows, markers) {
 
 export function createActors(scene) {
   const hero = createHeroWithModel(scene, createHero);
-  const boss = createTaotie(scene);
+  const bosses = { taotie: createTaotie(scene) }; // 其他凶獸進到牠那一關才建立
+  const createBoss = { qiongqi: createQiongqi };
   preloadWraith();
   preloadGuard();
   preloadCrow();
@@ -137,6 +141,8 @@ export function createActors(scene) {
   const slash = createSlash(scene);
   const ropes = createRopes(scene);
   const tide = createTide(scene);
+  const bells = createBells(scene);
+  const snowballs = createSnowballs(scene);
   const heroLight = new THREE.Vector3();
   let bossLight = null;
 
@@ -185,10 +191,13 @@ export function createActors(scene) {
     const b = G.boss;
     bossLight = null;
     const visible = !!b && b.state !== 'dormant' && b.state !== 'dead';
-    boss.root.visible = visible;
+    for (const model of Object.values(bosses)) model.root.visible = false;
+    if (b) bosses[b.type] ||= createBoss[b.type](scene); // 進關就先備好，登場時才不會頓一下
     if (!visible) return;
+    const boss = bosses[b.type];
+    boss.root.visible = true;
     let py = b.y + b.h;
-    if (b.state === 'intro') py += (1 - Math.min(1, Math.max(0, (b.t - 20) / 110))) * 50;
+    if (boss.risesFromGround && b.state === 'intro') py += (1 - Math.min(1, Math.max(0, (b.t - 20) / 110))) * 50;
     if (b.state === 'dying') py += b.t * 0.08;
     boss.root.position.set(wx(b.x + b.w / 2), wy(py), Z.boss);
     boss.update(b, t);
@@ -207,6 +216,8 @@ export function createActors(scene) {
       clouds.update(alpha, t, glows);
       ropes.update(t, glows);
       tide(t, glows);
+      bells.update(t);
+      snowballs();
       for (const em of G.embers) {
         const y = em.y + 5 + Math.sin(t * 0.08 + em.phase) * 1.5;
         coins.add(em.x + 4, y, t * 0.05 + em.phase);

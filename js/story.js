@@ -59,6 +59,7 @@ const STORY_CUES = {
   light: () => { G.goalLit = true; SFX.swordRing(); },
   omen: () => SFX.omen(),
   burn: () => { G.goalLit = true; SFX.lampFall(); },
+  dawn: () => { G.goalLit = true; }, // 日出由景色處理（src/render3d/mood.js）
 };
 
 function advanceStory(scene) {

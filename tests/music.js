@@ -14,6 +14,9 @@ function musicGame() {
     Tracks.ready = true;
     musicGain = { gain: param() };
     battleGain = { gain: param() };
+    var gongs = 0;
+    nextClip = (name) => name;
+    playClip = (clip) => { if (clip === "gong") gongs++; };
     var played = [];
     var drums = 0;
     playStep = (song, i) => played.push([song.id, i]);
@@ -72,6 +75,19 @@ const TESTS = {
     const end = boss.indexOf(run('SONGS.boss.steps.length') - 1);
     assert.strictEqual(boss[end + 1], run('SONGS.boss.loopStart'));
   },
+  '從標題啟程敲一記鑼就接關卡曲，開場演出中不斷、播完不重頭；終點演出仍留白': () => {
+    const { run, listen } = musicGame();
+    listen(2);
+    run('Story.on = true; Story.seen = new Set(); startNewRun(); G.enemies = [];');
+    const intro = listen(5);
+    assert.ok(run('storyHolding()') && intro.volume > 0 && intro.played.every((p) => p[0] === 'field') && intro.played[0][1] === 0);
+    run('finishHold();');
+    const { played } = listen(3);
+    assert.strictEqual(played[0][1], intro.played[intro.played.length - 1][1] + 1);
+    assert.strictEqual(run('gongs'), 1);
+    run("beginStory(level.story.find((s) => s.on === 'goal'), () => {});");
+    assert.strictEqual(listen(1).volume, 0);
+  },
   '敵人靠近時鼓點淡入，離開後淡出': () => {
     const { run, listen } = musicGame();
     run('startNewRun(); G.enemies = [];');
@@ -94,7 +110,7 @@ const TESTS = {
     const { run, listen } = musicGame();
     run(START_BOSS);
     listen(5.3);
-    run('G.boss.hp = BOSS.hp / 2;');
+    run('G.boss.hp = G.boss.maxHp / 2;');
     const { played } = listen(4);
     const at = played.findIndex((p) => p[0] === 'rage');
     assert.ok(at >= 0 && at <= 8, '一小節內要換段');
@@ -146,7 +162,7 @@ const TESTS = {
     const { run, listen, starts } = trackGame();
     run(START_BOSS);
     listen(20.3);
-    run('G.boss.hp = BOSS.hp / 2;');
+    run('G.boss.hp = G.boss.maxHp / 2;');
     const { played } = listen(3);
     const at = played.findIndex((p) => p[0] === 'rage');
     assert.ok(at >= 0 && at <= 8, '一小節內要換段');

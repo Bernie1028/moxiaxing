@@ -139,6 +139,7 @@ export function createTaotie(scene) {
 
   return {
     root,
+    risesFromGround: true, // 登場時從墨池升起
     markers(b) {
       if (!body || b.state === 'dying') return [];
       const list = b.state === 'stunned' ? [...marks.shoulders] : [...marks.eyes, ...marks.shoulders];

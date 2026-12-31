@@ -105,7 +105,7 @@ const cutout = (map, extra = {}) => new THREE.MeshLambertMaterial({ map, alphaTe
 function bankGrass(group, land) {
   const list = [];
   land.tops.forEach((top, x) => {
-    if (top < 0) return;
+    if (top === null) return;
     for (let k = 0; k < 6; k++) {
       const front = k > 3;
       list.push({

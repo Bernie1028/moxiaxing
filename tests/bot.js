@@ -1,6 +1,7 @@
 // ===== 自動操作的機器人（在遊戲的全域範圍執行）：往右前進、跳坑、搭浮石、斬敵、打魔王 =====
 const Bot = { target: null, jumpHold: 0, tick: 0 };
 const BOT_LOOK = 7; // 往前找幾格內的落腳點
+const BOT_RISE = 3; // 往上爬的關卡：只看比自己高幾格以內的落腳點
 const BOT_SPEED = 2.2; // 估算水平移動的速度（略保守）
 
 function botKeys({ left = false, right = false, jump = false, jumpPress = false, attack = false }) {
@@ -13,8 +14,9 @@ function botKeys({ left = false, right = false, jump = false, jumpPress = false,
 
 // 某一欄可站立的最高處（像素 y；沒有則為 null）
 function botColumnTop(tx) {
-  for (let ty = 0; ty < LH; ty++) if (solidAt(tx, ty) && !solidAt(tx, ty - 1) && ty > 6) return ty * TILE;
-  for (let ty = 0; ty < LH; ty++) if (tileAt(tx, ty) === '=') return ty * TILE;
+  const highest = level.top < 0 ? Math.floor(G.player.y / TILE) - BOT_RISE : 7; // 太高的不算
+  for (let ty = highest; ty < LH; ty++) if (solidAt(tx, ty) && !solidAt(tx, ty - 1)) return ty * TILE;
+  for (let ty = Math.min(0, highest); ty < LH; ty++) if (tileAt(tx, ty) === '=') return ty * TILE;
   return null;
 }
 
@@ -38,7 +40,7 @@ function botLanding(p) {
     const top = botColumnTop(tx);
     if (top !== null && tx * TILE + 6 - right < botRange(p, top)) return { x: tx * TILE + 8 };
   }
-  const near = G.platforms.find((pl) => pl.x + pl.w / 2 > right + 8 && pl.x + 16 - right < botRange(p, pl.y));
+  const near = G.platforms.find((pl) => !pl.gone && pl.x + pl.w / 2 > right + 8 && pl.x + 16 - right < botRange(p, pl.y));
   return near ? { plat: near } : null;
 }
 
@@ -57,16 +59,34 @@ function botCutLamp(p, lamp) {
   return { attack: !p.onGround && p.vy > -2 && p.attack === 0, jump: p.onGround || p.vy < 0, jumpPress: p.onGround };
 }
 
+// 上升風：跳進去，升到比崖頂高再往前
+function botUpdraft(p) {
+  const w = level.winds.find((o) => o.up && p.x + p.w > o.x[0] * TILE - 26 && p.x < (o.x[1] + 1) * TILE + 4);
+  if (!w) return null;
+  const cliff = (w.x[1] + 1) * TILE;
+  let top = level.top;
+  while (!solidAt(w.x[1] + 1, top)) top++;
+  if (p.y + p.h <= top * TILE + 2 && p.x + p.w > cliff - 40) return { right: true, jump: true };
+  if (p.onGround) return windForce(w) === 1 ? { right: true, jump: true, jumpPress: true } : {};
+  const gap = (w.x[0] + 1.5) * TILE - p.x - p.w / 2;
+  const above = p.y + p.h < top * TILE - 4;
+  return { right: above || gap > 6, left: !above && gap < -6, jump: true };
+}
+
 function botTravel(p) {
+  const lifted = botUpdraft(p);
+  if (lifted) return lifted;
   const foot = Math.floor((p.y + p.h - 4) / TILE);
   const front = Math.floor((p.x + p.w + 12) / TILE);
   const blocked = solidAt(front, foot) || tileAt(front, foot) === '^';
-  const foe = G.enemies.some((e) => e.active && !e.dead && e.x - p.x > -6 && e.x - p.x < 44 && Math.abs(e.y - p.y) < 34);
+  const foe = G.snow.balls.some((b) => b.x - p.x < 52 && b.x > p.x && Math.abs(b.y - p.y) < 34) || G.enemies.some((e) => e.active && !e.dead && e.x - p.x > -6 && e.x - p.x < 44 && Math.abs(e.y - p.y) < 34);
   const keys = { right: true, attack: foe && Bot.tick % 5 === 0 };
   const rope = p.onGround && G.ropes.find((r) => (r.type === 'bridge' || r.type === 'boat') && !r.cut && r.box && r.box.x - p.x < 30 && r.box.x > p.x - 6);
   if (rope) return { attack: Bot.tick % 5 === 0 };
   const lamp = G.ropes.find((r) => inkPending(r) && r.box.x - p.x < 30 && r.box.x > p.x - 6);
   if (lamp) return botCutLamp(p, lamp);
+  const bell = G.bells.find((b) => (!b.open && bellX(b) - p.x < 30) || lastBellReady(b));
+  if (bell) return botRing(p, bell);
   if (p.onGround && G.ropes.some((r) => r.type === 'bridge' && r.cut && r.t < 30)) return {}; // 等橋板落下
   if (p.onGround) {
     Bot.target = null;
@@ -83,7 +103,18 @@ function botTravel(p) {
   return { right: ahead > 4, left: ahead < -6, jump: p.vy < 0 };
 }
 
+// 走到鐘旁敲響它；還在搖晃就等
+function botRing(p, bell) {
+  const d = bellX(bell) - p.x - p.w / 2;
+  const near = Math.abs(d) < 22 && p.facing === (Math.sign(d) || 1);
+  return { right: !near && d > 0, left: !near && d <= 0, attack: near && bell.swing === 0 && Bot.tick % 4 === 0 };
+}
+
+const botBells = (p) => G.bells.filter((b) => !b.broken).sort((a, b) => Math.abs(bellX(a) - p.x) - Math.abs(bellX(b) - p.x));
+
 function botFight(p, b) {
+  const airborne = bossKind(b).flying && bossKind(b).flying(b);
+  if (airborne && b.y + b.h < p.y - 24 && botBells(p).length) return botRing(p, botBells(p)[0]);
   const d = b.x + b.w / 2 - p.x - p.w / 2;
   const gap = Math.abs(d) - 31;
   return { right: d > 0 && gap > 8, left: d < 0 && gap > 8, attack: gap < 16 && Bot.tick % 4 === 0 };

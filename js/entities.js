@@ -137,7 +137,7 @@ const makeEnemy = (s) => ({ ...ENEMIES[s.type].make(s), pack: !!s.pack });
 function makePlatform(d) {
   const x0 = d.tx * TILE;
   const x = x0 + (Math.sin(d.phase) * 0.5 + 0.5) * d.range;
-  return { x0, x, prevX: x, y: d.ty * TILE, w: 48, h: 8, range: d.range, speed: d.speed, phase: d.phase, t: 0, dx: 0 };
+  return { x0, x, prevX: x, y: d.ty * TILE, w: 48, h: 8, range: d.range, speed: d.speed, phase: d.phase, t: 0, dx: 0, y0: d.ty * TILE, crumble: d.crumble, worn: 0, gone: 0 };
 }
 
 function makeEmber(d) {
@@ -247,6 +247,7 @@ function landOnPlatforms(p, prevBottom) {
   p.ride = null;
   if (p.vy < 0) return;
   for (const pl of G.platforms) {
+    if (pl.gone) continue;
     const overX = p.x + p.w > pl.x + 1 && p.x < pl.x + pl.w - 1;
     if (overX && prevBottom <= pl.y + 3 && p.y + p.h >= pl.y) {
       p.y = pl.y - p.h;
@@ -501,7 +502,7 @@ function reachStations(p) {
     keepCutRopes();
     SFX.checkpoint();
     sparkle(cp.tx * TILE + 8, (cp.ty + 1) * TILE - 40, 16, '#b8432f', null);
-    G.toast = { text: '抵達驛站', life: 120 };
+    G.toast = { text: level.stationText, life: 120 };
   });
 }
 
@@ -509,6 +510,8 @@ function checkInteractions() {
   const p = G.player;
   if (!checkEnemies(p) || !checkArrows(p)) return;
   checkRopes(p);
+  checkBells(p);
+  if (!checkSnowballs(p)) return;
   if (!checkTide(p)) return;
   confineToArena();
   if (!checkBossInteractions(p)) return;
@@ -519,9 +522,9 @@ function checkInteractions() {
   });
   trackSafeGround(p);
   if (!p.ghost && touchingSpikes(p) && !hitSpikes(p)) return;
-  if (p.y > LH * TILE + 8) { killPlayer(true); return; }
+  if (p.y > LH * TILE + 8 || fellFromHeight(p)) { killPlayer(true); return; }
   reachStations(p);
-  if (goalOpen() && p.x + p.w >= level.goal.tx * TILE - 6) holdStory('goal', reachGoal);
+  if (goalOpen() && !level.bells.some((b) => b.last) && p.x + p.w >= level.goal.tx * TILE - 6) holdStory('goal', reachGoal);
 }
 
 function killPlayer(fell) {

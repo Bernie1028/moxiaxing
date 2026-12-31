@@ -3,7 +3,7 @@
 // 掉坑、尖刺仍是一擊斃命；其餘傷害扣血，血量歸零才失去一條命。重生時血量回滿。
 
 const HEALTH = { max: 28, invFrames: 90, stunFrames: 16, knockVx: 1.8, knockVy: -3.2 };
-const DAMAGE = { enemy: 3, bossBody: 6, bite: 8, shock: 4, flame: 4, spike: 8 };
+const DAMAGE = { enemy: 3, bossBody: 6, bite: 8, spike: 8 };
 // 回氣丹：小兵被擊倒時機率掉落；小顆 +4、大顆 +10
 const PICKUP = { smallChance: 0.3, largeChance: 0.08, small: 4, large: 10, life: 420, grav: 0.25, maxFall: 4, size: 8 };
 const HURT_CTRL = { left: false, right: false, jump: false, jumpPressed: false, run: false, attackPressed: false, attack: false };

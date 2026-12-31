@@ -26,6 +26,10 @@ const FEEL = {
   lampFall: { hitstop: 3, shake: 5 }, // 燈落地燒起來
   brazierFall: { hitstop: 10, slowmo: 40, shake: 10, punch: 1, buzz: 60 }, // 大火盆
   tideRise: { shake: 8 }, // 墨潮湧出
+  bellRing: { hitstop: 5, shake: 5, buzz: 24 }, // 敲響銅鐘
+  snowBreak: { hitstop: 3, shake: 3, buzz: 10 }, // 斬碎雪球
+  iceFall: { shake: 4 }, // 冰柱、冰簾碎裂
+  bellBreak: { hitstop: 12, slowmo: 20, shake: 12, punch: 1, buzz: 60 }, // 窮奇撞毀銅鐘
   hookBite: { shake: 3 }, // 鉤索勾住船舷
   ambushClear: { hitstop: 12, slowmo: 34, punch: 1 }, // 圍攻最後一擊
   // 魔王
@@ -37,6 +41,10 @@ const FEEL = {
   bossStep: { shake: 1.5 },
   bossBite: { shake: 6 },
   bossCrash: { hitstop: 4, shake: 9 }, // 衝撞到牆
+  bossTremble: { shake: 2.5 }, // 怒吼、蓄力、貼地俯衝時持續的顫動
+  bossWing: { shake: 2 }, // 振翅、風刃落地
+  bossGale: { shake: 5, buzz: 10 }, // 射出風刃
+  bossQuake: { hitstop: 5, shake: 15, punch: 1, buzz: 60 }, // 巨獸墜地
   bossLand: { hitstop: 3, shake: 10 },
 };
 const SHAKE_DECAY = 0.5; // 每格減少多少
