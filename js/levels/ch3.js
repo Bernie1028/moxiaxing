@@ -3,7 +3,6 @@
 // 新東西：斬燈（燒開墨牆、燒倒敵人）與墨潮追逐。寫法見 docs/levels.md。
 defineLevel({
   id: 'ch3',
-  draft: true, // 製作中：只能用網址 index.html?level=ch3 進入
   scene: 'ch3',
   chapter: '第三章',
   title: '空倉燈火',

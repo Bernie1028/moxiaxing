@@ -21,7 +21,7 @@ function loadLevel(id) {
   level = buildLevel(def);
 }
 
-// 網址指定的製作中關卡，例如 index.html?level=ch3；沒有或不認得時為 null
+// 網址指定的製作中關卡，例如 index.html?level=ch4；沒有或不認得時為 null
 function draftFromUrl() {
   const id = window.location ? new URLSearchParams(window.location.search).get('level') : null;
   return DRAFTS.some((l) => l.id === id) ? id : null;
