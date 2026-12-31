@@ -4,18 +4,22 @@ import * as THREE from 'three';
 import { SetKit } from '../../sets/kit.js';
 import { createFloors, W } from './floors.js';
 import { createHall } from './hall.js';
-import { createBraziers, createNightYard, makePyre, silo } from './outside.js';
+import { createBraziers, makePyre, silo } from './outside.js';
 import { createRooms } from './rooms.js';
 import { createSacks } from './sacks.js';
+import { createNightYard, yardY } from './yard.js';
 
 const haze = (mix) => ({ color: '#26304a', mix });
 
 const outside = (x, over = {}) => ({
-  x, sky: ['#04070f', '#080e1e', '#101a30', '#1b2944', '#2a3a58'], fog: '#1e2a44', hemi: '#6480b8', bounce: '#1c2030', hemiI: 0.62, sun: '#9db8ec', sunI: 0.95, rim: '#a8c4f4', disc: '#f0f4fc', backdrop: '#6d80a4', lantern: 1, ...over,
+  x, sky: ['#070c18', '#101a30', '#1a2742', '#243350', '#2a3a58'], fog: '#26344f', hemi: '#6480b8', bounce: '#1c2030', hemiI: 0.62, sun: '#9db8ec', sunI: 0.95, rim: '#a8c4f4', disc: '#f0f4fc', backdrop: '#6d80a4', lantern: 1, ...over,
 });
 const inside = (x, over = {}) => ({
   x, sky: ['#050508', '#07070b', '#0a090d', '#0c0b10', '#0e0c10'], fog: '#15100f', hemi: '#8a7c86', bounce: '#4a3626', hemiI: 0.9, sun: '#c0b4b4', sunI: 0.85, rim: '#4a3a30', disc: '#0c0b10', backdrop: '#1c181e', lantern: 1.45, ...over,
 });
+
+// 院子裡的圓倉：越遠越靠近霧色
+const yardSilo = (x, z, r, h) => ({ x, z, y: yardY(z) - 0.05, haze: haze(0.1 - z * 0.014), half: 3, build: (k) => silo(k, r, h) });
 
 // 樑架段的吊板：鐵鍊吊著的木板，緩緩橫移。原點在板面中央上緣
 function hangingBoard(width) {
@@ -49,12 +53,8 @@ export default {
   ],
   decks: [{ from: 9, to: 10 }, { from: 15, to: 18 }, { from: 32, to: 296 }],
   sets: [
-    { x: 3, z: -13, haze: haze(0.28), half: 3, build: (k) => silo(k, 2.3, 3.8) },
-    { x: 12.5, z: -17, haze: haze(0.38), half: 3, build: (k) => silo(k, 2.6, 4.2) },
-    { x: 21, z: -12.5, haze: haze(0.26), half: 3, build: (k) => silo(k, 2.2, 3.6) },
-    { x: 29, z: -20, haze: haze(0.45), half: 3, build: (k) => silo(k, 2.8, 4.4) },
-    { x: -5, z: -20, haze: haze(0.45), half: 3, build: (k) => silo(k, 2.8, 4.6) },
-    { x: 308, z: -22, haze: haze(0.45), half: 3, build: (k) => silo(k, 2.6, 4.2) },
+    yardSilo(3, -13, 2.1, 3.3), yardSilo(12.8, -17.5, 2.4, 3.6), yardSilo(21.4, -13, 2, 3.2), yardSilo(28.6, -20, 2.5, 3.8), yardSilo(-6, -20, 2.5, 3.8),
+    yardSilo(310.5, -15, 2.2, 3.4), yardSilo(318, -20, 2.5, 3.8),
   ],
   chasms: [], fields: [], groves: [], stream: null,
   flora: () => {}, // 官倉院裡不種樹

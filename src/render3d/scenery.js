@@ -126,6 +126,26 @@ export function mistTexture(rgb, alpha) {
   return smoothTexture(c);
 }
 
+// 一條橫向的霧（白色，用的人再染色）：兩端與上下都淡出，中間濃淡不均
+export function mistBandTexture(seed) {
+  const { c, ctx } = makeCanvas(512, 96);
+  for (let i = 0; i < 34; i++) {
+    const x = 60 + hash2(i, seed) * 392;
+    const y = 48 + (hash2(seed, i) - 0.5) * 26;
+    const r = 26 + hash2(i, seed + 3) * 40;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(2.2, 0.55);
+    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
+    g.addColorStop(0, `rgba(255,255,255,0.22)`);
+    g.addColorStop(1, `rgba(255,255,255,0)`);
+    ctx.fillStyle = g;
+    ctx.fillRect(-r, -r, r * 2, r * 2);
+    ctx.restore();
+  }
+  return smoothTexture(c);
+}
+
 // 一層遠山：把貼圖裡的山腳（base）對齊地平線，山不會一半埋在地坪下；山腳再蓋一條霧帶遮住接縫
 const MOUNTAIN_TEX_H = 256;
 const HORIZON_Y = FLOOR_Y - 0.6;

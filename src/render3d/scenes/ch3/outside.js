@@ -1,107 +1,18 @@
-// ===== 倉外：深夜的天、星、覆雪的遠山（他要回去的雪嶺）、一座座圓倉、火盆，與焚燒名冊的終點 =====
+// ===== 倉外的物件：一座座圓倉、火盆，與焚燒名冊的終點（院子、圍牆在 yard.js，天空與遠山在 skyline.js） =====
 import * as THREE from 'three';
-import { backdrop, createSky } from '../../scenery.js';
 import { SetKit } from '../../sets/kit.js';
-import { floorTexture } from '../../textures.js';
-import { makeCanvas, radialGlowTexture, smoothTexture } from '../../util.js';
 import { createFire, flicker } from '../../fire.js';
-import { FLOOR_Y as GROUND_Y } from '../../land.js';
-import { INDOOR, W } from './floors.js';
+import { W } from './floors.js';
 
-const STARS = 260;
-const HIDE_MARGIN = 26; // 走進倉內這麼深之後，倉外完全被牆擋住，整組不畫
-
-// 雪山：稜線反覆折出尖峰與碎岩；向月的一面留白是雪，背月的一面與岩脈用淡墨，山腳化進夜色
-const RIDGES = [
-  { seed: 7, peak: 0.86, rough: 0.6, snow: '#d5e0f6', rock: '#33415f', w: 620, h: 74, z: -230, y: 27, opacity: 0.62 },
-  { seed: 19, peak: 0.5, rough: 0.55, snow: '#8a9cc4', rock: '#1c263f', w: 460, h: 44, z: -150, y: 12, opacity: 0.85 },
-];
-const RIDGE_TEX = { w: 1024, h: 256 };
-// 中點位移：每次對折都加上越來越小的起伏
-function ridgeLine({ seed, peak, rough }) {
-  let pts = Array.from({ length: 9 }, (_, i) => (i % 2 ? peak * (0.7 + hash2(i, seed) * 0.3) : peak * (0.2 + hash2(i, seed) * 0.35)));
-  for (let pass = 0, amp = 0.17 * peak; pts.length < RIDGE_TEX.w / 4; pass++, amp *= rough) {
-    pts = pts.flatMap((v, i) => (i === pts.length - 1 ? [v] : [v, (v + pts[i + 1]) / 2 + (hash2(i, seed + pass * 13 + 5) - 0.5) * amp * 2]));
+const SNOW = '#8f9db8';
+// 倉腳：一圈石基、靠牆的草捆、積雪，讓圓倉長在地上
+function siloFoot(kit, r) {
+  for (let i = 0; i < 18; i++) {
+    const a = (i / 18) * Math.PI * 2;
+    kit.rock(0.34 + hash2(i, 462) * 0.12, i % 3 ? '#5b5f69' : '#4d515b', [Math.cos(a) * r * 1.08, 0.06, Math.sin(a) * r * 1.08], i + 1, 0.7);
   }
-  return (x) => {
-    const k = (x / RIDGE_TEX.w) * (pts.length - 1);
-    const i = Math.max(0, Math.min(pts.length - 2, Math.floor(k)));
-    return (1 - lerp(pts[i], pts[i + 1], k - i)) * RIDGE_TEX.h;
-  };
-}
-// 平滑雜訊：岩脈順著山坡斜斜往下，不是垂直的條紋
-function grain(x, y, seed) {
-  const [i, j] = [Math.floor(x), Math.floor(y)];
-  const ease = (f) => f * f * (3 - 2 * f);
-  const [u, v] = [ease(x - i), ease(y - j)];
-  const at = (a, b) => hash2(a + b * 57, seed + b);
-  return lerp(lerp(at(i, j), at(i + 1, j), u), lerp(at(i, j + 1), at(i + 1, j + 1), u), v);
-}
-function ridgeTexture(o) {
-  const { w, h } = RIDGE_TEX;
-  const { c, ctx } = makeCanvas(w, h);
-  const img = ctx.createImageData(w, h);
-  const rgb = (hex) => [1, 3, 5].map((k) => parseInt(hex.slice(k, k + 2), 16));
-  const [snow, rock] = [rgb(o.snow), rgb(o.rock)];
-  const top = ridgeLine(o);
-  for (let x = 0; x < w; x++) {
-    const y0 = top(x);
-    const slope = THREE.MathUtils.clamp((top(x - 9) - top(x + 9)) / 16, -1, 1); // 正：往右升，背月
-    for (let y = Math.max(0, Math.floor(y0)); y < h; y++) {
-      const d = y - y0;
-      const lean = x + d * slope * -0.9;
-      const vein = grain(lean * 0.07, d * 0.035, o.seed) * 0.65 + grain(lean * 0.2, d * 0.1, o.seed + 9) * 0.35;
-      const lit = 0.62 - slope * 0.3;
-      const k = THREE.MathUtils.smoothstep(vein + lit * 0.55 - d / 130, 0.42, 0.72) * (0.55 + lit * 0.45);
-      const fade = 1 - THREE.MathUtils.smoothstep(y, h * 0.5, h * 0.96); // 山腳化進夜色
-      img.data.set([...rock.map((r, n) => r + (snow[n] - r) * k), 255 * fade * Math.min(1, d + 0.4)], (y * w + x) * 4);
-    }
-  }
-  ctx.putImageData(img, 0, 0);
-  return smoothTexture(c);
-}
-
-function createStars() {
-  const pos = Float32Array.from({ length: STARS * 3 }, (_, i) => {
-    const k = Math.floor(i / 3);
-    return [(hash2(k, 301) - 0.5) * 420, 26 + hash2(301, k) * 90, -300][i % 3];
-  });
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  const stars = new THREE.Points(geo, new THREE.PointsMaterial({ color: '#cfdcff', size: 1.1, map: radialGlowTexture(), transparent: true, opacity: 0.75, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }));
-  stars.frustumCulled = false;
-  return stars;
-}
-
-export function createNightYard(group, land) {
-  const sky = createSky();
-  const far = new THREE.Group();
-  const hills = [];
-  const cx = land.width / 2;
-  for (const o of RIDGES) {
-    const m = backdrop(ridgeTexture(o), o.w, o.h, cx, o.y, o.z, { opacity: o.opacity });
-    far.add(m);
-    hills.push(m);
-  }
-  const stars = createStars();
-  const tex = floorTexture();
-  tex.repeat.set(150, 16);
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(600, 64), new THREE.MeshLambertMaterial({ map: tex, color: new THREE.Color(1.1, 1.3, 1.9) }));
-  floor.rotation.x = -Math.PI / 2;
-  floor.position.set(cx, GROUND_Y, -33.5);
-  floor.receiveShadow = true;
-  far.add(floor, stars);
-  group.add(far);
-  return {
-    sky: sky.tex,
-    update(t, camera, mood) {
-      sky.update(mood.sky);
-      const { x } = camera.position;
-      far.visible = x < INDOOR.from + HIDE_MARGIN || x > INDOOR.to - HIDE_MARGIN;
-      hills.forEach((m) => m.material.color.copy(mood.backdrop));
-      stars.position.x = x * 0.97;
-    },
-  };
+  for (const [a, s] of [[0.55, 1.1], [2.5, 1.5], [1.2, 0.8]]) kit.lathe([[s, 0], [s * 0.7, s * 0.14], [0, s * 0.24]], SNOW, [Math.cos(a) * r * 1.25, -0.04, Math.sin(a) * r * 1.25], 14);
+  for (const [dx, dy, rz] of [[0, 0.3, 0], [0.62, 0.3, 0], [0.3, 0.82, 0.1]]) kit.cyl(0.3, 0.3, 1.1, '#7d7258', [-r * 0.72 + dx, dy, r * 0.95], [Math.PI / 2, 0, rz], 9);
 }
 
 // 圓倉：夯土圓筒、尖頂茅草；原點在地面
@@ -114,6 +25,13 @@ export function silo(kit, r = 2, h = 3.4) {
     kit.beam([Math.cos(a) * r * 0.25, h + r * 1.05, Math.sin(a) * r * 0.25], [Math.cos(a) * r * 1.4, h - 0.18, Math.sin(a) * r * 1.4], 0.05, i % 3 ? '#786d58' : '#5f5645', 4);
   }
   kit.box(0.9, 1.5, 0.2, '#3a2c22', [0, 0.85, r]);
+  // 屋頂背風面的積雪
+  for (let i = 0; i < 9; i++) {
+    const a = 2.3 + i * 0.2;
+    const low = 0.45 + hash2(i, 461) * 0.5;
+    kit.beam([Math.cos(a) * r * 0.2, h + r * 1.12, Math.sin(a) * r * 0.2], [Math.cos(a) * r * 1.4 * low, h + r * 1.2 * (1 - low * 0.86), Math.sin(a) * r * 1.4 * low], 0.13, SNOW, 5);
+  }
+  siloFoot(kit, r);
 }
 
 // 三腳鐵火盆

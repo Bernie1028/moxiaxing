@@ -1,7 +1,7 @@
 // ===== 第二章的背景：月夜、三層水墨遠山（山腳留白成霧）、江霧、飄飛的蘆絮 =====
 import * as THREE from 'three';
-import { addMountainLayer, backdrop, createSky } from '../../scenery.js';
-import { makeCanvas, radialGlowTexture, smoothTexture } from '../../util.js';
+import { addMountainLayer, backdrop, createSky, mistBandTexture } from '../../scenery.js';
+import { radialGlowTexture } from '../../util.js';
 import { createRiver, sail, updateSail } from './river.js';
 
 const MOON = { x: 40, y: 24, z: -300, r: 6.5, follow: 0.95 };
@@ -13,26 +13,6 @@ const MID = { seed: 57, spacing: 120, hMin: 14, hMax: 50, base: 240, top: '#4862
 const NEAR = { seed: 73, spacing: 210, hMin: 12, hMax: 46, base: 244, top: '#2c4258', bottom: 'rgba(100,128,148,0)', rim: 'rgba(220,234,244,0.08)', cun: '#2c3e50', trees: ['#34495c', '#2e4254'] };
 
 const WHITE = new THREE.Color('#ffffff');
-
-// 一條橫向的霧：兩端與上下都淡出，中間濃淡不均
-function mistBandTexture(seed) {
-  const { c, ctx } = makeCanvas(512, 96);
-  for (let i = 0; i < 34; i++) {
-    const x = 60 + hash2(i, seed) * 392;
-    const y = 48 + (hash2(seed, i) - 0.5) * 26;
-    const r = 26 + hash2(i, seed + 3) * 40;
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.scale(2.2, 0.55);
-    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
-    g.addColorStop(0, `rgba(${HAZE},0.22)`);
-    g.addColorStop(1, `rgba(${HAZE},0)`);
-    ctx.fillStyle = g;
-    ctx.fillRect(-r, -r, r * 2, r * 2);
-    ctx.restore();
-  }
-  return smoothTexture(c);
-}
 
 // 江霧：三個深度各幾條，慢慢飄；船走時跟著往後退。以鏡頭為中心循環，走到哪都有
 const MIST_ROWS = [
