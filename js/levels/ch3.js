@@ -7,26 +7,27 @@ defineLevel({
   chapter: '第三章',
   title: '空倉燈火',
   clearText: '一 炬 焚 冊',
-  width: 318,
-  timeLimit: 300,
-  rating: { fastSec: 135, okSec: 210 },
+  width: 388,
+  timeLimit: 315,
+  rating: { fastSec: 145, okSec: 225 },
 
   ambience: [
     { x: 10, wind: 0.6, crickets: 0.35 }, // 倉外
     { x: 36, wind: 0.2 }, // 進倉：聲音一下子悶掉
     { x: 150, wind: 0.12 },
-    { x: 290, wind: 0.3 },
-    { x: 304, wind: 0.7, crickets: 0.3 }, // 出倉
+    { x: 360, wind: 0.3 },
+    { x: 374, wind: 0.7, crickets: 0.3 }, // 出倉
   ],
-  surfaces: [{ from: 0, type: 'grass' }, { from: 32, type: 'wood' }, { from: 297, type: 'grass' }],
+  surfaces: [{ from: 0, type: 'grass' }, { from: 32, type: 'wood' }, { from: 367, type: 'grass' }],
 
   start: { x: 2, y: 13 },
   checkpoint: [
     { x: 99, y: 13, calm: true }, // 帳房圍攻前
     { x: 150, y: 13, calm: true }, // 墨潮前
     { x: 236, y: 13, calm: true }, // 追逐中途
+    { x: 285, y: 13, calm: true }, // 塌倉前
   ],
-  goal: { x: 306, y: 13 },
+  goal: { x: 376, y: 13 },
   tide: { from: 156 }, // 走過這裡，墨潮從身後湧出
 
   story: [
@@ -148,10 +149,26 @@ defineLevel({
       props: [{ type: 'lamp', x: 241, y: 13 }, { type: 'lamp', x: 250, y: 13 }, { type: 'lamp', x: 260, y: 13 }, { type: 'lamp', x: 268, y: 13 }],
     },
     {
+      name: '塌倉', // 在兩座糧堆頂上奔跑，再燒開第三道墨牆、跳過長地窖；掉下去只是變慢，都爬得回來
+      tiles: [
+        { x: [282, 327], y: [14, 16], fill: '#' }, { x: [328, 343], y: 16, fill: '#' }, { x: [344, 351], y: [14, 16], fill: '#' },
+        { x: [292, 293], y: [12, 13], fill: 'B' }, { x: [294, 299], y: [10, 13], fill: 'B' }, { x: 301, y: 9, row: '===' },
+        { x: 305, y: [12, 13], fill: 'B' }, { x: [306, 311], y: [10, 13], fill: 'B' }, { x: [312, 313], y: [12, 13], fill: 'B' },
+        { x: 329, y: 12, row: '===' }, { x: 334, y: 10, row: '====' }, { x: 340, y: 11, row: '===' },
+      ],
+      coins: [{ x: [295, 298], y: 8 }, { x: [301, 303], y: 7 }, { x: [334, 337], y: 8 }],
+      enemies: [{ type: 'blob', x: 324, y: 13 }],
+      ropes: [
+        { type: 'lamp', x: 315, y: [11, 13], at: 317, hang: 8, burns: { x: [320, 321], y: [4, 13] } },
+        { type: 'lamp', x: 347, y: [11, 13], at: 345, hang: 8 }, // 不擋路：斬了能把墨潮攔在身後，從容走到倉門
+      ],
+      props: [{ type: 'lamp', x: 290, y: 13 }, { type: 'lamp', x: 308, y: 9 }, { type: 'lamp', x: 326, y: 13 }, { type: 'lamp', x: 336, y: 15 }],
+    },
+    {
       name: '倉門', // 斬落大火盆：燒退墨潮，也燒開倉門
-      ground: [282, 317],
-      ropes: [{ type: 'lamp', big: true, endsTide: true, x: 292, y: [11, 13], at: 288, hang: 6, burns: { x: [295, 296], y: [2, 13] } }],
-      props: [{ type: 'lamp', x: 283, y: 13 }, { type: 'lamp', x: 300, y: 13 }],
+      ground: [352, 387],
+      ropes: [{ type: 'lamp', big: true, endsTide: true, x: 362, y: [11, 13], at: 358, hang: 6, burns: { x: [365, 366], y: [2, 13] } }],
+      props: [{ type: 'lamp', x: 353, y: 13 }, { type: 'lamp', x: 370, y: 13 }],
     },
   ],
 });

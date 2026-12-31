@@ -2,7 +2,7 @@
 // 欄位說明見 docs/scenes.md。
 import * as THREE from 'three';
 import { SetKit } from '../../sets/kit.js';
-import { createFloors, W } from './floors.js';
+import { createFloors, INDOOR, W } from './floors.js';
 import { createHall } from './hall.js';
 import { createBraziers, makePyre, silo } from './outside.js';
 import { createRooms } from './rooms.js';
@@ -49,12 +49,12 @@ export default {
     inside(124),
     inside(134, { hemi: '#a89060', hemiI: 1.05 }), // 藏糧：滿倉的金黃
     inside(148, { hemi: '#7a86a4', hemiI: 0.75, lantern: 1.2 }), // 空官袍：忽然冷下來
-    inside(160, { hemi: '#80809a', hemiI: 0.82 }), inside(286), outside(300),
+    inside(160, { hemi: '#80809a', hemiI: 0.82 }), inside(INDOOR.to - 10), outside(INDOOR.to + 4),
   ],
-  decks: [{ from: 9, to: 10 }, { from: 15, to: 18 }, { from: 32, to: 296 }],
+  decks: [{ from: 9, to: 10 }, { from: 15, to: 18 }, INDOOR],
   sets: [
     yardSilo(3, -13, 2.1, 3.3), yardSilo(12.8, -17.5, 2.4, 3.6), yardSilo(21.4, -13, 2, 3.2), yardSilo(28.6, -20, 2.5, 3.8), yardSilo(-6, -20, 2.5, 3.8),
-    yardSilo(310.5, -15, 2.2, 3.4), yardSilo(318, -20, 2.5, 3.8),
+    yardSilo(INDOOR.to + 14.5, -15, 2.2, 3.4), yardSilo(INDOOR.to + 22, -20, 2.5, 3.8),
   ],
   chasms: [], fields: [], groves: [], stream: null,
   flora: () => {}, // 官倉院裡不種樹

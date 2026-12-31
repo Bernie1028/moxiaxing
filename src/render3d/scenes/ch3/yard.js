@@ -20,9 +20,10 @@ const WALL_AT = -27; // 外圍牆
 const SNOW = '#8f9db8';
 
 // 頭尾兩個院子：cx 中心、road 車轍由近到遠、gate 院門
+const END = INDOOR.to; // 關尾的院子跟著倉庫的長度移動
 const YARDS = [
   { cx: 14, gate: 17, road: [[25, -1.4], [24.6, -6], [20.4, -12], [17.6, -19], [17, -27], [15, -40], [6, -62]], tower: -7, side: -1 },
-  { cx: 314, gate: 304, road: [[300, -1.4], [300.4, -7], [302.6, -14], [304, -21], [304, -27], [306, -42], [318, -64]], tower: 322, side: 1 },
+  { cx: END + 18, gate: END + 8, road: [[4, -1.4], [4.4, -7], [6.6, -14], [8, -21], [8, -27], [10, -42], [22, -64]].map(([x, z]) => [END + x, z]), tower: END + 26, side: 1 },
 ];
 
 // 院子在這個深度的高度：近處和走道齊平，往後緩緩降低
@@ -219,7 +220,7 @@ function createSeam(group) {
     }
   };
   for (let i = 0; i < (SEAM.to - SEAM.from) * SEAM.per; i++) add(SEAM.from + i / SEAM.per + hash2(i, 440) * 0.4, i);
-  for (let i = 0; i < 34 * SEAM.per; i++) add(298.5 + i / SEAM.per + hash2(i, 445) * 0.4, i + 500);
+  for (let i = 0; i < 34 * SEAM.per; i++) add(END + 2.5 + i / SEAM.per + hash2(i, 445) * 0.4, i + 500);
   const grassMat = addWind(new THREE.MeshLambertMaterial({ map: grassBladeTexture(), alphaTest: 0.4, side: THREE.DoubleSide }), 0.12, 1.6);
   group.add(instanced(crossQuad(0.9, 0.6), grassMat, grass, false));
   group.add(instanced(new THREE.SphereGeometry(1, 14, 8), new THREE.MeshLambertMaterial({ color: '#ffffff' }), snow, false));
@@ -228,7 +229,7 @@ function createSeam(group) {
 // 最前方：低低的雪坡、枯草與斷木柵的暗影。頂端壓在走道以下，不擋主角與敵人
 const FRONT = { z: 5.4, top: 2.45 };
 function createForeground(group) {
-  const ranges = [[-16, 29.5], [298, 334]];
+  const ranges = [[-16, 29.5], [END + 2, END + 38]];
   const snow = [];
   const grass = [];
   const kit = new SetKit();

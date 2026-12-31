@@ -56,6 +56,15 @@ const TESTS = {
     run('G.enemies = []; G.arrows = []; place(20); G.player.inv = 0; G.player.hp = 20; step(20);');
     assert.ok(run('lampBurning(G.ropes[0]) && G.player.hp === 20'));
   },
+  '待在火裡的墨俑與厲魘持續受傷直到倒下；離開火就不再受傷，火熄了也不再燒': () => {
+    const run = game();
+    run("place(2); a = foe('guard', 20); b = foe('brute', 19); out = foe('guard', 21); cut(18); while (!lampBurning(G.ropes[0])) step(); step(5);");
+    assert.deepEqual(run('[a.hp, b.hp, out.hp].join()'), '2,3,2');
+    run('out.x = 40 * TILE; step(LAMP.tick * 3);');
+    assert.deepEqual(run('[!!a.dead, !!b.dead, out.hp].join()'), 'true,true,2');
+    run("while (lampBurning(G.ropes[0])) step(); late = foe('guard', 20); step(LAMP.tick * 2);");
+    assert.strictEqual(run('late.hp'), run('GUARD.hp'));
+  },
   '失手重來時燈與墨牆還原；抵達驛站前斬的會保留': () => {
     const run = game();
     run('cut(18); step(60); spawnActors();');
@@ -137,12 +146,12 @@ const TESTS = {
     assert.ok(run('tries') <= 1, `失手 ${run('tries')} 次`);
     assert.ok(run('closest') < 70, `最近只到 ${run('closest')} 像素，沒有壓迫感`);
   },
-  '第三章的三座驛站都能重來': () => {
+  '第三章的四座驛站都能重來': () => {
     const run = chapter();
-    for (const i of [0, 1, 2]) {
+    for (const i of [0, 1, 2, 3]) {
       run(`G.checkpointReached = true; G.station = ${i}; spawnActors(); for (let k = 0; k < 20; k++) update();`);
       assert.ok(run("G.state === 'play' && G.player.onGround && G.player.hp === HEALTH.max"));
-      assert.equal(run('tideRolling()'), i === 2);
+      assert.equal(run('tideRolling()'), i >= 2);
     }
   },
 

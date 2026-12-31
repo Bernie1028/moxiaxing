@@ -2,7 +2,7 @@
 // 頂面一律比下方與背景亮，踩得到的邊緣才清楚。
 import { SetKit } from '../../sets/kit.js';
 
-export const INDOOR = { from: 32, to: 296 }; // 倉內範圍（格，含頭尾）
+export const INDOOR = { from: 32, to: 366 }; // 倉內範圍（格，含頭尾）
 export const FLOOR_Y = 3; // 主要地面的高度
 export const WALL_Z = -5.6; // 後牆
 const FRONT = 0.62;

@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { SetKit } from '../../sets/kit.js';
 import { createFire, flicker } from '../../fire.js';
-import { W } from './floors.js';
+import { INDOOR, W } from './floors.js';
 
 const SNOW = '#8f9db8';
 // 倉腳：一圈石基、靠牆的草捆、積雪，讓圓倉長在地上
@@ -44,7 +44,7 @@ function tripod(kit, x, y, z) {
   for (let i = 0; i < 4; i++) kit.beam([x - 0.32, y + 1.36, z - 0.2 + i * 0.13], [x + 0.32, y + 1.42, z + 0.2 - i * 0.13], 0.055, '#2a1a12', 6);
 }
 
-const BRAZIERS = [{ x: 6.4, y: 3, z: -1 }, { x: 21.6, y: 3, z: -1 }, { x: 302.2, y: 3, z: -1 }];
+const BRAZIERS = [{ x: 6.4, y: 3, z: -1 }, { x: 21.6, y: 3, z: -1 }, { x: INDOOR.to + 6.2, y: 3, z: -1 }];
 export function createBraziers(group) {
   const kit = new SetKit();
   const items = BRAZIERS.map(({ x, y, z }, i) => {

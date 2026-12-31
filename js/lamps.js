@@ -5,6 +5,7 @@ const LAMP = {
   gravity: 0.5, h: 14, half: 8,
   burn: 300, // 落地後燒幾格
   reach: 40, reachBig: 96, height: 40, // 火燒到左右多遠、多高（像素）；大火盆燒得更遠
+  tick: 40, dmg: 1, // 待在火裡每隔幾格受傷一次、每次扣多少
   meltDelay: 10, // 落地後幾格墨牆才燒開
   bonus: 100,
 };
@@ -16,7 +17,7 @@ const inkPending = (r) => r.type === 'lamp' && !!r.burns && !r.melted;
 function makeLampRope(rope) {
   const x = (rope.at + 0.5) * TILE;
   // 斬過才抵達驛站的，重來時已經燒完
-  return { ...rope, lampX: x, lampY: rope.hang * TILE, vy: 0, landed: rope.cut, melted: rope.cut, fire: rope.cut ? LAMP.burn : 0 };
+  return { ...rope, lampX: x, lampY: rope.hang * TILE, vy: 0, landed: rope.cut, melted: rope.cut, fire: rope.cut ? LAMP.burn : 0, nextBurn: new Map() };
 }
 
 // 燈落到哪裡：正下方第一個踩得到的地方
@@ -66,21 +67,36 @@ const fireBox = (r) => {
   return { x: r.lampX - reach, y: r.lampY + LAMP.h - LAMP.height, w: reach * 2, h: LAMP.height };
 };
 
-// 每個敵人只燒一次：小怪與弩手直接倒下，墨俑與厲魘被逼退、露出破綻
+// 小怪與弩手碰到就倒下；墨俑與厲魘先被逼退、露出破綻，之後只要還在火裡就持續受傷
 function burnFoes(r) {
   const box = fireBox(r);
   for (const e of G.enemies) {
-    if (!e.active || e.dead || r.struck.has(e) || !overlap(box, e)) continue;
-    r.struck.add(e);
+    if (!e.active || e.dead || r.fire < (r.nextBurn.get(e) || 0) || !overlap(box, e)) continue;
+    const first = !r.nextBurn.has(e);
+    r.nextBurn.set(e, r.fire + LAMP.tick);
     const c = middle(e);
     const dir = c.x < r.lampX ? -1 : 1;
     hitSpark(c.x, c.y, dir);
     SFX.hit(c.x);
-    registerHit();
-    if (SOLDIERS[e.type]) { staggerGuard(e, dir, 1.7); continue; }
+    if (first) registerHit(); // 持續灼傷不灌連擊數
+    if (SOLDIERS[e.type]) { burnSoldier(e, dir, first); continue; }
     defeatEnemy(e, true, dir);
     addScore(LAMP.bonus + chainBonus(), c.x, e.y);
   }
+}
+
+function burnSoldier(e, dir, first) {
+  const k = SOLDIERS[e.type];
+  e.hp -= LAMP.dmg;
+  if (e.hp <= 0) {
+    defeatEnemy(e, !!k.launch, dir);
+    addScore(k.bonus + chainBonus(), e.x + e.w / 2, e.y);
+    if (k.shield) SFX.guardShatter(e.x);
+    return;
+  }
+  e.flash = 6;
+  if (first) staggerGuard(e, dir, 1.7);
+  else if (e.state !== 'stagger') setGuardState(e, 'flinch');
 }
 
 // ---------- 關卡資料檢查 ----------
