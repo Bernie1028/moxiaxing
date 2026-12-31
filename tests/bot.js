@@ -49,6 +49,14 @@ const botSupport = (p, dx) => {
   return false;
 };
 
+// 有墨牆的燈：斬斷，等墨牆燒開再走；掛得高的要跳起來斬
+function botCutLamp(p, lamp) {
+  if (lamp.cut) return {};
+  const high = !p.onGround || lamp.box.y + lamp.box.h < p.y + 6;
+  if (!high) return { attack: Bot.tick % 5 === 0 };
+  return { attack: !p.onGround && p.vy > -2 && p.attack === 0, jump: p.onGround || p.vy < 0, jumpPress: p.onGround };
+}
+
 function botTravel(p) {
   const foot = Math.floor((p.y + p.h - 4) / TILE);
   const front = Math.floor((p.x + p.w + 12) / TILE);
@@ -57,6 +65,8 @@ function botTravel(p) {
   const keys = { right: true, attack: foe && Bot.tick % 5 === 0 };
   const rope = p.onGround && G.ropes.find((r) => (r.type === 'bridge' || r.type === 'boat') && !r.cut && r.box && r.box.x - p.x < 30 && r.box.x > p.x - 6);
   if (rope) return { attack: Bot.tick % 5 === 0 };
+  const lamp = G.ropes.find((r) => inkPending(r) && r.box.x - p.x < 30 && r.box.x > p.x - 6);
+  if (lamp) return botCutLamp(p, lamp);
   if (p.onGround && G.ropes.some((r) => r.type === 'bridge' && r.cut && r.t < 30)) return {}; // 等橋板落下
   if (p.onGround) {
     Bot.target = null;

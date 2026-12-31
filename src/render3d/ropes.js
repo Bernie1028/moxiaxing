@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { part, toonMat } from './toon.js';
 import { disposeTree, wx, wy } from './util.js';
 import { SetKit } from './sets/kit.js';
+import { buildLamp } from './lamps.js';
 
 const Z = 0.25;
 const ROPE_R = 0.075;
@@ -148,7 +149,10 @@ function sway(line, rope, t) {
   line.rotation.z = Math.sin(t * 0.06 + rope.x) * 0.05;
 }
 
-const BUILDERS = { bridge: buildBridge, log: buildLog, boat: buildBoat, hook: buildHook };
+// 吊燈（lamps.js）：回傳的 light 是它自己的光源
+const buildLampRope = (rope, group) => buildLamp(rope, group, { line: upright(rope), link, hanger: (a, b) => bar(a, b, ROPE_R, mats.rope()) });
+
+const BUILDERS = { lamp: buildLampRope, bridge: buildBridge, log: buildLog, boat: buildBoat, hook: buildHook };
 
 function createArrows(scene) {
   const shaft = toonMat('#e8dcc0', { emissive: new THREE.Color('#8a7040'), emissiveIntensity: 0.6 });
@@ -184,14 +188,16 @@ function createArrows(scene) {
 export function createRopes(scene) {
   const views = new Map();
   const drawArrows = createArrows(scene);
-  return (t, glows) => {
+  const lights = [];
+  function update(t, glows) {
     for (const rope of G.ropes) {
       if (!views.has(rope)) {
         const group = new THREE.Group();
         scene.add(group);
-        views.set(rope, { group, update: BUILDERS[rope.type](rope, group) });
+        const view = BUILDERS[rope.type](rope, group);
+        views.set(rope, { group, light: view.light, update: view.update || view });
       }
-      views.get(rope).update(t);
+      views.get(rope).update(t, glows);
     }
     for (const [rope, { group }] of views) {
       if (G.ropes.includes(rope)) continue;
@@ -199,6 +205,9 @@ export function createRopes(scene) {
       disposeTree(group);
       views.delete(rope);
     }
+    lights.length = 0;
+    for (const { light } of views.values()) if (light) lights.push(light);
     drawArrows(glows);
-  };
+  }
+  return { update, lights };
 }

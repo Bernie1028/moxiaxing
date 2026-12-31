@@ -58,6 +58,7 @@ function finishHold() {
 const STORY_CUES = {
   light: () => { G.goalLit = true; SFX.swordRing(); },
   omen: () => SFX.omen(),
+  burn: () => { G.goalLit = true; SFX.lampFall(); },
 };
 
 function advanceStory(scene) {

@@ -19,7 +19,7 @@ function pickSong() {
 
 function inBattle() {
   if (G.state !== 'play' || !G.player) return false;
-  return !!G.ambush || G.chain.t > 0 || G.enemies.some((e) => e.active && !e.dead && Math.abs(e.x - G.player.x) < BATTLE.range);
+  return !!G.ambush || tideRolling() || G.chain.t > 0 || G.enemies.some((e) => e.active && !e.dead && Math.abs(e.x - G.player.x) < BATTLE.range);
 }
 
 // 進入狂怒要等這一小節奏完才換，節拍才接得上；其他情況立即換

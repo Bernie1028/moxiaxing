@@ -166,6 +166,7 @@ function checkLevel(def, grid, report) {
     for (const r of s.ropes || []) checkRopeData(s.name, r, def, grid, checks, report);
   });
   if (def.boss) checkBoss(def, checks, report);
+  checkTideData(def, report);
   checkStory(def, report);
 }
 
@@ -210,6 +211,7 @@ function buildLevel(def) {
     checkpoints: stationsOf(def).map((s) => ({ ...spot(s), calm: !!s.calm })),
     goal: spot(def.goal),
     boss: def.boss ? bossOf(def.boss) : null,
+    tide: def.tide || null,
     story: (def.story || []).map(storyOf),
   };
 }

@@ -1,9 +1,10 @@
 // ===== 景色登錄：關卡資料的 scene 對應到這裡的名稱 =====
 import ch1 from './ch1/index.js';
 import ch2 from './ch2/index.js';
+import ch3 from './ch3.js';
 import plain from './plain.js';
 
-const SCENES = { ch1, ch2, plain };
+const SCENES = { ch1, ch2, ch3, plain };
 const DEFAULT_SCENE = 'plain';
 
 export function sceneOf(level) {

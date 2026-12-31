@@ -73,6 +73,8 @@ const G = {
   arrows: [], // 飛行中的箭（archer.js）
   ropes: [], // 可以斬斷的繩索（ropes.js）
   ropesKept: new Set(), // 抵達驛站時已斬斷的繩索，失手重來時不還原
+  tide: null, // 追來的墨潮（tide.js）
+  tideDone: false,
   ropeWait: 0, // 在繩索旁停留幾格了
   bossTitle: 0,
 };

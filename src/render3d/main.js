@@ -96,7 +96,7 @@ function render(alpha) {
   scene.fog.color.copy(mood.fog);
   stage.update(t, cam.camera, mood, level.grid);
   actors.update(alpha, t);
-  lighting.update(t, focus.x, stage.lights, actors.heroLight, actors.bossLight, mood);
+  lighting.update(t, focus.x, [...stage.lights, ...actors.lights], actors.heroLight, actors.bossLight, mood);
   post.render(t);
   perf.cpuMs += (performance.now() - start - perf.cpuMs) * PERF_SMOOTH;
 }

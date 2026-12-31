@@ -3,6 +3,7 @@
 //   bridge  放下吊橋（after：不必斬，那一場圍攻打完自動放下）
 //   log     懸木落下，砸倒底下的敵人
 //   boat    船纜，斬斷就開始渡船圍攻
+//   lamp    吊燈，落地後燒開墨牆、燒倒敵人（lamps.js）
 //   hook    圍攻途中敵船拋來的鉤索：不斬斷就一直有敵人沿索登船（寫在 ambush 的 hooks）
 // 資料寫法見 docs/levels.md。抵達驛站時已斬斷的會保留，之後斬的在失手重來時還原。
 const ROPE = { half: 4, bridgeFall: 18, logGravity: 0.5, logH: 14, logBonus: 200 };
@@ -10,13 +11,16 @@ const HOOK = { fly: 24, first: 70, cap: 3, y: [10, 13], bonus: 200 }; // fly：�
 const ROPE_NEAR = 56; // 離繩索多近算「停在旁邊」（像素）
 const ROPE_HINT_FRAMES = 300; // 停這麼久還沒斬才提示，先讓玩家自己發現
 const ROPE_TYPES = {
-  bridge: { drop: updateBridge }, log: { drop: updateLog }, boat: { drop() {} }, hook: { drop() {} },
+  bridge: { drop: updateBridge }, log: { drop: updateLog }, boat: { drop() {} }, hook: { drop() {} }, lamp: { drop: (r) => updateLamp(r) },
 };
+
+const WAITED = new Set(['bridge', 'boat', 'lamp']); // 不斬就過不去的（燈只算有墨牆的）
 
 const ropeBox = (x, [y0, y1]) => ({ x: (x + 0.5) * TILE - ROPE.half, y: y0 * TILE, w: ROPE.half * 2, h: (y1 - y0 + 1) * TILE });
 
 function makeRope(d) {
   const rope = { ...d, box: d.y ? ropeBox(d.x, d.y) : null, cut: ropeAlreadyCut(d), t: 0, struck: new Set() };
+  if (d.type === 'lamp') return makeLampRope(rope);
   if (d.type === 'log') return { ...rope, x0: d.over[0] * TILE, w: (d.over[1] - d.over[0] + 1) * TILE, logY: d.hang * TILE, vy: 0, landed: rope.cut };
   return rope;
 }
@@ -27,6 +31,7 @@ function resetRopes() {
   G.ropes = level.ropes.map(makeRope);
   for (const r of G.ropes) {
     if (r.type === 'bridge') layBridge(r, r.cut);
+    if (r.type === 'lamp') layInk(r, !r.cut);
     if (r.cut) r.t = ROPE.bridgeFall;
   }
   G.ropeWait = 0;
@@ -80,8 +85,8 @@ function updateRopes() {
     if (r.cut) ROPE_TYPES[r.type].drop(r);
     else if (r.type === 'hook') updateHook(r);
   }
-  const pending = (r) => !r.cut || (r.type === 'bridge' && r.t < ROPE.bridgeFall);
-  const waiting = G.ropes.some((r) => (r.type === 'bridge' || r.type === 'boat') && r.box && pending(r) && Math.abs(r.box.x - G.player.x) < ROPE_NEAR);
+  const pending = (r) => (r.type === 'lamp' ? inkPending(r) : !r.cut || (r.type === 'bridge' && r.t < ROPE.bridgeFall));
+  const waiting = G.ropes.some((r) => WAITED.has(r.type) && r.box && pending(r) && Math.abs(r.box.x - G.player.x) < ROPE_NEAR);
   G.ropeWait = waiting ? G.ropeWait + 1 : 0;
 }
 
@@ -155,12 +160,13 @@ function openAfter(a) {
 
 // ---------- 關卡資料檢查 ----------
 function checkRopeData(where, r, def, grid, { inside }, report) {
-  if (!['bridge', 'log', 'boat'].includes(r.type)) { report(where, `不認得的繩索「${r.type}」`); return; }
+  if (!['bridge', 'log', 'boat', 'lamp'].includes(r.type)) { report(where, `不認得的繩索「${r.type}」`); return; }
   if (!r.after && !(Array.isArray(r.y) && inside({ x: r.x, y: r.y[0] }) && inside({ x: r.x, y: r.y[1] }))) report(where, `繩索 ${r.type} 要有關卡內的 x 與 y 範圍`);
   if (r.type === 'bridge') {
     for (let x = r.span[0]; x <= r.span[1]; x++) if (!grid[GROUND_TOP] || grid[GROUND_TOP][x] !== '.') report(where, `吊橋第 ${x} 格已經有地面`);
   }
   if (r.type === 'log' && !(Array.isArray(r.over) && r.hang > 0)) report(where, '懸木要有 over 與 hang');
+  if (r.type === 'lamp') checkLampData(where, r, grid, { inside }, report);
   const siege = r.type === 'boat' ? r.ambush : r.after;
   if (siege && !def.sections.some((s) => s.name === siege && s.ambush)) report(where, `找不到圍攻戰「${siege}」`);
 }

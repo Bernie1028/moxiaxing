@@ -23,6 +23,9 @@ const FEEL = {
   ambushStart: { shake: 5 },
   ropeCut: { hitstop: 5, shake: 3, buzz: 14 }, // 斬斷繩索
   ropeDrop: { shake: 7 }, // 吊橋、懸木落地
+  lampFall: { hitstop: 3, shake: 5 }, // 燈落地燒起來
+  brazierFall: { hitstop: 10, slowmo: 40, shake: 10, punch: 1, buzz: 60 }, // 大火盆
+  tideRise: { shake: 8 }, // 墨潮湧出
   hookBite: { shake: 3 }, // 鉤索勾住船舷
   ambushClear: { hitstop: 12, slowmo: 34, punch: 1 }, // 圍攻最後一擊
   // 魔王

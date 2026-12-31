@@ -11,6 +11,7 @@ import { createCrow, preloadCrow } from './chars/crow.js';
 import { createTaotie } from './chars/taotie.js';
 import { createArcher, preloadArcher } from './chars/archer.js';
 import { createRopes } from './ropes.js';
+import { createTide } from './tide.js';
 import { createStreaks, createSplats } from './impactFx.js';
 import { createPickups } from './pickups.js';
 
@@ -135,6 +136,7 @@ export function createActors(scene) {
   const clouds = createClouds(scene);
   const slash = createSlash(scene);
   const ropes = createRopes(scene);
+  const tide = createTide(scene);
   const heroLight = new THREE.Vector3();
   let bossLight = null;
 
@@ -203,7 +205,8 @@ export function createActors(scene) {
       updateEnemies(t);
       updateBoss(t);
       clouds.update(alpha, t, glows);
-      ropes(t, glows);
+      ropes.update(t, glows);
+      tide(t, glows);
       for (const em of G.embers) {
         const y = em.y + 5 + Math.sin(t * 0.08 + em.phase) * 1.5;
         coins.add(em.x + 4, y, t * 0.05 + em.phase);
@@ -218,6 +221,7 @@ export function createActors(scene) {
       glows.end();
     },
     heroLight,
+    lights: ropes.lights, // 吊燈與落地的火
     get bossLight() { return bossLight; },
   };
 }

@@ -78,6 +78,16 @@ const TESTS = {
     assert.deepEqual(await evaluate('pageErrors'), []);
   },
 
+  '第三章換進換出不累積顯示卡資源（含吊燈、墨牆、墨潮）': async (evaluate) => {
+    const round = `goTo('ch3', 25); cutRope(G.ropes[0]); testStep(60); goTo('ch3', 160); G.tide.x = G.player.x - 90; testStep(20); window.rolled = tideRolling();
+      goTo('ch1', 12); ({ ...live })`;
+    await evaluate(round);
+    const before = await evaluate(round);
+    assert.ok(await evaluate('rolled'), '沒有出現墨潮');
+    assert.deepEqual(await evaluate(`${round}; ${round}`), before);
+    assert.deepEqual(await evaluate('pageErrors'), []);
+  },
+
   '敵人消失後不累積顯示卡資源': async (evaluate) => {
     const round = `G.enemies = ['blob', 'brute', 'guard', 'bat', 'archer'].map((type, i) => ({ ...makeEnemy({ type, tx: 14 + i, ty: 11 }), active: true }));
       G.player.inv = 99; testStep(3); G.enemies = []; testStep(2); ({ ...live })`;
@@ -87,7 +97,7 @@ const TESTS = {
   },
 
   '土坡的每個頂點都有朝向（少了會讓整個畫面全黑）': async (evaluate) => {
-    for (const id of ['ch1', 'ch2']) {
+    for (const id of ['ch1', 'ch2', 'ch3']) {
       const missing = await evaluate(`goTo('${id}', 12); var missing = 0; Render3D.debugScene().traverse((o) => {
         if (!o.isMesh || !Array.isArray(o.material)) return;
         const n = o.geometry.attributes.normal;

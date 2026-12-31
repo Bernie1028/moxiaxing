@@ -23,6 +23,7 @@ const FOLLOW_Y = 6;
 const PLAYER_AHEAD = 0.05; // 取景中心略偏角色前方（與 2D 鏡頭一致）
 const PLAYER_AHEAD_TOUCH = 0.12; // 觸控時多看前方：主角偏左，避免右下的「躍」「斬」擋住來敵
 const aheadRatio = () => (typeof TOUCH !== 'undefined' && TOUCH.active ? PLAYER_AHEAD_TOUCH : PLAYER_AHEAD);
+const TIDE_PULL = 1.2; // 墨潮追來時拉遠，看得到身後的墨與前方的路
 const STORY_EASE = 1.1; // 看風景時鏡頭拉遠、收回的速度（每秒），刻意很慢
 const CLOSEUP_EASE = 0.05; // 推近鏡頭每次繪製靠近的比例；劇情運鏡慢一半
 const STORY_CLOSEUP_EASE = 0.025;
@@ -73,7 +74,7 @@ export function createCamera() {
     last = now;
     const p = G.player;
     const fresh = p !== lastPlayer && G.state !== 'title';
-    scenic = fresh ? 1 : lerp(scenic, storyPull(), ease(STORY_EASE, dt));
+    scenic = fresh ? 1 : lerp(scenic, tideRolling() ? TIDE_PULL : storyPull(), ease(STORY_EASE, dt));
     const pull = trackArena(fresh ? 1 : ease(ARENA_EASE, dt)) * scenic;
     const halfH = (VH * pull) / (2 * zoom());
     const halfW = halfH * camera.aspect;

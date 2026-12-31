@@ -69,6 +69,7 @@ function spawnActors() {
   clearStory();
   G.arrows = [];
   resetRopes();
+  resetTide();
   G.enemies = level.spawns.filter((s) => !(station && station.calm && s.tx < station.tx)).map(makeEnemy);
   G.pickups = [];
   G.platforms = level.platforms.map(makePlatform);
@@ -136,6 +137,7 @@ function updatePlay() {
   updateEnemies();
   updateArrows();
   updateRopes();
+  updateTide();
   updateAmbush();
   updatePickups();
   updateBoss();

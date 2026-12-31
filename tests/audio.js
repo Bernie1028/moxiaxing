@@ -83,7 +83,7 @@ withAudioPage(async (evaluate) => {
   check('重擊時配樂壓低，之後回復', recovered - ducked > 4, `壓低時 ${ducked}，回復後 ${recovered}`);
   const side = await measure(1, 'SFX.hit(20);');
   check('左邊的敵人聲音偏左', side.left > side.right + 3, `左 ${side.left}，右 ${side.right}`);
-  const pitches = await evaluate("(async () => { const list = []; for (let i = 0; i < 4; i++) { await renderSound(0.1, () => SFX.hit()); list.push(voice.pitch.toFixed(3)); } return list; })()");
+  const pitches = await evaluate("(async () => { const list = []; for (let i = 0; i < 4; i++) { await renderSound(0.1, () => SFX.hit()); list.push(voice.pitch.toFixed(5)); } return list; })()");
   check('同一音效每次音高略有不同', new Set(pitches).size === pitches.length, pitches.join('、'));
 
   const errors = await evaluate('pageErrors');

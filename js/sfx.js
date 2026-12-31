@@ -9,7 +9,7 @@ const REPEAT_GAP = 0.035; // 同名音效在這段時間內只播一次（秒）
 // 有旋律的音效要保持音準
 const MELODIC = new Set(['ember', 'chain', 'heal', 'rune', 'die', 'checkpoint', 'clear', 'oneUp', 'pause', 'inkFull', 'ambushStart', 'ambushClear']);
 // 播放時把配樂壓低多久（秒）
-const DUCKING = { heavyHit: 0.16, guardBreak: 0.2, perfectParry: 0.4, bossRoar: 0.8, bossSlam: 0.25, riposte: 0.25, burstCharge: 0.5, burst: 1, bossDie: 1.5, die: 0.8, ambushStart: 0.5, ambushClear: 0.6 };
+const DUCKING = { heavyHit: 0.16, guardBreak: 0.2, perfectParry: 0.4, bossRoar: 0.8, bossSlam: 0.25, riposte: 0.25, burstCharge: 0.5, burst: 1, bossDie: 1.5, die: 0.8, ambushStart: 0.5, tideRise: 0.8, lampFall: 0.16, ambushClear: 0.6 };
 
 const OMEN_DELAY = 1.6; // 過關聲收尾後才響（秒）
 
@@ -129,6 +129,11 @@ const SOUNDS = {
   foeWind: () => { tone(210, 0.34, 'sawtooth', 0.16, 190); whoosh(0.3, 1, 500, 1700); },
   foeStrike: () => { whoosh(0.18, 1.2, 900, 3400); tone(240, 0.14, 'sawtooth', 0.07, -120); },
   foeRise: () => { whoosh(0.7, 0.8, 160, 700); tone(62, 0.6, 'sine', 0.3, 30); },
+  // 斬燈與墨潮：燈油潑開轟地燒起；墨牆滋滋燒開；墨潮是一道壓低的長吼
+  lampFall: () => { crack(0.4, 1400, 0.08); whoosh(0.7, 1.2, 300, 1500); tone(90, 0.3, 'sine', 0.35, -40); },
+  inkBurn: () => { whoosh(0.8, 0.9, 4200, 900); tone(150, 0.4, 'triangle', 0.1, -80); },
+  tideRise: () => { tone(48, 1.4, 'sawtooth', 0.18, 16); whoosh(1.4, 1.1, 120, 620); gong(actx.currentTime, 0.18, voice.out); },
+  tideDie: () => { whoosh(1.4, 1.3, 2400, 200); tone(120, 1.3, 'sawtooth', 0.14, -80); },
   // 圍攻戰：封場兩記大鼓加鑼；清場鑼聲後琴音上行
   ambushStart: () => { [0, 0.16].forEach((d) => bigDrum(actx.currentTime + d, 0.32, voice.out)); gong(actx.currentTime + 0.16, 0.2, voice.out); },
   ambushClear: () => { gong(actx.currentTime, 0.2, voice.out); gliss(actx.currentTime + 0.12, 5, 14, 220, voice.out, 0.1, 0.045); },

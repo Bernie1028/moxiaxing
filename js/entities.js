@@ -509,6 +509,7 @@ function checkInteractions() {
   const p = G.player;
   if (!checkEnemies(p) || !checkArrows(p)) return;
   checkRopes(p);
+  if (!checkTide(p)) return;
   confineToArena();
   if (!checkBossInteractions(p)) return;
   G.embers = G.embers.filter((em) => {

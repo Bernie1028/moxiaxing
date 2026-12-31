@@ -1,9 +1,9 @@
 'use strict';
 // ===== 目前關卡：圖塊查詢與關卡登錄 =====
 // 每關的內容寫在 js/levels/*.js（純資料），由 levelBuilder.js 檢查並轉成遊戲用的格式。
-// 圖塊：'#' 草地土塊  'B' 石磚  '?' 符文方塊  'U' 已用方塊  '=' 木棧板(單向)  '^' 尖刺  '.' 空
+// 圖塊：'#' 草地土塊  'B' 石磚  '?' 符文方塊  'U' 已用方塊  '=' 木棧板(單向)  '^' 尖刺  'I' 墨牆（lamps.js）  '.' 空
 const LH = 17; // 關卡高度（格）；寬度每關不同，用 level.width
-const SOLID = new Set(['#', 'B', '?', 'U']);
+const SOLID = new Set(['#', 'B', '?', 'U', 'I']);
 const LEVELS = []; // 已登錄的關卡資料，依章節順序
 const DRAFTS = []; // 製作中的關卡（資料寫 draft: true）：不算章節，只能用網址 ?level=代號 進入
 let level = null; // 目前遊玩的關卡（buildLevel 的結果）

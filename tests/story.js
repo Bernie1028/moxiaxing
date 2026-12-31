@@ -66,8 +66,8 @@ const TESTS = {
     }
   },
 
-  '兩章從頭玩到尾都過得了關，每一段都播得到，重玩不再播': () => {
-    for (const id of ['ch1', 'ch2']) {
+  '三章從頭玩到尾都過得了關，每一段都播得到，重玩不再播': () => {
+    for (const id of ['ch1', 'ch2', 'ch3']) {
       const g = open(id);
       const play = () => {
         g.run(`startNewRun(); for (let n = 0; n < ${MAX_FRAMES} && G.state !== 'clear'; n++) { if (!storyHolding()) botStep(); else Input.pressed = Object.create(null); G.player.inv = 2; G.lives = 9; update(); }`);
