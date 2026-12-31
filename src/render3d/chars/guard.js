@@ -1,8 +1,8 @@
 // ===== 3D 小怪：持盾墨俑（Blender 製作，tools/blender/build_guard.py 產生 guard.glb） =====
 import * as THREE from 'three';
-import guardGlb from '../../../assets/models/guard.glb';
 import { riseAmount } from './creature.js';
-import { buildRigid, loadRigid } from './rigid.js';
+import { buildRigid } from './rigid.js';
+import { modelSource } from './modelSource.js';
 import { collectMaterials, setFlash, setDissolve } from '../toon.js';
 import { disposeTree } from '../util.js';
 
@@ -19,8 +19,7 @@ const DISSOLVE_FRAMES = 26;
 const WALK_RATE = 0.04; // 每前進一格動畫推進的秒數
 const BLOCK_JOLT = 0.012;
 
-let source = null;
-export function preloadGuard() { source = loadRigid(guardGlb, '持盾墨俑'); }
+export const guardSource = () => modelSource('guard', '持盾墨俑');
 
 // 依狀態決定動作片段與時間軸進度（0～1）；progress 為 null 表示照時間循環播放
 function pickClip(e) {
@@ -34,7 +33,7 @@ function pickClip(e) {
 }
 
 function buildBody(root) {
-  const body = buildRigid(source, { scale: SCALE, outline: OUTLINE, once: ONCE });
+  const body = buildRigid(guardSource(), { scale: SCALE, outline: OUTLINE, once: ONCE });
   root.add(body.model);
   return { ...body, materials: collectMaterials(root) };
 }
@@ -83,7 +82,7 @@ export function createGuard(scene) {
       const target = e.dir * (striking ? ATTACK_YAW : YAW);
       yaw = yaw === null ? target : lerp(yaw, target, 0.2);
       root.rotation.y = yaw;
-      if (!body && source.gltf) body = buildBody(root);
+      if (!body && guardSource().gltf) body = buildBody(root);
       if (!body) return;
       animate(e, dt);
       // 盾被斬中：整個身體往後震一下

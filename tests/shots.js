@@ -44,7 +44,7 @@ const SHOTS = {
   'ch3-office': `G.levelId = 'ch3'; ${at(110)}`,
   'ch3-tide': `G.levelId = 'ch3'; ${at(176)} G.tide = { x: G.player.x - 5 * TILE, t: 60, wait: 999, ended: false, fade: 0, held: false }; testStep(30);`,
   'ch3-brazier': `G.levelId = 'ch3'; ${at(354)} cutRope(G.ropes.find((r) => r.x === 362)); testStep(50);`,
-  // 第四章（灰盒）：崖邊棧道的雲海、窮奇飛在半空
+  // 第四章：崖邊棧道的雲海、窮奇飛在半空
   'ch4-planks': `G.levelId = 'ch4'; backToTitle(); ${at(61, 2)}`,
   'ch4-boss': `G.levelId = 'ch4'; ${at(200, -25)} startBossFight(); G.boss.t = 169; testStep(3); G.bossTitle = 0; Object.assign(G.boss, { x: 204 * TILE, y: -32 * TILE, facing: -1 });
     G.boss.targetX = G.boss.x; setBossState(G.boss, 'windBlade'); for (let i = 0; i < 20; i++) { G.player.inv = 9; testStep(1); }`,

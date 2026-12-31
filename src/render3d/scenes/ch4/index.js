@@ -83,7 +83,7 @@ export default {
     beforeDawn(200, { sky: ['#081026', '#142040', '#28365c', '#4c4c6c', '#7c6068'], fog: '#3a4666', backdrop: '#8c9ac4', hemiI: 0.56 }),
   ],
   dawn: beforeDawn(0, { sky: ['#3a5e9c', '#7088b8', '#d89c90', '#f8a868', '#ffcc88'], fog: '#c08c84', hemi: '#c4c8ec', bounce: '#c09a78', hemiI: 1.25, sun: '#ffc880', sunI: 2.9, rim: '#ffd9a0', disc: '#fff4d8', backdrop: '#ffd2a4', lantern: 0.3 }),
-  flora: () => {}, // 灰盒先不種樹
+  flora: () => {}, // 雪松由 slope.js 種
   sets: [], chasms: [], fields: [], groves: [], stream: null,
   goal: makeStele,
 };

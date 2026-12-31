@@ -87,6 +87,7 @@ function spawnActors() {
 
 function resetGame() {
   loadLevel(G.levelId);
+  requestChapter(G.levelId);
   G.score = 0;
   G.lives = 3;
   G.emberCount = 0;
@@ -131,6 +132,7 @@ function updatePlay() {
   // 命中停頓：整個世界凍結數幀，打擊才有「咬住」的手感
   if (tickFreeze()) return;
   updateDepart();
+  if (awaitingBoss()) return;
   if (updateStory()) return; // 停住操作的劇情
   // 魔王登場演出期間鎖住操作
   const c = bossIntroLock() ? EMPTY_CTRL : readControls();
@@ -252,8 +254,9 @@ function updateTitle() {
   const range = Math.min(TITLE_PAN.range, level.width * TILE - VW - TITLE_PAN.from);
   G.camX = TITLE_PAN.from + (Math.sin(G.frame * 0.003) * 0.5 + 0.5) * range;
   const dir = browsePressed();
-  if (dir) browseChapter(dir);
-  else if (startPressed() || anyKeyPressed()) departFromTitle();
+  if (dir) { Depart.wanted = false; browseChapter(dir); return; }
+  if (startPressed() || anyKeyPressed()) Depart.wanted = true; // 角色還在載入時先記住，好了就出發
+  if (Depart.wanted && chapterReady(G.levelId)) departFromTitle();
 }
 
 // 回標題時就重設關卡：標題背景不殘留上一局（已頂的方塊、倒地的主角），開始時也不必再建一次

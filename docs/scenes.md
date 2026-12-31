@@ -4,9 +4,9 @@
 
 ## 新增一份景色
 
-1. 新增 `src/render3d/scenes/ch2/index.js`，`export default { ... }`。可以從 [plain.js](../src/render3d/scenes/plain.js) 複製，完整範例看 [ch1](../src/render3d/scenes/ch1/index.js)。
+1. 新增 `src/render3d/scenes/ch5/index.js`，`export default { ... }`。可以從 [plain.js](../src/render3d/scenes/plain.js) 複製，完整範例看 [ch1](../src/render3d/scenes/ch1/index.js)。
 2. 在 `src/render3d/scenes/index.js` 的 `SCENES` 登錄名稱。
-3. 關卡資料寫上 `scene: 'ch2'`。
+3. 關卡資料寫上 `scene: 'ch5'`。
 4. 執行 `npm run build`，再執行 `npm run test:stage`。
 
 ## 欄位
@@ -60,7 +60,7 @@
 - **最前方的暗影**頂端要低於走道，不擋角色。
 - **遠山要有體積**：平面貼圖怎麼畫都像紙板；第三章的雪嶺是真的有起伏的網格，前後幾重互相遮擋，光從同一側打來，山谷積霧。
 
-第三章的做法在 `scenes/ch3/yard.js`（院子）、`skyline.js`（天空與霧）、`peaks.js`（雪嶺）。
+第三章的做法在 `scenes/ch3/yard.js`（院子）、`skyline.js`（天空與霧）、`peaks.js`（雪嶺，可傳參數沿用）；第四章的雪坡、雲海與雲霧粒子在 `scenes/ch4/` 的 `slope.js`、`sea.js`、`puffs.js`。
 
 ## 擺放規則
 

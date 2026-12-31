@@ -28,7 +28,8 @@ function browseChapter(dir) {
 // 過關後直接進下一章
 function goNextChapter() {
   const id = nextChapter();
-  crossInk(() => { G.levelId = id; resetGame(); startNewRun(); });
+  requestChapter(id);
+  crossInk(() => { G.levelId = id; resetGame(); startNewRun(); }, id);
 }
 
 // 過關後回標題：直接停在剛解鎖的下一章
@@ -39,17 +40,22 @@ function leaveToNextTitle() {
 
 // ---------- 墨色轉場：先全黑再換場景，建立新場景的停頓就看不到 ----------
 const VEIL_HALF = 16; // 變黑、恢復各幾格
-const Veil = { t: 0, action: null };
+const Veil = { t: 0, action: null, needs: null };
 
-function crossInk(action) {
+// needs：換過去就要開始玩的章節；角色還沒載入完時，停在全黑等它
+function crossInk(action, needs = null) {
   if (Veil.t > 0) return;
   Veil.t = VEIL_HALF * 2;
   Veil.action = action;
+  Veil.needs = needs;
 }
+
+const veilWaiting = () => Veil.t === VEIL_HALF && !!Veil.action && !!Veil.needs && !chapterReady(Veil.needs);
 
 // 每格呼叫一次；回傳是否正在變黑（這段時間不接受操作）
 function updateVeil() {
   if (Veil.t <= 0) return false;
+  if (veilWaiting()) return true;
   Veil.t--;
   if (Veil.t >= VEIL_HALF) return true; // 全黑的那一格先畫出來，下一格才換場景
   if (Veil.action) {
@@ -63,4 +69,5 @@ function updateVeil() {
 
 function drawVeil() {
   if (Veil.t > 0) wash(1 - Math.abs(Veil.t - VEIL_HALF) / VEIL_HALF);
+  if (veilWaiting()) drawWaiting(chapterModels(chapterDef(Veil.needs)), VH / 2);
 }

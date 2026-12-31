@@ -1,13 +1,15 @@
 # 關卡資料寫法
 
-每一關是 `js/levels/` 裡的一個檔案，只有資料，沒有程式邏輯。可以直接參考 [ch1.js](../js/levels/ch1.js)。
+每一關是 `js/levels/` 裡的一個檔案，只有資料，沒有程式邏輯。可以直接參考 [ch1.js](../js/levels/ch1.js)，四章的寫法都在同一個資料夾。
 
 ## 新增一關
 
-1. 新增 `js/levels/ch2.js`，用 `defineLevel({ ... })` 寫入內容，`id` 不可與其他關重複。
-2. 在 `index.html` 的關卡資料區加上 `<script src="js/levels/ch2.js"></script>`。載入順序就是章節順序，過了前一章就會解鎖。
+1. 新增 `js/levels/ch5.js`，用 `defineLevel({ ... })` 寫入內容，`id` 不可與其他關重複。
+2. 在 `index.html` 的關卡資料區加上 `<script src="js/levels/ch5.js"></script>`。載入順序就是章節順序，過了前一章就會解鎖。
 3. 執行 `npm run test:levels` 檢查資料，再執行 `npm run stamp` 更新版本號。
 4. 製作中的關卡加上 `draft: true`：不會出現在選章與接續裡，也不留紀錄；用網址 `index.html?level=代號` 直接進入。完成後拿掉這一行，就成為正式的一章。
+
+這一章用到的敵人模型、魔王與配樂會自動載入（`js/resources.js` 從關卡資料判斷），不必另外寫。
 
 3D 場景會跟著關卡切換。新關卡沒寫 `scene` 時使用預設景色，可以先試玩、調整關卡，之後再做專屬佈景，寫法見 [scenes.md](scenes.md)。
 
@@ -21,7 +23,7 @@
 
 | 欄位 | 說明 |
 |---|---|
-| `id` | 關卡代號，例如 `ch2` |
+| `id` | 關卡代號，例如 `ch5` |
 | `omen` | `true` 時，過關後遠山會傳來一聲吼（可省略） |
 | `scene` | 3D 景色名稱，例如 `ch1`；省略時使用預設景色 |
 | `chapter`、`title` | 章節與名稱，標題、開場和結算畫面會用到 |
@@ -69,7 +71,7 @@
 - **擺設**：`lamp` 紅燈籠、`stone` 石燈籠。
 - **魔王**：`taotie` 饕餮、`qiongqi` 窮奇（會飛，場地裡要有鐘）。
 
-新增敵人種類時，在 `js/entities.js` 的 `ENEMIES` 登記行為，並在 `src/render3d/actors.js` 的 `createEnemy` 登記模型，關卡就能直接使用。
+新增敵人種類時，在 `js/entities.js` 的 `ENEMIES` 登記行為，在 `src/render3d/actors.js` 的 `createEnemy` 與 `SOURCES` 登記模型，再到 `js/resources.js` 的 `ENEMY_MODELS` 寫上牠用哪個模型檔，關卡就能直接使用。
 
 ## 圍攻戰
 
@@ -166,7 +168,7 @@ boss: {
 
 場地寬度建議維持 20 格左右，鏡頭才能把整個場地拍進去，招式的距離也是依這個寬度調整的。
 
-每種魔王是 `js/bosses/` 裡的一個檔案，在 `BOSSES` 登記名號、體型、血量與招式；共用的登場、倒下、受傷在 `js/boss.js`。招式的粒子與震動可以另外寫成一張表放進 `fx`（狀態名 → 每格呼叫的函式），參考 `js/bosses/qiongqiFx.js`。3D 模型在 `src/render3d/actors.js` 依 `type` 挑選。
+每種魔王是 `js/bosses/` 裡的一個檔案，在 `BOSSES` 登記名號、體型、血量與招式；共用的登場、倒下、受傷在 `js/boss.js`。招式的粒子與震動可以另外寫成一張表放進 `fx`（狀態名 → 每格呼叫的函式），參考 `js/bosses/qiongqiFx.js`。3D 模型在 `src/render3d/actors.js` 的 `createBoss` 與 `SOURCES` 依 `type` 登記；模型檔名要和 `type` 相同（`assets/models/<type>.glb`）。
 
 ## 劇情
 

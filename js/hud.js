@@ -47,6 +47,7 @@ function drawPlay() {
   drawChain();
   drawBoss();
   if (!Story.scene) drawActionHint(); // 看字幕時不出操作提示
+  if (awaitingBoss()) drawWaiting([G.boss.type], VH / 2);
   if (!titleFading()) drawToast(); // 等標題字退完才出章名
   drawStory();
 }

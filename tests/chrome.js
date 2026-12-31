@@ -24,6 +24,15 @@ const TAKE_CONTROL = `(() => {
   console.warn = (...args) => { pageErrors.push(args.join(' ')); warn(...args); };
   // 每張截圖前呼叫：時鐘、格數與亂數都回到固定值、預設不播劇情，不受載入快慢影響（時鐘只往後，動畫才不會倒轉）
   window.testReset = (k, story = false) => { Story.on = story; now = (k + 1) * 1e6; a = 7 + k; G.frame = (k + 1) * 1000; };
+  // 先把所有章節的資源載完、模型解析完，畫面才不受載入快慢影響
+  window.testLoad = async () => {
+    const wait = () => new Promise((r) => setTimeout(r, 50));
+    while (document.readyState !== 'complete') await wait();
+    const names = Object.keys(RESOURCE_LIST);
+    requestResources(names);
+    const models = names.filter((n) => n.startsWith('model-')).map((n) => n.slice(6));
+    while (!names.every((n) => Resources.done[n]) || !Render3D.modelsReady(models)) await wait();
+  };
   window.testStep = (n = 1) => { for (let i = 0; i < n; i++) { now += 1000 / 60; update(); render(1); } };
 })()`;
 
@@ -45,6 +54,7 @@ function launch() {
   const close = async () => {
     const gone = new Promise((r) => { proc.on('exit', r); });
     if (proc.exitCode === null) { proc.kill(); await gone; }
+    for (const pipe of [proc.stdin, proc.stdout, proc.stderr]) pipe.destroy(); // Chrome 的子程序偶爾晚一步結束，管線沒關會讓測試停不下來
     fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   };
   return { url, close };
@@ -69,7 +79,7 @@ async function connect(url) {
 }
 
 // 開啟遊戲頁面，把 evaluate(程式碼) 交給 job 使用；不論成敗都會關閉 Chrome
-async function withGamePage(job) {
+async function withGamePage(job, { loaded = true } = {}) {
   const chrome = launch();
   try {
     const send = await connect(await chrome.url);
@@ -85,6 +95,10 @@ async function withGamePage(job) {
       if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text);
       return r.result.value;
     };
+    if (loaded) {
+      while (!(await evaluate("document.readyState === 'complete'"))) await new Promise((r) => { setTimeout(r, 50); });
+      await evaluate('testLoad()');
+    }
     await job(evaluate);
   } finally {
     await chrome.close();

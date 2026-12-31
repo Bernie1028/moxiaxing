@@ -5,7 +5,7 @@ const vm = require('vm');
 
 const ROOT = path.resolve(__dirname, '..');
 // 只跟畫面、觸控有關的檔案不需要
-const SKIP = /js\/(fonts|sampleData|ink|hud|screens|touch|fullscreen)\.js|dist\//;
+const SKIP = /js\/(fonts|ink|hud|screens|touch|fullscreen)\.js|dist\//;
 
 // 固定種子的亂數：每次執行的粒子與掉落都相同
 function seededRandom(seed) {
@@ -34,7 +34,7 @@ function fakeBrowser(storage) {
     setInterval() {},
     console,
     TOUCH: { active: false },
-    Render3D: { init() {}, resize() {}, render() {}, setQuality() {}, quality: 0 },
+    Render3D: { init() {}, resize() {}, render() {}, setQuality() {}, modelsReady: () => true, quality: 0 },
   };
 }
 

@@ -17,6 +17,9 @@ function pickSong() {
   return bossEnraged(b) ? 'rage' : 'boss';
 }
 
+// 這一章會用到的音檔；沒有魔王的章節不必解碼魔王曲
+const tracksNeeded = () => (level.boss ? ['field', 'boss', 'rage'] : ['field']);
+
 function inBattle() {
   if (G.state !== 'play' || !G.player) return false;
   return !!G.ambush || tideRolling() || G.chain.t > 0 || G.enemies.some((e) => e.active && !e.dead && Math.abs(e.x - G.player.x) < BATTLE.range);
@@ -127,9 +130,11 @@ const departing = (want) => want === 'field' && (Music.song === 'title' || (Musi
 
 // 每 30 毫秒呼叫一次（initAudio）：把接下來一小段時間的音符排進去
 function scheduleMusic() {
-  if (!actx || !Samples.ready || !Tracks.ready) return;
+  if (!actx || !Samples.ready) return;
+  tracksNeeded().forEach(loadTrack);
   const now = actx.currentTime;
-  const want = pickSong();
+  const wish = pickSong();
+  const want = wish === null || trackReady(wish) ? wish : Music.song; // 音檔還沒載完就先繼續原本那首
   const hushed = storyHolding() && Story.scene.on !== 'start'; // 終點的演出留白；開場的演出由關卡曲的引子墊底
   const playing = G.musicOn && want !== null && !hushed && (G.state === 'play' || G.state === 'title');
   updateMusicVolume(playing ? MUSIC_VOLUME : 0);

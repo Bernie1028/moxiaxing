@@ -13,7 +13,7 @@ const DEPART = {
 const INK_ORIGIN = { x: VW / 2 - 76, y: 92 }; // 標題「墨」字的位置
 // 主墨團周圍的幾灘：偏移、大小比例，讓邊緣不是正圓
 const INK_BLOTS = [[0, 0, 1], [70, 60, 0.7], [-60, 40, 0.55], [150, -10, 0.6]];
-const DEPART_DONE = { t: Infinity, k: 1, prevK: 1, spread: 0, ink: 0 };
+const DEPART_DONE = { wanted: false, t: Infinity, k: 1, prevK: 1, spread: 0, ink: 0 };
 const Depart = { ...DEPART_DONE };
 
 function departFromTitle() {

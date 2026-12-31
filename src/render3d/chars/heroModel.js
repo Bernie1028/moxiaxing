@@ -1,9 +1,8 @@
-// ===== 主角（Blender 製作的骨架模型）：載入內嵌的 hero.glb、換成卡通材質與墨線、以動作片段驅動 =====
-// 模型與動作由 tools/blender/build_hero.py 產生；打包時 glb 以二進位內嵌（雙擊 index.html 仍可離線遊玩）。
+// ===== 主角（Blender 製作的骨架模型）：載入 hero.glb、換成卡通材質與墨線、以動作片段驅動 =====
+// 模型與動作由 tools/blender/build_hero.py 產生；從資源包載入（modelSource.js）。
 // 解析需要一點時間，完成前先顯示舊的程式組成主角，完成後無縫替換（對外介面相同：root、markers、update）。
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import heroGlb from '../../../assets/models/hero.glb';
+import { modelSource } from './modelSource.js';
 import { toonMat, outlineMat, lineGeometry, heroRimUniforms } from '../toon.js';
 import { createFace } from './heroFace.js';
 import { createHeroGhosts } from './heroGhosts.js';
@@ -140,7 +139,10 @@ function buildModel(gltf, scene) {
   };
 }
 
-// 先回傳以舊主角為內容的外殼；glb 解析完成後換成新模型
+let putOn = null; // 模型解析好時換掉外殼的內容
+export const heroSource = () => modelSource('hero', '主角', (gltf) => putOn(gltf));
+
+// 先回傳以舊主角為內容的外殼；glb 解析完成後換成新模型，失敗時沿用舊的
 export function createHeroWithModel(scene, createFallback) {
   let impl = createFallback(scene);
   const shell = {
@@ -148,12 +150,12 @@ export function createHeroWithModel(scene, createFallback) {
     get markers() { return impl.markers; },
     update(p, t, dyingT) { impl.update(p, t, dyingT); },
   };
-  const bytes = heroGlb.buffer.slice(heroGlb.byteOffset, heroGlb.byteOffset + heroGlb.byteLength);
-  new GLTFLoader().parse(bytes, '', (gltf) => {
+  putOn = (gltf) => {
     const next = buildModel(gltf, scene);
     next.root.position.copy(impl.root.position);
     scene.remove(impl.root);
     impl = next;
-  }, (err) => console.warn('主角模型載入失敗，沿用舊模型：', err));
+  };
+  heroSource();
   return shell;
 }

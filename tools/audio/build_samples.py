@@ -1,10 +1,10 @@
-"""把真實錄音裁切、校音、壓縮，打包成 js/sampleData.js，並產生 licenses/AUDIO-SOURCES.md
+"""把真實錄音裁切、校音、壓縮，打包成 resources/samples.js，並產生 licenses/AUDIO-SOURCES.md
 
 用法：python3 -I tools/audio/build_samples.py <原始錄音資料夾>
 需要 ffmpeg 與 numpy。原始錄音全部是 CC0（公眾領域），出處見下方 SOURCES；
 各檔在資料夾裡的位置就是下方 CLIPS 的路徑：fs/<編號>.ogg 是 Freesound 的試聽檔，lib/ 與 suona/ 取自 GitHub 音源庫，
 foot/ 與 steps/ 是 OpenGameArt 壓縮檔的內容。
-遊戲要能雙擊 index.html 離線遊玩，不能另外讀檔，所以錄音以 base64 內嵌。
+遊戲要能雙擊 index.html 離線遊玩，不能用 fetch 讀檔，所以錄音以 base64 寫進 .js。產生後執行 npm run stamp。
 """
 import base64
 import json
@@ -181,7 +181,7 @@ def build(clip, folder):
 def write_sources():
     rows = [f'| {use} | {title} | {author} | {url} |' for title, author, url, use in SOURCES.values()]
     text = ('# 錄音來源\n\n配樂樂器、環境聲與腳步聲使用下列真實錄音，授權皆為 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)（公眾領域，可自由使用，不需署名）。\n'
-            '錄音經過裁切、校音與壓縮，由 `tools/audio/build_samples.py` 產生 `js/sampleData.js`。\n\n| 用途 | 錄音 | 作者 | 網址 |\n|---|---|---|---|\n')
+            '錄音經過裁切、校音與壓縮，由 `tools/audio/build_samples.py` 產生 `resources/samples.js`。\n\n| 用途 | 錄音 | 作者 | 網址 |\n|---|---|---|---|\n')
     (ROOT / 'licenses/AUDIO-SOURCES.md').write_text(text + '\n'.join(rows) + '\n', encoding='utf8')
 
 
@@ -193,9 +193,9 @@ def main():
         total += len(data)
         print(f"{clip['name']:12} {len(data) / 1024:6.1f} KB {info}")
         lines.append(f"  {clip['name']}: {{ {''.join(f'{k}: {json.dumps(v)}, ' for k, v in info.items())}mp3: '{base64.b64encode(data).decode()}' }},")
-    (ROOT / 'js/sampleData.js').write_text(
-        "'use strict';\n// ===== 真實錄音（MP3，base64）：由 tools/audio/build_samples.py 產生，請勿手動修改。來源見 licenses/AUDIO-SOURCES.md =====\n"
-        'const SAMPLE_DATA = {\n' + '\n'.join(lines) + '\n};\n', encoding='utf8')
+    (ROOT / 'resources/samples.js').write_text(
+        "// ===== 真實錄音（MP3，base64）：由 tools/audio/build_samples.py 產生，請勿手動修改。來源見 licenses/AUDIO-SOURCES.md =====\n"
+        "putResource('samples', {\n" + '\n'.join(lines) + '\n});\n', encoding='utf8')
     write_sources()
     print(f'共 {len(CLIPS)} 段，{total / 1024:.0f} KB')
 

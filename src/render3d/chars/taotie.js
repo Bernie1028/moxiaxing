@@ -2,7 +2,6 @@
 // 《山海經》：羊身人面，其目在腋下，虎齒人爪。「腋下之目」做在肩甲上。
 // 這裡負責依魔王狀態播放動作，加上鼻息、瘴氣與腳下黑影。碰撞範圍 52×44px，外形不可大幅超出。
 import * as THREE from 'three';
-import taotieGlb from '../../../assets/models/taotie.glb';
 import { setFlash, setDissolve } from '../toon.js';
 import { radialGlowTexture } from '../util.js';
 import { loadCreature, buildCreature, createClock, dissolveAmount, GAME_FPS } from './creature.js';
@@ -96,8 +95,10 @@ function createShadow() {
 const BREATHING = ['idle', 'windCharge', 'stunned', 'land'];
 const MOUTH_OPEN = ['inhale', 'windSpit', 'spit'];
 
+export const taotieSource = () => loadCreature('taotie', '饕餮');
+
 export function createTaotie(scene) {
-  const source = loadCreature(taotieGlb, '饕餮');
+  const source = taotieSource();
   const root = new THREE.Group();
   const shadow = createShadow();
   root.add(shadow);

@@ -1,4 +1,4 @@
-// ===== 滾下來的雪球（灰盒）。規則在 js/mountain.js =====
+// ===== 滾下來的雪球。規則在 js/mountain.js =====
 import * as THREE from 'three';
 import { part, toonMat } from './toon.js';
 import { wx, wy } from './util.js';

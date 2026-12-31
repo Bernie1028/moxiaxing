@@ -1,4 +1,4 @@
-// ===== 可以敲響的銅鐘、冰柱與冰簾（灰盒）。規則在 js/bells.js =====
+// ===== 可以敲響的銅鐘、冰柱與冰簾。規則在 js/bells.js =====
 // 鐘還在搖晃就代表敲不響；能敲的鐘繫著朱紅布條，和斬索同一套語彙。
 import * as THREE from 'three';
 import { part, toonMat } from './toon.js';

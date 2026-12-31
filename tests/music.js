@@ -11,7 +11,8 @@ function musicGame() {
     const param = () => ({ value: 0, target: 0, setTargetAtTime(v) { this.target = v; } });
     actx = { currentTime: 0 };
     Samples.ready = true;
-    Tracks.ready = true;
+    Tracks.settled = { field: true, boss: true, rage: true };
+    Tracks.loading = { ...Tracks.settled };
     musicGain = { gain: param() };
     battleGain = { gain: param() };
     var gongs = 0;
@@ -87,6 +88,16 @@ const TESTS = {
     assert.strictEqual(run('gongs'), 1);
     run("beginStory(level.story.find((s) => s.on === 'goal'), () => {});");
     assert.strictEqual(listen(1).volume, 0);
+  },
+  '下一首的音檔還沒載完時，繼續原本那首，載完才換': () => {
+    const { run, listen } = musicGame();
+    run(START_BOSS);
+    run('Tracks.settled.boss = false; G.bossStarted = false;');
+    listen(1);
+    run('G.bossStarted = true;');
+    assert.ok(listen(1).played.every((p) => p[0] === 'field'));
+    run('Tracks.settled.boss = true;');
+    assert.strictEqual(listen(1).played.pop()[0], 'boss');
   },
   '敵人靠近時鼓點淡入，離開後淡出': () => {
     const { run, listen } = musicGame();

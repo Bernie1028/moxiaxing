@@ -88,7 +88,6 @@ function initAudio() {
     Ambience.next = 0;
     Ambience.bus.connect(master);
     loadSamples();
-    loadTracks();
     setInterval(() => { scheduleMusic(); updateAmbience(); }, 30);
   } catch (err) {
     console.warn('音效初始化失敗，遊戲將以靜音進行：', err);

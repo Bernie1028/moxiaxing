@@ -1,7 +1,7 @@
 # 錄音來源
 
 配樂樂器、環境聲與腳步聲（不含一般曲、魔王曲、狂怒段的整首音檔，見最後一節）使用下列真實錄音，授權皆為 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)（公眾領域，可自由使用，不需署名）。
-錄音經過裁切、校音與壓縮，由 `tools/audio/build_samples.py` 產生 `js/sampleData.js`。
+錄音經過裁切、校音與壓縮，由 `tools/audio/build_samples.py` 產生 `resources/samples.js`。
 
 | 用途 | 錄音 | 作者 | 網址 |
 |---|---|---|---|
@@ -23,6 +23,6 @@
 
 ## 一般曲、魔王曲與狂怒段的整首音檔（不是 CC0）
 
-`js/trackData.js` 是〈踏葉行（重編）〉與〈饕餮（重編）〉：由本專案原創的樂譜，經 Suno（v6-mini）重新編曲而成；
-狂怒段〈饕餮・狂怒〉則是只用文字描述、由 Suno（v6-mini）全新作曲，沒有使用本專案的樂譜。
+`resources/song-field.js`、`song-boss.js` 是〈踏葉行（重編）〉與〈饕餮（重編）〉：由本專案原創的樂譜，經 Suno（v6-mini）重新編曲而成；
+狂怒段〈饕餮・狂怒〉（`song-rage.js`）則是只用文字描述、由 Suno（v6-mini）全新作曲，沒有使用本專案的樂譜。
 都在 2026-12-30 以 Suno 免費方案產生，依其條款僅限個人、非商業使用，請勿另作他用。

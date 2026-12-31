@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { createCamera } from './camera.js';
 import { createLighting } from './lighting.js';
 import { createStage } from './stage.js';
-import { createActors } from './actors.js';
+import { createActors, modelsReady } from './actors.js';
 import { createPost } from './post.js';
 import { windUniforms, outlineUniforms, rimUniforms, heroRimUniforms } from './toon.js';
 import { createAutoScale } from './autoscale.js';
@@ -148,6 +148,7 @@ window.Render3D = {
   render,
   resize,
   setQuality,
+  modelsReady,
   get quality() { return quality.level; },
   // 效能統計：fps（以每格間隔換算）、cpu（每格繪製在 CPU 端花的毫秒）、渲染像素
   perf: () => ({

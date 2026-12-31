@@ -3,13 +3,17 @@
 // 共同規則：一個大字主題、一個下一步（按鍵或點畫面都能繼續），「回標題」放在角落。
 const breathe = () => 0.82 + 0.18 * Math.sin(G.frame * 0.06); // 「下一步」文字緩慢明滅
 
+const NOT_READY = 0.4; // 角色還在載入時，「啟程」先是淡的，底下一筆墨跡慢慢畫滿
+
 const drawTitle = () => drawTitleText(1);
 
 // alpha：啟程時整組淡去（depart.js）
 function drawTitleText(alpha) {
   faded(alpha, () => { text('墨俠行', VW / 2, 92, 74); seal('俠', VW / 2 + 128, 112, 17); });
   drawChapterPick(alpha);
-  faded(alpha * breathe(), () => text('啟 程', VW / 2, 212, 20));
+  const ready = chapterReady(level.id);
+  faded(alpha * (ready ? breathe() : NOT_READY), () => text('啟 程', VW / 2, 212, 20));
+  if (!ready) drawWaiting(chapterModels(chapterDef(level.id)), 232);
 }
 
 // 解鎖第二章後才出現：目前的章節與最佳評等，左右有章節可換的那一側畫箭頭

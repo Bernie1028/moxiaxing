@@ -1,9 +1,9 @@
-"""把整首配樂轉成 js/trackData.js（內嵌 base64，離線可用）。一次換一首，其他首保留。
+"""把整首配樂轉成 resources/song-<代號>.js（base64，離線可用），拍點寫進 js/trackData.js。一次換一首，其他首保留。
 
 用法（在專案根目錄，需要 ffmpeg）：
   python3 -I tools/audio/build_track.py <樂曲代號> <音檔>
 目前的音檔都由本專案的樂譜經 Suno 重新編曲，見 licenses/AUDIO-SOURCES.md。
-換別首音檔時，SETTINGS 裡的拍點、循環點與音量都要重新量。
+換別首音檔時，SETTINGS 裡的拍點、循環點與音量都要重新量。產生後執行 npm run stamp。
 """
 import base64
 import json
@@ -15,7 +15,7 @@ import tempfile
 BITRATE = '96k'  # 再低高音會變悶（80k 時 10 kHz 以上少約 4 dB）
 EVERY_BARS = 4
 PREFIX = 'const TRACK_DATA = '
-HEADER = "'use strict';\n// ===== 整首配樂的音檔（MP3，base64）：由 tools/audio/build_track.py 產生，請勿手動修改 =====\n"
+HEADER = "'use strict';\n// ===== 整首配樂的拍點與循環點：由 tools/audio/build_track.py 產生，請勿手動修改。音檔在 resources/song-*.js =====\n"
 
 # start    從原檔第幾秒開始取，用來剪掉太慢的開場；省略就是從頭
 # seconds  取多長：只留到循環點，後面用不到
@@ -63,12 +63,14 @@ def main():
     s = SETTINGS[song]
     root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     path = os.path.join(root, 'js', 'trackData.js')
-    track = {'gain': s['gain'], 'everyBars': EVERY_BARS, 'bars': s['bars'], 'loopBar': s['loopBar'], 'endBar': s['endBar'],
-             'mp3': encode(source, s.get('start', 0), s['seconds'], s['filters'])}
+    track = {'gain': s['gain'], 'everyBars': EVERY_BARS, 'bars': s['bars'], 'loopBar': s['loopBar'], 'endBar': s['endBar']}
+    mp3 = encode(source, s.get('start', 0), s['seconds'], s['filters'])
+    with open(os.path.join(root, 'resources', f'song-{song}.js'), 'w', encoding='utf-8') as f:
+        f.write(f"putResource('song-{song}', '{mp3}');\n")
     tracks = {**read_tracks(path), song: track}
     with open(path, 'w', encoding='utf-8') as f:
-        f.write(f'{HEADER}{PREFIX}{json.dumps(tracks)};\n')
-    print('、'.join(f'{k} {len(t["mp3"]) // 1024} KB' for k, t in tracks.items()))
+        f.write(f'{HEADER}{PREFIX}{json.dumps(tracks, indent=2)};\n')
+    print(f'{song} {len(mp3) // 1024} KB')
 
 
 if __name__ == '__main__':

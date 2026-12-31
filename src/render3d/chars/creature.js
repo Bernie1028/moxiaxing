@@ -1,28 +1,22 @@
 // ===== 妖物模型共用：載入 Blender 製作的蒙皮模型（tools/blender/creature_kit.py）、換成卡通材質與墨線、播放動作 =====
 // 幾何由同種妖物共用；骨架與材質每隻各一份（白閃、墨散溶解互不影響）。
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
+import { modelSource } from './modelSource.js';
 import { toonMat, outlineMat, collectMaterials, lineGeometry } from '../toon.js';
 
 const OUTLINE = 0.0105; // 部件細（骨指、羽毛、雲雷紋），墨線比主角細一點才不會糊成一團
 const FADE = 0.08;
 export const GAME_FPS = 60;
 
-// 解析內嵌的 glb；完成後 holder.gltf 才有內容，在那之前妖物先不顯示
-export function loadCreature(bytes, label) {
-  const holder = { gltf: null };
-  const data = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
-  new GLTFLoader().parse(data, '', (gltf) => {
-    gltf.scene.traverse((o) => {
-      if (!o.isMesh) return;
-      o.geometry.userData.shared = true;
-      o.geometry.userData.line = lineGeometry(o.geometry);
-    });
-    holder.gltf = gltf;
-  }, (err) => console.warn(`${label}模型載入失敗：`, err));
-  return holder;
-}
+// 妖物模型的來源；墨線要用的幾何先算好，同種共用
+export const loadCreature = (name, label) => modelSource(name, label, (gltf) => {
+  gltf.scene.traverse((o) => {
+    if (!o.isMesh) return;
+    o.geometry.userData.shared = true;
+    o.geometry.userData.line = lineGeometry(o.geometry);
+  });
+});
 
 // glow：材質名稱 → 自發光強度（底色用黑，不受夕陽影響，才不會被洗成白色）；其餘部件的顏色都寫在頂點上
 function toonify(model, glow, rim) {

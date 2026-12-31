@@ -1,13 +1,11 @@
 'use strict';
-// ===== 錄音播放：解碼 sampleData.js 內嵌的真實錄音，並挑選、變調播放 =====
+// ===== 錄音播放：解碼 resources/samples.js 的真實錄音，並挑選、變調播放 =====
 // 錄音依名稱分組：zheng0、zheng1… 屬於 zheng 組；有 midi 的可以變調成任意音高。
 const ONSET_LEVEL = 0.02; // MP3 開頭會多出一小段空白；從音量達到峰值這個比例處開始播
 const SHORT_PENALTY = 6; // 錄音不夠長時，寧可選相差這麼多半音以內的另一段
 const VARIANT_RANGE = 0.5; // 音高相差不到半個半音的錄音視為同一音的不同彈法，輪流使用
 
 const Samples = { ready: false, loading: null, groups: {}, turn: {} };
-
-const base64Bytes = (text) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0)).buffer;
 
 function onsetSeconds(buffer) {
   const data = buffer.getChannelData(0);
@@ -24,7 +22,7 @@ async function decodeSample([name, { mp3, midi, loop }]) {
 // 只解碼一次；完成前配樂等待、音效略過錄音的部分
 function loadSamples() {
   if (Samples.loading) return Samples.loading;
-  Samples.loading = Promise.all(Object.entries(SAMPLE_DATA).map(decodeSample)).then((clips) => {
+  Samples.loading = openResource('samples').then((data) => Promise.all(Object.entries(data).map(decodeSample))).then((clips) => {
     for (const clip of clips) (Samples.groups[clip.group] ||= []).push(clip);
     Samples.ready = true;
     Music.nextTime = 0; // 從現在開始演奏，不補播等待期間的音符

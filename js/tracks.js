@@ -1,13 +1,13 @@
 'use strict';
 // ===== 錄好的整首配樂：有音檔的樂曲改播音檔，沒有的（或解碼失敗時）照樂譜演奏（songs.js） =====
-// 音檔放在 trackData.js 的 TRACK_DATA：{ 樂曲代號: { mp3, gain, everyBars, bars, loopBar, endBar } }
+// 音檔在 resources/song-<樂曲代號>.js，用到才載入解碼；拍點在 trackData.js 的 TRACK_DATA：{ 樂曲代號: { gain, everyBars, bars, loopBar, endBar } }
 //   bars     每隔 everyBars 小節的開頭在第幾秒。音檔的速度會慢慢變，戰鬥鼓點照這份拍點走
 //   loopBar  播到第 endBar 小節時，跳回第 loopBar 小節
 const TRACK_FADE = 0.06; // 跳回循環點時，前後兩段交疊的秒數
 const TRACK_STOP = 0.5; // 暫停或換曲時的淡出秒數
 const TRACK_DRIFT = 0.02; // 音檔位置與排定的拍點差超過這麼多秒才重新對齊
 
-const Tracks = { ready: false, loading: null, songs: {}, playing: null };
+const Tracks = { settled: {}, loading: {}, songs: {}, playing: null };
 
 const songOf = (id) => Tracks.songs[id] || SONGS[id];
 
@@ -22,18 +22,23 @@ function compileTrack(id, data, buffer) {
   return { id, buffer, gain: data.gain, steps, loopStart: data.loopBar * STEPS_PER_BAR };
 }
 
-async function decodeTrack([id, data]) {
-  Tracks.songs[id] = compileTrack(id, data, await actx.decodeAudioData(base64Bytes(data.mp3)));
+async function decodeTrack(id) {
+  const mp3 = await openResource(`song-${id}`);
+  Tracks.songs[id] = compileTrack(id, TRACK_DATA[id], await actx.decodeAudioData(base64Bytes(mp3)));
 }
 
-// 只解碼一次；完成前配樂先等待，才不會先奏樂譜又突然換成音檔
-function loadTracks() {
-  if (Tracks.loading) return Tracks.loading;
-  Tracks.loading = Promise.all(Object.entries(TRACK_DATA).map(decodeTrack))
-    .catch((err) => console.warn('配樂音檔解碼失敗，改照樂譜演奏：', err))
-    .then(() => { Tracks.ready = true; });
-  return Tracks.loading;
+// 每首只解碼一次
+function loadTrack(id) {
+  Tracks.loading[id] ||= decodeTrack(id)
+    .catch((err) => console.warn(`配樂 ${id} 的音檔解碼失敗，改照樂譜演奏：`, err))
+    .then(() => { Tracks.settled[id] = true; });
+  return Tracks.loading[id];
 }
+
+const loadTracks = () => Promise.all(Object.keys(TRACK_DATA).map(loadTrack));
+
+// 這首能不能開始奏了；音檔還沒好時要等，才不會先奏樂譜又突然換成音檔
+const trackReady = (id) => !has(TRACK_DATA, id) || !!Tracks.settled[id];
 
 function fadeOutTrack(t, seconds) {
   const { src, gain, level } = Tracks.playing;

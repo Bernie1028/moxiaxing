@@ -4,15 +4,15 @@ import { makeCanvas, smoothTexture, wx, wy } from './util.js';
 import { createGlows, createCoins, createParticles, createBossFx } from './fx.js';
 import { createClouds } from './clouds.js';
 import { createHero } from './chars/hero.js';
-import { createHeroWithModel } from './chars/heroModel.js';
-import { createWraith, createBrute, preloadWraith } from './chars/wraith.js';
-import { createGuard, preloadGuard } from './chars/guard.js';
-import { createCrow, preloadCrow } from './chars/crow.js';
-import { createQiongqi } from './chars/qiongqi.js';
+import { createHeroWithModel, heroSource } from './chars/heroModel.js';
+import { createWraith, createBrute, wraithSource } from './chars/wraith.js';
+import { createGuard, guardSource } from './chars/guard.js';
+import { createCrow, crowSource } from './chars/crow.js';
+import { createQiongqi, qiongqiSource } from './chars/qiongqi.js';
 import { createBells } from './bells.js';
 import { createSnowballs } from './snow.js';
-import { createTaotie } from './chars/taotie.js';
-import { createArcher, preloadArcher } from './chars/archer.js';
+import { createTaotie, taotieSource } from './chars/taotie.js';
+import { createArcher, archerSource } from './chars/archer.js';
 import { createRopes } from './ropes.js';
 import { createTide } from './tide.js';
 import { createStreaks, createSplats } from './impactFx.js';
@@ -120,14 +120,16 @@ function emitMarkers(glows, markers) {
   }
 }
 
+const SOURCES = {
+  hero: heroSource, wraith: wraithSource, guard: guardSource, crow: crowSource, archer: archerSource, taotie: taotieSource, qiongqi: qiongqiSource,
+};
+// 這些模型是否都解析好了；還沒開始的會在這時開始
+export const modelsReady = (names) => names.map((name) => SOURCES[name]()).every((source) => source.settled);
+
 export function createActors(scene) {
   const hero = createHeroWithModel(scene, createHero);
-  const bosses = { taotie: createTaotie(scene) }; // 其他凶獸進到牠那一關才建立
-  const createBoss = { qiongqi: createQiongqi };
-  preloadWraith();
-  preloadGuard();
-  preloadCrow();
-  preloadArcher();
+  const bosses = {}; // 進到牠那一關才建立
+  const createBoss = { taotie: createTaotie, qiongqi: createQiongqi };
   const createEnemy = { blob: createWraith, brute: createBrute, guard: createGuard, bat: createCrow, archer: createArcher };
   const enemies = new Map();
   const glows = createGlows(scene);

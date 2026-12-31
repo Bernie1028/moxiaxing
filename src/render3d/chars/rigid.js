@@ -1,18 +1,9 @@
 // ===== 剛性部件的角色模型共用（墨俑、墨弩手）：部件直接掛在骨頭節點上，可以直接複製節點樹 =====
 // 幾何由同種角色共用；材質每隻各一份（白閃、溶解互不影響）。
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { toonMat, outlineMat } from '../toon.js';
 
 const GLOW = 1.6;
-
-// 解析內嵌的 glb；完成後 holder.gltf 才有內容，在那之前角色先不顯示
-export function loadRigid(bytes, label) {
-  const holder = { gltf: null };
-  const data = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
-  new GLTFLoader().parse(data, '', (gltf) => { holder.gltf = gltf; }, (err) => console.warn(`${label}模型載入失敗：`, err));
-  return holder;
-}
 
 function toonify(model, outline) {
   const cache = new Map();

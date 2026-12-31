@@ -1,9 +1,9 @@
 // ===== 3D 小怪：墨弩手（Blender 製作，tools/blender/build_archer.py 產生 archer.glb） =====
 // 平時弩口朝下站著；瞄準時沉成弓步、弩身舉平，箭頭越來越亮；放箭後往上彈。
 import * as THREE from 'three';
-import archerGlb from '../../../assets/models/archer.glb';
 import { riseAmount, dissolveAmount, createClock } from './creature.js';
-import { buildRigid, loadRigid } from './rigid.js';
+import { buildRigid } from './rigid.js';
+import { modelSource } from './modelSource.js';
 import { collectMaterials, setFlash, setDissolve } from '../toon.js';
 import { disposeTree } from '../util.js';
 
@@ -18,8 +18,7 @@ const DISSOLVE = { start: 10, frames: 26 };
 const SPIN = 0.12; // 被擊飛時翻轉的速度
 const TIP = [0, 0.82, 0.96]; // 舉平時箭頭的位置
 
-let source = null;
-export function preloadArcher() { source = loadRigid(archerGlb, '墨弩手'); }
+export const archerSource = () => modelSource('archer', '墨弩手');
 
 // 依狀態決定動作片段與時間軸進度（0～1）；progress 為 null 表示照時間循環播放
 function pickClip(e) {
@@ -66,8 +65,8 @@ export function createArcher(scene) {
       const target = e.dir * (e.state === 'watch' ? YAW : AIM_YAW);
       yaw = yaw === null ? target : lerp(yaw, target, TURN);
       turn.rotation.y = yaw;
-      if (!body && source.gltf) {
-        body = buildRigid(source, { scale: SCALE, outline: OUTLINE, once: ['Aim', 'Shoot', 'Dead'] });
+      if (!body && archerSource().gltf) {
+        body = buildRigid(archerSource(), { scale: SCALE, outline: OUTLINE, once: ['Aim', 'Shoot', 'Dead'] });
         turn.add(body.model);
         materials = collectMaterials(root);
       }

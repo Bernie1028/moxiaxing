@@ -1,7 +1,6 @@
 // ===== 3D 小怪：墨魘與放大的厲魘（Blender 製作，tools/blender/build_wraith.py 產生 wraith.glb） =====
 // 鬼面骷髏、破袍、白骨利爪，飄浮無腳。模型面向 +z；墨魘碰撞範圍 12×15px、厲魘 16×26px，外觀較大。
 import * as THREE from 'three';
-import wraithGlb from '../../../assets/models/wraith.glb';
 import { setFlash, setDissolve } from '../toon.js';
 import { disposeTree } from '../util.js';
 import { loadCreature, buildCreature, createClock, dissolveAmount, riseAmount, GAME_FPS } from './creature.js';
@@ -34,8 +33,7 @@ function clawProgress(e) {
   return null;
 }
 
-let source = null;
-export function preloadWraith() { source = loadCreature(wraithGlb, '墨魘'); }
+export const wraithSource = () => loadCreature('wraith', '墨魘');
 
 export const createWraith = (scene) => createKind(scene, KINDS.blob);
 export const createBrute = (scene) => createKind(scene, KINDS.brute);
@@ -61,7 +59,7 @@ function createKind(scene, kind) {
   let yaw = null;
 
   function build(e) {
-    body = buildCreature(source, { scale: kind.scale, glow: { Glow: 1.5 } });
+    body = buildCreature(wraithSource(), { scale: kind.scale, glow: { Glow: 1.5 } });
     body.model.position.y = HOVER - center;
     Object.entries(body.materials).forEach(([name, m]) => { if (name !== 'Glow') m.color.set(kind.tint); });
     pivot.add(body.model);
@@ -98,7 +96,7 @@ function createKind(scene, kind) {
       root.rotation.y = 0;
       pivot.rotation.order = 'ZYX'; // 翻滾沿畫面平面，不受面向影響
       pivot.rotation.y = yaw;
-      if (!body && source.gltf) build(e);
+      if (!body && wraithSource().gltf) build(e);
       if (!body) return;
       animate(e, dt);
       wisps.forEach((o, k) => {

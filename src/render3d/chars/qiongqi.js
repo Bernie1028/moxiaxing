@@ -2,7 +2,6 @@
 // 《山海經》：狀如虎，有翼。這裡負責依魔王狀態播放動作，加上眼、口、焰尾的光與身上飄起的餘燼。
 // 碰撞範圍 54×40px，翅膀與角會超出，招式判定不看外形。
 import * as THREE from 'three';
-import qiongqiGlb from '../../../assets/models/qiongqi.glb';
 import { createFire } from '../fire.js';
 import { setFlash, setDissolve } from '../toon.js';
 import { radialGlowTexture } from '../util.js';
@@ -91,8 +90,10 @@ function firePower(b) {
   return DOWN.has(b.state) ? 0.55 : 1;
 }
 
+export const qiongqiSource = () => loadCreature('qiongqi', '窮奇');
+
 export function createQiongqi(scene) {
-  const source = loadCreature(qiongqiGlb, '窮奇');
+  const source = qiongqiSource();
   const root = new THREE.Group();
   scene.add(root);
   const updateSparks = createSparks(root);

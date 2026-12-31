@@ -45,6 +45,9 @@ function nextMove(b) {
 // ---------- 登場 ----------
 // 重試時（已看過登場演出）只保留最後一小段，名號不再顯示
 const INTRO_RETRY_FRAMES = 40;
+// 主角已走進場地、魔王還沒現身
+const bossAtGate = () => !!G.boss && G.boss.state === 'dormant' && !G.ambush && G.player.x > level.boss.arenaL * TILE + 40;
+
 function startBossFight() {
   G.bossStarted = true;
   G.arenaLock = true;
@@ -120,7 +123,7 @@ function updateBoss() {
   if (!b || b.state === 'dead') return;
   const p = G.player;
   if (b.state === 'dormant') {
-    if (!G.ambush && p.x > level.boss.arenaL * TILE + 40) startBossFight();
+    if (bossAtGate()) startBossFight();
     return;
   }
   b.t++;
