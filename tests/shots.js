@@ -4,7 +4,6 @@
 const fs = require('fs');
 const path = require('path');
 const { withGamePage } = require('./chrome.js');
-const MINI = require('./miniLevel.js');
 
 const BASE = path.join(__dirname, 'baseline');
 const OUT = path.join(__dirname, 'output');
@@ -33,7 +32,7 @@ const SHOTS = {
     G.player.vx = PHYS.run; Input.pressed.KeyX = true; testStep(1); if (G.player.slash !== 'dash') throw new Error('沒有衝刺');
     testStep(110); G.particles = []; G.pickups = []; testStep(1);`,
   // 解鎖第二章後的標題：章名、評等與換章箭頭
-  chapters: `defineLevel(${JSON.stringify(MINI)}); saveRecord('ch1', { bestTime: 90, bestScore: 0, bestGrade: '甲' }); testStep(30);`,
+  chapters: `saveRecord('ch1', { bestTime: 90, bestScore: 0, bestGrade: '甲' }); testStep(30);`,
   'ch2-reeds': `G.levelId = 'ch2'; backToTitle(); ${at(12)}`,
   'ch2-village': `G.levelId = 'ch2'; ${at(45)}`,
   'ch2-port': `G.levelId = 'ch2'; ${at(112)}`,

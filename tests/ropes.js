@@ -183,8 +183,7 @@ const TESTS = {
   '草稿關卡不會出現在章節裡，也不留紀錄': () => {
     const { run, storage } = loadGame();
     assert.ok(!run("LEVELS.some((l) => l.draft)"));
-    run("save.records.ch1 = { bestTime: 100, bestScore: 1, bestGrade: '甲' }; G.levelId = 'ch1';");
-    assert.strictEqual(run('nextChapter()'), null);
+    run("save.records.ch1 = { bestTime: 100, bestScore: 1, bestGrade: '甲' }; G.levelId = LEVELS[LEVELS.length - 1].id;");
     const before = storage['moxiaxing.save.v2'];
     run(`defineLevel(${JSON.stringify({ ...FIELD, draft: true })}); G.levelId = 'ropes'; resetGame(); startNewRun(); reachGoal(); for (let i = 0; i < 60; i++) update();`);
     assert.strictEqual(run('G.state + nextChapter() + chapterBeside(-1)'), 'clearnullnull');

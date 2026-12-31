@@ -1,11 +1,9 @@
 'use strict';
 // ===== 第二章　寒江夜渡（景色在 src/render3d/scenes/ch2/） =====
-// draft: true 表示製作中，不會出現在選章裡；用 index.html?level=ch2 進入。
 // 新東西：斬索（吊橋、懸木、船纜、鉤索）與墨弩手。寫法見 docs/levels.md。
 defineLevel({
   id: 'ch2',
   scene: 'ch2',
-  draft: true,
   chapter: '第二章',
   title: '寒江夜渡',
   clearText: '一 葦 渡 江',
